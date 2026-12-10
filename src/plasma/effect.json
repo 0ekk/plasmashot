@@ -1,0 +1,17 @@
+{
+    "KPlugin": {
+        "Id": "hyprcapture_plasma_effect",
+        "Name": "HyprCapture",
+        "Description": "Interactive window, region and display screenshots with protected window filtering",
+        "Category": "Tools",
+        "EnabledByDefault": true,
+        "License": "GPL-3.0-only",
+        "Description[de]": "Interaktive Bildschirmfotos von Fenstern, Bereichen und Bildschirmen unter Ausschluss geschützter Fenster",
+        "Description[es]": "Capturas interactivas de ventanas, zonas y pantallas con exclusión de ventanas protegidas",
+        "Description[fr]": "Captures interactives de fenêtres, de zones et d’écrans avec exclusion des fenêtres protégées",
+        "Description[ja]": "保護されたウィンドウを除外し、ウィンドウ、領域、ディスプレイを対話的に選んで撮影",
+        "Description[ko]": "보호된 창을 제외하고 창, 영역 또는 디스플레이를 직접 선택하여 캡처",
+        "Description[zh_CN]": "交互式截取窗口、区域或显示器，自动排除受保护的窗口",
+        "Description[zh_TW]": "以互動方式擷取視窗、區域或顯示器，並排除受保護的視窗"
+    }
+}

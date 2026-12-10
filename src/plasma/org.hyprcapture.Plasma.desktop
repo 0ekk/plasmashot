@@ -1,0 +1,26 @@
+[Desktop Entry]
+Type=Application
+Name=HyprCapture
+GenericName=Screenshot and Screen Recorder
+GenericName[de]=Bildschirmfotos und Bildschirmaufzeichnung
+GenericName[es]=Captura y grabación de pantalla
+GenericName[fr]=Capture et enregistrement d’écran
+GenericName[ja]=スクリーンショット・画面録画ツール
+GenericName[ko]=스크린샷 및 화면 녹화 도구
+GenericName[zh_CN]=截图与录屏工具
+GenericName[zh_TW]=截圖與螢幕錄影工具
+Comment=Select a window, region or display to capture or record
+Comment[de]=Ein Fenster, einen Bereich oder einen Bildschirm für ein Bildschirmfoto oder eine Aufzeichnung auswählen
+Comment[es]=Seleccione una ventana, una zona o una pantalla para hacer una captura o grabarla
+Comment[fr]=Sélectionnez une fenêtre, une zone ou un écran à capturer ou à enregistrer
+Comment[ja]=スクリーンショットまたは録画の対象となるウィンドウ、領域、ディスプレイを選択
+Comment[ko]=캡처하거나 녹화할 창, 영역 또는 디스플레이 선택
+Comment[zh_CN]=选择要截图或录制的窗口、区域或显示器
+Comment[zh_TW]=選擇要截圖或錄影的視窗、區域或顯示器
+Exec=hyprcapture-plasma
+Icon=camera-photo
+Terminal=false
+StartupNotify=false
+OnlyShowIn=KDE;
+Categories=Qt;KDE;Graphics;Photography;
+Keywords=capture;window;display;region;annotation;HDR;recording;screencast;

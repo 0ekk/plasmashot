@@ -26,7 +26,7 @@ class LiveTextLayout {
     std::vector<Run> runs;
     void setResults(const std::vector<OcrResult>& results);
     int hit(QPointF point, double tolerance = 0, bool nearest = false) const;
-    bool contains(QPointF point) const;
+    bool contains(QPointF point, bool includeSpaces = true) const;
     std::pair<int, int> wordAt(QPointF point) const;
     std::pair<int, int> lineAt(int position) const;
     QPainterPath selection(int anchor, int caret) const;

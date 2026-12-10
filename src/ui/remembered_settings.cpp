@@ -45,7 +45,8 @@ void transfer(QSettings& settings, CaptureDefaults& defaults, bool reading) {
     choice("recordCodec", defaults.recordCodec, codecs);
     choice("recordTransparentCodec", defaults.recordTransparentCodec, codecs);
     number("recordFps", defaults.recordFps, 1, 240);
-    number("recordMaxSeconds", defaults.recordMaxSeconds, 0, 86400);
+    // Only the animated-image duration is a dropdown; record_max_seconds always comes from configuration.
+    number("recordAnimationSeconds", defaults.recordAnimationSeconds, 0, 30);
     choice("recordAudioMix", defaults.recordAudioMix, {"manual", "auto-balance", "voice-priority"});
     // Legacy remembered bool did not distinguish a default from user intent.
     // AEC policy now lives separately and is never restored from that key.
@@ -77,6 +78,8 @@ bool saveSettings(const CaptureDefaults& defaults) {
     settings.remove("screenshotFormat");
     settings.remove("recordAudioSystemGain");
     settings.remove("recordAudioMicGain");
+    // Older versions stored the GIF duration here, which then capped every later video.
+    settings.remove("recordMaxSeconds");
     settings.setValue("version", 1);
     auto snapshot = defaults;
     // Never write transient window addresses to disk either.

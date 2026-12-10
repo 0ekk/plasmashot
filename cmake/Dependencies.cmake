@@ -18,16 +18,20 @@ if(PkgConfig_FOUND)
   endmacro()
   hyprcapture_check_pkg(OCR_UNICODE "icu" icu-i18n)
   hyprcapture_check_pkg(OCR_CRYPTO "openssl" libcrypto)
-  hyprcapture_check_pkg(HYPR_DEPS "hyprland" hyprland)
-  hyprcapture_check_pkg(GIO "glib2" gio-2.0 gio-unix-2.0)
-  hyprcapture_check_pkg(LUA "lua" lua)
-  hyprcapture_check_pkg(PULSE "libpulse" libpulse)
-  hyprcapture_check_pkg(PIPEWIRE "libpipewire" libpipewire-0.3)
-  hyprcapture_check_pkg(FFMPEG_MUX "ffmpeg" libavformat libavcodec libavutil)
-  hyprcapture_check_pkg(FFTW "fftw" fftw3)
-  hyprcapture_check_pkg(SWRESAMPLE "ffmpeg" libswresample libavutil)
+  if(HYPRCAPTURE_BUILD_HYPRLAND OR HYPRCAPTURE_BUILD_PLASMA)
+    hyprcapture_check_pkg(GIO "glib2" gio-2.0 gio-unix-2.0)
+    hyprcapture_check_pkg(FFMPEG_MUX "ffmpeg" libavformat libavcodec libavutil)
+    hyprcapture_check_pkg(PULSE "libpulse" libpulse)
+  endif()
+  if(HYPRCAPTURE_BUILD_HYPRLAND)
+    hyprcapture_check_pkg(HYPR_DEPS "hyprland" hyprland)
+    hyprcapture_check_pkg(LUA "lua" lua)
+    hyprcapture_check_pkg(PIPEWIRE "libpipewire" libpipewire-0.3)
+    hyprcapture_check_pkg(FFTW "fftw" fftw3)
+    hyprcapture_check_pkg(SWRESAMPLE "ffmpeg" libswresample libavutil)
+  endif()
 else()
-  hyprcapture_missing_dependency("pkg-config (required to check Hyprland and audio libraries)" "pkgconf")
+  hyprcapture_missing_dependency("pkg-config (required to check system libraries)" "pkgconf")
 endif()
 
 find_package(Qt6 QUIET COMPONENTS Core Gui Widgets Svg DBus Network)
@@ -65,13 +69,17 @@ endif()
 if(_hyprcapture_missing)
   list(REMOVE_DUPLICATES _hyprcapture_arch_packages)
   list(JOIN _hyprcapture_arch_packages " " _hyprcapture_arch_command)
+  set(_hyprcapture_backend_help "")
+  if(HYPRCAPTURE_BUILD_HYPRLAND)
+    string(CONCAT _hyprcapture_backend_help
+      "\nOpenCV_DIR must point to the directory containing OpenCVConfig.cmake.\n"
+      "Hyprland headers must match the running compositor (hyprctl version).\n"
+      "See README.md: Dependencies and Troubleshoot hyprpm build failures.\n"
+      "When using hyprpm, run hyprpm update -v to display this report.")
+  endif()
   message(FATAL_ERROR
     "HyprCapture: missing required build dependencies:${_hyprcapture_missing}\n\n"
     "Arch Linux:\n  sudo pacman -Syu --needed ${_hyprcapture_arch_command}\n\n"
     "Other distributions: install the matching development packages.\n"
-    "For a custom prefix, set CMAKE_PREFIX_PATH or PKG_CONFIG_PATH;\n"
-    "OpenCV_DIR must point to the directory containing OpenCVConfig.cmake.\n"
-    "Hyprland headers must match the running compositor (hyprctl version).\n"
-    "See README.md: Dependencies and Troubleshoot hyprpm build failures.\n"
-    "When using hyprpm, run hyprpm update -v to display this report.")
+    "For a custom prefix, set CMAKE_PREFIX_PATH or PKG_CONFIG_PATH.${_hyprcapture_backend_help}")
 endif()

@@ -441,7 +441,7 @@ class InPlaceEditorTest final : public QObject {
         QApplication::sendEvent(layer,&context);
         auto* menu=layer->findChild<QMenu*>(); QVERIFY(menu); QCOMPARE(menu->actions().size(),3);
         QCOMPARE(menu->actions()[0]->text(),QString("Copy"));
-        QCOMPARE(menu->actions()[1]->text(),QString("Copy all text"));
+        QCOMPARE(menu->actions()[1]->text(),QString("Copy text"));
         QCOMPARE(menu->actions()[2]->text(),QString("Select all"));
         menu->actions()[1]->trigger(); menu->close();
         QTRY_COMPARE(readOcrFile(qEnvironmentVariable("HYPRCAPTURE_TEST_CLIPBOARD")),selected.toUtf8());

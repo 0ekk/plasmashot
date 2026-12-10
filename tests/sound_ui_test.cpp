@@ -318,6 +318,25 @@ int main(int argc, char** argv) {
         require(check.recordAudioOutput == "auto", "window targets are not restored");
         require(check.saveDir == configuredPath, "unrelated configuration is not restored");
     }
+    {
+        // A remembered animated-image duration must not cap the next video.
+        QFile::remove(configDir.path() + "/hyprcapture/last-settings.ini");
+        {
+            CaptureOverlay gif(remembered, false, true, false, "{}");
+            gif.show();
+            QTest::qWait(50);
+            choose(gif, "recordFormat", "gif");
+            choose(gif, "recordDuration", "10s");
+            QTest::keyClick(&gif, Qt::Key_Escape);
+            QTest::qWait(200);
+        }
+        auto check = remembered;
+        require(hyprcapture::ui::restoreSettings(check) && check.recordFormat == "gif", "GIF choice remembered");
+        require(check.recordMaxSeconds == remembered.recordMaxSeconds, "GIF duration does not replace record_max_seconds");
+        require(check.recordAnimationSeconds == 10, "GIF duration remembered separately");
+        CaptureOverlay reopened(remembered, false, true, false, "{}");
+        require(button(reopened, "recordDuration")->toolTip().contains("10s"), "GIF duration restored");
+    }
     std::cout << "Remember settings: reopen, Esc, monitor handoff, disabled, quick, stop and invalid state passed\n";
     std::cout << "Sound UI: modes, animation restore, long names, narrow layout and monitor sync passed\n";
 }

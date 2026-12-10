@@ -63,28 +63,6 @@
 
 namespace {
 
-std::vector<QScreen*> thumbnailScreens(QString selector) {
-    selector = selector.trimmed();
-    if (selector.compare(QStringLiteral("all"), Qt::CaseInsensitive) == 0) {
-        const auto screens = QGuiApplication::screens();
-        return {screens.begin(), screens.end()};
-    }
-    if (selector.compare(QStringLiteral("primary"), Qt::CaseInsensitive) == 0) {
-        if (QScreen* primary = QGuiApplication::primaryScreen())
-            return {primary};
-        return {nullptr};
-    }
-    if (!selector.isEmpty() && selector.compare(QStringLiteral("active"), Qt::CaseInsensitive) != 0) {
-        for (QScreen* screen : QGuiApplication::screens()) {
-            if (screen && screen->name().compare(selector, Qt::CaseInsensitive) == 0)
-                return {screen};
-        }
-    }
-    if (QScreen* active = QGuiApplication::screenAt(QCursor::pos()))
-        return {active};
-    return {QGuiApplication::primaryScreen()};
-}
-
 constexpr qint64 MAX_SESSION_JSON_BYTES = 8LL * 1024LL * 1024LL;
 constexpr qint64 MAX_THUMBNAIL_SOURCE_BYTES = 128LL * 1024LL * 1024LL;
 constexpr int    MAX_THUMBNAIL_DIMENSION = 32768;
@@ -481,93 +459,6 @@ QPixmap recordingThumbnailPixmap(bool showPlayButton, const hyprcapture::Capture
     return pixmap;
 }
 
-class ResultThumbnailCollection {
-  public:
-    ResultThumbnailCollection(const QPixmap &pixmap, const QString &path, const QString &restoreClipboardPath, const QString &deleteRoot, int timeoutMs,
-                              bool copyFile, const std::vector<QScreen *> &screens, const hyprcapture::CaptureDefaults &defaults) {
-        for (QScreen* screen : screens) {
-            m_thumbnails.push_back(
-                std::make_unique<ResultThumbnail>(pixmap, path, restoreClipboardPath, deleteRoot, timeoutMs, copyFile, screen, nullptr, defaults));
-        }
-        if (m_thumbnails.empty())
-            m_thumbnails.push_back(
-                std::make_unique<ResultThumbnail>(pixmap, path, restoreClipboardPath, deleteRoot, timeoutMs, copyFile, nullptr, nullptr, defaults));
-        connectSwipeSynchronization();
-    }
-
-    void setSaveCapture(const std::shared_ptr<hyprcapture::ui::CaptureSave>& capture) {
-        for (const auto& thumbnail : m_thumbnails) {
-            thumbnail->setSaveCapture(capture);
-            QObject::connect(thumbnail.get(), &ResultThumbnail::captureSaved, thumbnail.get(), [this] {
-                for (const auto& other : m_thumbnails) other->refreshSaveActions();
-            });
-        }
-    }
-
-    void setHdrImage(const QImage& image) {
-        for (const auto& thumbnail : m_thumbnails) thumbnail->setHdrImage(image);
-    }
-
-    void setDragPath(const QString& path) {
-        for (const auto& thumbnail : m_thumbnails) thumbnail->setDragPath(path);
-    }
-
-    void show() {
-        for (const auto& thumbnail : m_thumbnails)
-            thumbnail->show();
-    }
-
-    void setOutputPath(const QString& path) {
-        for (const auto& thumbnail : m_thumbnails)
-            thumbnail->setOutputPath(path);
-    }
-
-    void setImagePixmap(const QPixmap& pixmap) {
-        for (const auto& thumbnail : m_thumbnails)
-            thumbnail->setImagePixmap(pixmap);
-    }
-
-    void setTranscodeProgress(double progress) {
-        for (const auto& thumbnail : m_thumbnails)
-            thumbnail->setTranscodeProgress(progress);
-    }
-
-    void finishTranscodeProgress(bool success, int timeoutMs) {
-        for (const auto& thumbnail : m_thumbnails)
-            thumbnail->finishTranscodeProgress(success, timeoutMs);
-    }
-
-  private:
-    void connectSwipeSynchronization() {
-        if (m_thumbnails.size() < 2)
-            return;
-
-        for (const auto& sourceOwner : m_thumbnails) {
-            ResultThumbnail* source = sourceOwner.get();
-            QObject::connect(source, &ResultThumbnail::swipeOffsetChanged, source, [this, source](const QPointF& offset) {
-                for (const auto& thumbnail : m_thumbnails) {
-                    if (thumbnail.get() != source)
-                        thumbnail->applySynchronizedSwipeOffset(offset);
-                }
-            });
-            QObject::connect(source, &ResultThumbnail::swipeResetStarted, source, [this, source] {
-                for (const auto& thumbnail : m_thumbnails) {
-                    if (thumbnail.get() != source)
-                        thumbnail->resetSynchronizedSwipe();
-                }
-            });
-            QObject::connect(source, &ResultThumbnail::swipeActionStarted, source, [this, source](bool deleteRequested) {
-                for (const auto& thumbnail : m_thumbnails) {
-                    if (thumbnail.get() != source)
-                        thumbnail->animateSynchronizedSwipeOut(deleteRequested);
-                }
-            });
-        }
-    }
-
-    std::vector<std::unique_ptr<ResultThumbnail>> m_thumbnails;
-};
-
 // Decode exactly the first video frame without blocking the UI event loop.
 void loadRecordingFirstFrame(const QString &path, QObject *context, const hyprcapture::CaptureDefaults &defaults, std::function<void(const QPixmap &)> ready) {
     const QString ffmpeg = hyprcapture::ui::trustedSystemProgram(QStringLiteral("ffmpeg"));
@@ -622,7 +513,7 @@ int showRecordingPending(const hyprcapture::CaptureDefaults& defaults, const QSt
         lstat(nativeSocket.constData(), &socketStat) != 0 || !S_ISSOCK(socketStat.st_mode) || socketStat.st_uid != geteuid())
         return 1;
     ResultThumbnailCollection thumbnails(recordingThumbnailPixmap(false, defaults), path, {}, {}, 0, true,
-                                         thumbnailScreens(QString::fromStdString(defaults.thumbnailMonitor)), defaults);
+                                         thumbnailScreens(QString::fromStdString(defaults.thumbnailMonitor), QGuiApplication::screenAt(QCursor::pos())), defaults);
     thumbnails.setTranscodeProgress(-1.0);
     QLocalSocket socket;
     QTimer poll;
@@ -678,7 +569,7 @@ int showRecordingResult(const hyprcapture::CaptureDefaults& defaults, const QStr
     const QString deleteRoot = QString::fromStdString(hyprcapture::expandUserPath(defaults.recordSaveDir).string());
     ResultThumbnailCollection thumbnails(recordingThumbnailPixmap(true, defaults), canonicalPath, restoreClipboardPath, deleteRoot,
                                          static_cast<int>(defaults.thumbnailTimeoutMs), true,
-                                         thumbnailScreens(QString::fromStdString(defaults.thumbnailMonitor)), defaults);
+                                         thumbnailScreens(QString::fromStdString(defaults.thumbnailMonitor), QGuiApplication::screenAt(QCursor::pos())), defaults);
     thumbnails.setTranscodeProgress(-1.0);
     thumbnails.show();
     QObject decoderContext;
@@ -786,7 +677,7 @@ int showRecordingTranscode(const hyprcapture::CaptureDefaults& defaults, const Q
     if (defaults.showThumbnail) {
         state->thumbnails =
             std::make_unique<ResultThumbnailCollection>(recordingThumbnailPixmap(false, defaults), cleanOutput, state->restoreClipboardPath, deleteRoot, 0,
-                                                        true, thumbnailScreens(QString::fromStdString(defaults.thumbnailMonitor)), defaults);
+                                                        true, thumbnailScreens(QString::fromStdString(defaults.thumbnailMonitor), QGuiApplication::screenAt(QCursor::pos())), defaults);
         state->thumbnails->setTranscodeProgress(0.0);
         state->thumbnails->show();
     }
@@ -1086,7 +977,7 @@ int main(int argc, char** argv) {
             return 1;
         ResultThumbnailCollection thumbnails(pixmap, thumbnailTarget, parser.value("restore-clipboard"), parser.value("thumbnail-delete-root"),
                                              boundedInt(parser.value("thumbnail-timeout-ms"), 5000, 0, MAX_THUMBNAIL_TIMEOUT_MS), false,
-                                             thumbnailScreens(parser.value("thumbnail-monitor")), thumbnailDefaults);
+                                             thumbnailScreens(parser.value("thumbnail-monitor"), QGuiApplication::screenAt(QCursor::pos())), thumbnailDefaults);
         thumbnails.setHdrImage(hyprcapture::ui::takeHdrThumbnail(parser.value("thumbnail-hdr-preview")));
         thumbnails.setDragPath(parser.value("thumbnail-drag-target"));
         const auto saveRequest = parser.value("thumbnail-save-session");

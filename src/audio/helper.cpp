@@ -697,7 +697,8 @@ int runHelper(int argc, char** argv) {
     const auto args = app.arguments();
     if (args.value(1) == "--sound-finalize") return finalize(args);
     Recorder recorder;
-    recorder.listOnly = args.value(1) == "--sound-list";
+    const bool listWindows = args.value(1) == "--sound-list";
+    recorder.listOnly = listWindows || (args.size() == 2 && args[1] == "--sound-list-devices");
     recorder.meterOnly = args.value(1) == "--sound-meter";
     if (recorder.meterOnly) {
         if (args.size() != 5 && args.size() != 6 && args.size() != 7) return 2;
@@ -730,7 +731,7 @@ int runHelper(int argc, char** argv) {
         openLog(recorder.directory, true);
         logEvent({{"event", "capture_start"}, {"settings", meta}, {"input", recorder.input}, {"output", recorder.output}});
     }
-    if (recorder.listOnly || recorder.output.startsWith("window:")) recorder.windows = windowSources();
+    if (listWindows || recorder.output.startsWith("window:")) recorder.windows = windowSources();
     recorder.applicationSource = recorder.output.startsWith("window:") || recorder.output.startsWith("pid:");
     if (recorder.applicationSource) {
         if (recorder.output.startsWith("pid:")) recorder.applicationPid = recorder.output.mid(4).toInt();

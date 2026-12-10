@@ -1,0 +1,7 @@
+{
+    "KPlugin": {
+        "Id": "hyprcapture_negative_probe",
+        "Name": "HyprCapture private virtual-output test",
+        "EnabledByDefault": false
+    }
+}

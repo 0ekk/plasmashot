@@ -12,42 +12,46 @@
 #include <cstring>
 #include <algorithm>
 #ifdef HYPRCAPTURE_HAVE_ULTRAHDR
-#include <ultrahdr_api.h>
+#include "hdr_reference_patches.hpp"
 #include <QFile>
 #include <QImageReader>
 #endif
 using namespace hyprcapture;
 int main(int argc, char** argv) {
+    const auto inspect = [](const char* arg) {
+        return std::strcmp(arg, "--inspect-file") == 0 || std::strcmp(arg, "--self-check-reference-patches") == 0;
+    };
+    // Keep Qt's normal command-line parsing (e.g. -platform offscreen before
+    // --inspect-file), but do not require a desktop for file/codec checks.
+    if (std::any_of(argv + 1, argv + argc, inspect) && qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
+        qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
+    if (argc >= 2 && inspect(argv[1])) {
 #ifdef HYPRCAPTURE_HAVE_ULTRAHDR
-    if (argc >= 3 && std::strcmp(argv[1], "--inspect-file") == 0) {
-        QFile file(QString::fromLocal8Bit(argv[2]));
-        if (!file.open(QIODevice::ReadOnly)) return 2;
-        const auto bytes=file.readAll();
-        auto* decoder=uhdr_create_decoder();
-        if (!decoder) return 2;
-        uhdr_compressed_image_t input{const_cast<char*>(bytes.constData()),size_t(bytes.size()),size_t(bytes.size()),UHDR_CG_UNSPECIFIED,UHDR_CT_UNSPECIFIED,UHDR_CR_UNSPECIFIED};
-        const auto check=[](uhdr_error_info_t e) { if(e.error_code==UHDR_CODEC_OK) return true; fprintf(stderr,"HDR inspect: %s\n",e.detail); return false; };
-        if (!check(uhdr_dec_set_image(decoder,&input)) ||
-            !check(uhdr_dec_set_out_img_format(decoder,UHDR_IMG_FMT_64bppRGBAHalfFloat)) ||
-            !check(uhdr_dec_set_out_color_transfer(decoder,UHDR_CT_LINEAR)) ||
-            !check(uhdr_dec_set_out_max_display_boost(decoder,10000.f/203)) ||
-            !check(uhdr_dec_probe(decoder)) || !check(uhdr_decode(decoder))) { uhdr_release_decoder(decoder); return 3; }
-        const auto* image=uhdr_get_decoded_image(decoder);
-        if (!image || image->cg!=UHDR_CG_BT_2100 || !uhdr_dec_get_gainmap_metadata(decoder)) { uhdr_release_decoder(decoder); return 4; }
-        float peak=0;
-        for(unsigned y=0;y<image->h;++y) {
-            const auto* row=static_cast<const qfloat16*>(image->planes[0])+y*image->stride[0]*4;
-            for(unsigned x=0;x<image->w;++x) for(int c=0;c<3;++c) peak=std::max(peak,float(row[x*4+c])*203);
+        if (std::strcmp(argv[1], "--inspect-file") == 0 && (argc == 3 || argc == 4 || argc == 6)) {
+            bool valid = true;
+            const bool patches = argc >= 4 && std::strcmp(argv[3], "--reference-patches") == 0;
+            const float minimum = argc == 4 && !patches ? QString::fromLocal8Bit(argv[3]).toFloat(&valid) : 0;
+            QPoint sample(-1, -1);
+            if (argc == 6) {
+                bool xOk, yOk;
+                sample.setX(QString::fromLocal8Bit(argv[4]).toInt(&xOk));
+                sample.setY(QString::fromLocal8Bit(argv[5]).toInt(&yOk));
+                valid = patches && xOk && yOk && sample.x() >= 0 && sample.y() >= 0;
+            }
+            if (valid && std::isfinite(minimum) && minimum >= 0)
+                return hdrtest::inspectFile(QString::fromLocal8Bit(argv[2]), minimum, patches, sample);
         }
-        const int gainWidth=uhdr_dec_get_gainmap_width(decoder), gainHeight=uhdr_dec_get_gainmap_height(decoder);
-        const int width=image->w,height=image->h;
-        printf("{\"width\":%d,\"height\":%d,\"gain_map_width\":%d,\"gain_map_height\":%d,\"peak_channel_nits\":%.2f}\n",width,height,gainWidth,gainHeight,peak);
-        uhdr_release_decoder(decoder);
-        const float minimum=argc>=4 ? QString::fromLocal8Bit(argv[3]).toFloat() : 0;
-        return gainWidth==width && gainHeight==height && peak>=minimum ? 0 : 5;
-    }
+        if (argc == 2 && std::strcmp(argv[1], "--self-check-reference-patches") == 0)
+            return hdrtest::selfCheckReferencePatches();
+        fputs("Usage: --inspect-file FILE [MINIMUM_PEAK_NITS | --reference-patches [SAMPLE_X SAMPLE_Y]]\n"
+              "       --self-check-reference-patches\n", stderr);
+        return 2;
+#else
+        fputs("HDR inspection unavailable: gain-map HEIC support was not built\n", stderr);
+        return 6;
 #endif
+    }
     for (unsigned i = 0; i < 65536; ++i) {
         const auto h = uint16_t(i);
         if ((h & 0x7c00) != 0x7c00) assert(color::floatToHalf(color::halfToFloat(h)) == h);
@@ -141,6 +145,7 @@ int main(int argc, char** argv) {
     assert(!ui::saveHdrHeic(sdr, path, &error)); // never promote an 8-bit input to HDR
 #ifdef HYPRCAPTURE_HAVE_ULTRAHDR
     if (ui::hdrHeicAvailable()) {
+        if (hdrtest::selfCheckReferencePatches() != 0) return 1;
         // Include HDR saturated primaries, P3 green and gray highlights. A
         // gray-only test cannot detect matrix or gain-map color-space errors.
         const std::array<float, 3> colors[]{

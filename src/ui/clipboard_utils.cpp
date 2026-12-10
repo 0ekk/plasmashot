@@ -361,7 +361,7 @@ bool savePng(const QImage& image, const QString& path) {
 
     QImageWriter writer(&file, "PNG");
     writer.setQuality(75);
-    if (!writer.write(image)) {
+    if (!writer.write(image) || !file.flush()) {
         file.remove();
         return false;
     }

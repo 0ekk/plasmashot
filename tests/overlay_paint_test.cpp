@@ -107,6 +107,10 @@ int main(int argc, char** argv) {
             "normalized portrait cursor layer mapping");
     require(!hyprcapture::ui::mapLogicalRectToPixels(QRect(500, 500, 10, 10), QRect(0, 0, 100, 100), QRect(0, 0, 200, 200)).isValid(),
             "cursor outside the capture is omitted");
+    require(hyprcapture::ui::pointerReadoutRect(QRect(0, 0, 200, 100), QPoint(10, 10), QSize(40, 14)) == QRect(24, 24, 50, 18),
+            "pointer readout sits below-right of the pointer");
+    require(hyprcapture::ui::pointerReadoutRect(QRect(0, 0, 200, 100), QPoint(190, 90), QSize(40, 14)) == QRect(127, 59, 50, 18),
+            "pointer readout flips to stay on the screen");
 
     const auto roundedCorners = hyprcapture::ui::detectScreenCornerRadii(roundedDesktop(QSize(240, 160), 28), QSize(240, 160));
     require(std::abs(roundedCorners.topLeft - 28.0) <= 2.0 && std::abs(roundedCorners.topRight - 28.0) <= 2.0 &&

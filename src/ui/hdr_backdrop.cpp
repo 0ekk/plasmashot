@@ -1048,7 +1048,8 @@ void HdrBackdrop::setGeometry(const QRect &destination) {
 #ifdef HYPRCAPTURE_HDR_WAYLAND
   if (destination.isValid() && m->pending)
     m->pendingDestination = destination;
-  if (!m->surface || !m->parent || !destination.isValid() || m->globals->closed)
+  // A child can already exist while its first color description and buffer are pending.
+  if (!m->surface || !m->parent || m->imageSize.isEmpty() || !destination.isValid() || m->globals->closed)
     return;
   const auto clipped = hdrBackdropVisibleRect(destination, QRect(QPoint{}, m->parent->size()), m->clipRect);
   if (destination == m->destination && clipped == m->clippedDestination)

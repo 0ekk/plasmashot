@@ -162,6 +162,9 @@ int main() {
     require(formatScreenshotNotificationTemplate("{window_title}/{filename}", CaptureMode::Region, {}, {}, {}, {}) == "unknown/unknown",
             "screenshot notification missing values");
 
+    require(formatScreenshotNotificationTemplate("{filename} ({window_title})", CaptureMode::Window, {}, "{filename}", "{path}.png", "/private") ==
+                "{path}.png ({filename})", "notification fields containing placeholder names stay literal");
+
     const FilenameMetadata selectedMetadata{.windowClass = "selected.class", .windowTitle = "Selected Title"};
     const FilenameMetadata focusedMetadata{.windowClass = "focused.class", .windowTitle = "Focused Title"};
     const FilenameMetadata fullscreenMetadata{.windowClass = "single.class", .windowTitle = "Single Title"};

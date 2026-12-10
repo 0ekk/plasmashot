@@ -24,6 +24,7 @@
 #include "ui/clipboard_utils.hpp"
 #include "ui/color_mix.hpp"
 #include "ui/overlay_paint.hpp"
+#include "ui/overlay_screen.hpp"
 #include "ui/remembered_settings.hpp"
 #include "audio/aec_policy.hpp"
 #include "ui/result_thumbnail.hpp"
@@ -1524,22 +1525,7 @@ void CaptureOverlay::initializeOverlay(const QRect& overlayGeometry) {
     connect(this, &CaptureOverlay::finishingStarted, this, &CaptureOverlay::saveRememberedSettings);
     traceTiming(QStringLiteral("build_toolbar"), toolbarTimer.elapsed());
 
-    winId();
-    QScreen* targetScreen = screenForOverlayGeometry(m_overlayLogicalGeometry);
-    if (targetScreen && windowHandle())
-        windowHandle()->setScreen(targetScreen);
-    if (auto* layerWindow = LayerShellQt::Window::get(windowHandle())) {
-        layerWindow->setScope("hyprcapture-ui");
-        layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
-        if (targetScreen)
-            layerWindow->setScreen(targetScreen);
-        layerWindow->setAnchors(LayerShellQt::Window::Anchors{LayerShellQt::Window::AnchorTop} | LayerShellQt::Window::AnchorBottom |
-                                LayerShellQt::Window::AnchorLeft | LayerShellQt::Window::AnchorRight);
-        layerWindow->setExclusiveZone(-1);
-        layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityExclusive);
-        layerWindow->setActivateOnShow(true);
-        layerWindow->setDesiredSize(QSize(0, 0));
-    }
+    hyprcapture::ui::bindCaptureScreen(*this, screenForOverlayGeometry(m_overlayLogicalGeometry));
     if (m_toolbar)
         m_toolbar->setVisible(m_overlayActive && !m_hdrStartupWaiting);
 }
@@ -1552,9 +1538,10 @@ void CaptureOverlay::saveRememberedSettings() {
     snapshot.fullscreenScope = currentFullscreenScope();
     snapshot.windowBackground = currentWindowBackground();
     snapshot.recordFps = currentRecordFps();
-    snapshot.recordMaxSeconds = currentRecordMaxSeconds();
     snapshot.recordWindowBackend = currentRecordBackend();
     if (m_record) {
+        if (isImageAnimationRecordFormat(currentRecordFormat()))
+            snapshot.recordAnimationSeconds = currentRecordMaxSeconds();
         if (currentRecordBackground() == hyprcapture::WindowBackground::Transparent) {
             snapshot.recordTransparentFormat = currentRecordFormat().toStdString();
             snapshot.recordTransparentCodec = currentRecordCodec().toStdString();
@@ -2215,9 +2202,10 @@ void CaptureOverlay::ensureRecordControls() {
     recordLayout->addWidget(m_recordFps);
 
     m_recordDuration = new InlineSelect(this, m_recordOptions);
+    m_recordDuration->setObjectName("recordDuration");
     m_recordDuration->setPrefix("Duration");
     m_recordDuration->addItems(animationDurationChoices());
-    m_recordDuration->setCurrentText(animationDurationChoice(m_defaults.recordMaxSeconds));
+    m_recordDuration->setCurrentText(animationDurationChoice(hyprcapture::initialAnimationSeconds(m_defaults)));
     m_recordDuration->setOnChanged(onRecordOptionChanged);
     recordLayout->addWidget(m_recordDuration);
 
@@ -2785,7 +2773,8 @@ int CaptureOverlay::currentRecordFps() const {
 
 int CaptureOverlay::currentRecordMaxSeconds() const {
     if (isImageAnimationRecordFormat(currentRecordFormat()))
-        return animationDurationSeconds(m_recordDuration ? m_recordDuration->currentText() : animationDurationChoice(m_defaults.recordMaxSeconds));
+        return animationDurationSeconds(m_recordDuration ? m_recordDuration->currentText()
+                                                         : animationDurationChoice(hyprcapture::initialAnimationSeconds(m_defaults)));
     return std::clamp<std::int64_t>(m_defaults.recordMaxSeconds, 0, 24 * 60 * 60);
 }
 
@@ -3601,22 +3590,7 @@ void CaptureOverlay::paintEvent(QPaintEvent*) {
     if (selectionGuidesVisible()) {
         const QPoint point = *m_guidePoint;
         const QRect  screen = localScreenRectAt(point).intersected(rect());
-        if (screen.contains(point)) {
-            // A dark halo under a light hairline keeps the guides visible on any content.
-            const qreal x = point.x() + 0.5;
-            const qreal y = point.y() + 0.5;
-            const QLineF horizontal(screen.left(), y, screen.right() + 1, y);
-            const QLineF vertical(x, screen.top(), x, screen.bottom() + 1);
-            painter.save();
-            painter.setRenderHint(QPainter::Antialiasing, false);
-            painter.setPen(QPen(QColor(0, 0, 0, 110), 3));
-            painter.drawLine(horizontal);
-            painter.drawLine(vertical);
-            painter.setPen(QPen(QColor(255, 255, 255, 220), 1));
-            painter.drawLine(horizontal);
-            painter.drawLine(vertical);
-            painter.restore();
-        }
+        hyprcapture::ui::paintSelectionGuides(painter, screen, point);
     }
 }
 
@@ -4161,12 +4135,7 @@ QRegion CaptureOverlay::selectionGuidePaintRegion() const {
         return {};
     const QPoint point = *m_guidePoint;
     const QRect  screen = localScreenRectAt(point).intersected(rect());
-    if (!screen.contains(point))
-        return {};
-    constexpr int halo = 2;
-    QRegion region(QRect(screen.left(), point.y() - halo, screen.width(), 2 * halo + 1));
-    region |= QRect(point.x() - halo, screen.top(), 2 * halo + 1, screen.height());
-    return region;
+    return hyprcapture::ui::selectionGuideDamage(screen, point);
 }
 
 void CaptureOverlay::rememberGuidePoint(const QPointF& localPosition) {

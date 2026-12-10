@@ -1,0 +1,7 @@
+{
+  "windowFrameMargins": false,
+  "screens": [
+    {"name": "Wide", "x": -800, "y": 0, "width": 800, "height": 600, "logicalDpi": 96},
+    {"name": "Portrait", "x": 0, "y": 0, "width": 600, "height": 900, "logicalDpi": 96, "dpr": 1.5}
+  ]
+}

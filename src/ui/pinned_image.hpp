@@ -3,6 +3,8 @@
 #include <QString>
 #include <QRect>
 
+class QImage;
+class QIODevice;
 class QScreen;
 class QWidget;
 
@@ -22,3 +24,5 @@ QWidget* createPinnedImage(const QString& path,
                            QString* error = nullptr,
                            QScreen* targetScreen = nullptr,
                            const QRect& initialGeometry = {});
+QImage readPinPng(QIODevice& source, QString* error = nullptr);
+QWidget* createPinnedImage(QImage image, QString* error = nullptr, QScreen* targetScreen = nullptr, const QRect& initialGeometry = {});

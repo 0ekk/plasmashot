@@ -101,6 +101,48 @@ qreal boundedRadius(qreal radius, const QRectF& rect) { return std::clamp(radius
 
 } // namespace
 
+QRegion selectionGuideDamage(QRect screen, QPoint point) {
+    if (!screen.contains(point)) return {};
+    constexpr int halo = 2;
+    return QRegion(QRect(screen.left(), point.y() - halo, screen.width(), 2 * halo + 1)) |
+           QRect(point.x() - halo, screen.top(), 2 * halo + 1, screen.height());
+}
+
+void paintSelectionGuides(QPainter& painter, QRect screen, QPoint point) {
+    if (!screen.contains(point)) return;
+    const qreal x = point.x() + 0.5, y = point.y() + 0.5;
+    const QLineF horizontal(screen.left(), y, screen.right() + 1, y);
+    const QLineF vertical(x, screen.top(), x, screen.bottom() + 1);
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, false);
+    painter.setPen(QPen(QColor(0, 0, 0, 110), 3));
+    painter.drawLine(horizontal);
+    painter.drawLine(vertical);
+    painter.setPen(QPen(QColor(255, 255, 255, 220), 1));
+    painter.drawLine(horizontal);
+    painter.drawLine(vertical);
+    painter.restore();
+}
+
+QRect pointerReadoutRect(QRect screen, QPoint point, QSize text) {
+    constexpr int offset = 14;
+    QRect box(point + QPoint(offset, offset), text + QSize(10, 4));
+    if (box.right() > screen.right()) box.moveRight(point.x() - offset);
+    if (box.bottom() > screen.bottom()) box.moveBottom(point.y() - offset);
+    return box;
+}
+
+void paintPointerReadout(QPainter& painter, QRect box, const QString& text) {
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(0, 0, 0, 170));
+    painter.drawRoundedRect(QRectF(box), 4, 4);
+    painter.setPen(Qt::white);
+    painter.drawText(box, Qt::AlignCenter, text);
+    painter.restore();
+}
+
 QRect clippedSelectionGeometry(const QRect& selection, const QRect& clip) {
     if (!selection.isValid() || !clip.isValid())
         return selection;
@@ -113,20 +155,6 @@ QRect selectionOutlineGeometry(const QRect& selection, const QRect& clip, const 
     if (clip.isValid() && output.isValid() && !clip.intersects(output))
         return {};
     return selection;
-}
-
-QRect mapLogicalRectToPixels(const QRect& logicalRect, const QRect& logicalBounds, const QRect& pixelBounds) {
-    const QRect clipped = logicalRect.intersected(logicalBounds);
-    if (!clipped.isValid() || !logicalBounds.isValid() || !pixelBounds.isValid())
-        return {};
-
-    const double scaleX = static_cast<double>(pixelBounds.width()) / std::max(1, logicalBounds.width());
-    const double scaleY = static_cast<double>(pixelBounds.height()) / std::max(1, logicalBounds.height());
-    const int x1 = pixelBounds.x() + static_cast<int>(std::floor((clipped.x() - logicalBounds.x()) * scaleX));
-    const int y1 = pixelBounds.y() + static_cast<int>(std::floor((clipped.y() - logicalBounds.y()) * scaleY));
-    const int x2 = pixelBounds.x() + static_cast<int>(std::ceil((clipped.x() + clipped.width() - logicalBounds.x()) * scaleX));
-    const int y2 = pixelBounds.y() + static_cast<int>(std::ceil((clipped.y() + clipped.height() - logicalBounds.y()) * scaleY));
-    return QRect(QPoint(x1, y1), QSize(std::max(1, x2 - x1), std::max(1, y2 - y1))).intersected(pixelBounds);
 }
 
 ScreenCornerRadii detectScreenCornerRadii(const QImage& image, const QSize& logicalSize, int maxLogicalRadius) {

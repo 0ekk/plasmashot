@@ -506,6 +506,28 @@ void runner() {
     write(t.path / "json-engine", "#!/bin/sh\ncat <<'JSON'\n" + item().dump() + "\nJSON\n", true);
     c.command = "json-engine"; c.output = "json"; r = runOcrEngine(image, c); success(r, "command JSON");
     check(ocrSupportsTextLayer(r.results), "JSON supports layer");
+    auto preview = c;
+    preview.mode = "text_layer";
+    for (const auto* command : {"json-engine", "unshare --user --map-current-user -- json-engine",
+                                "unshare --user --map-current-user --net --", "unshare --net=existing -- json-engine"}) {
+        preview.command = command;
+        check(!ocrSupportsPreviewSelection(preview) && !runPreviewOcrEngine(image, preview), "manual command excluded from preview");
+    }
+    preview.command = "unshare --user --map-current-user --net -- json-engine '{image}'";
+    check(ocrSupportsPreviewSelection(preview), "isolated positioned command eligible for preview");
+    preview.output = "text";
+    check(!ocrSupportsPreviewSelection(preview), "plain text cannot be selected in preview");
+    preview.engine = "paddleocr";
+    check(ocrSupportsPreviewSelection(preview), "local Paddle eligible for offline preview");
+    preview.apiUrl = "http://127.0.0.1:1/ocr";
+    check(!ocrSupportsPreviewSelection(preview) && runPreviewOcrEngine(image, preview).error == "OCR configuration requires manual activation",
+          "configured HTTP engine rejected before opening the crop or contacting it");
+    preview.engine = "tesseract";
+    check(ocrSupportsPreviewSelection(preview), "Tesseract preview uses local adapter");
+    for (const auto* mode : {"off", "capture"}) {
+        preview.mode = mode;
+        check(!ocrSupportsPreviewSelection(preview), "disabled and copy-all modes require manual action");
+    }
     struct sigaction old{}, policy{}; policy.sa_flags = SA_NOCLDWAIT; sigemptyset(&policy.sa_mask);
     check(sigaction(SIGCHLD, &policy, &old) == 0, "set compositor child policy");
     r = runOcrEngine(image, c); success(r, "runner under SA_NOCLDWAIT");

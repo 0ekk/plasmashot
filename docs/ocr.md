@@ -34,6 +34,24 @@ The agreed design does not specify numerical timeout or string limits. The
 implementation adds the defensive bounds above. OCR fields in old session JSON
 are optional and retain these defaults. Invalid present fields fail decoding.
 
+### Plasma Wayland
+
+The Plasma editor defaults to `text_layer` with local Tesseract. When the preview opens, it recognizes the unannotated crop in the background. In Select (**V**), move the pointer over recognized text, drag across the characters you want, then right-click the text and choose **Copy**. Selecting never changes the clipboard. The same menu offers **Copy text** for all recognized text and **Select all**, and **Ctrl+C** copies the selection. Dragging a mark moves it, and dragging blank space moves the panel. For keyboard selection, press **O** or click **Live text**. **Ctrl+A** selects all text, **Ctrl+C** copies it, and **Esc** returns to editing. The toolbar's **Copy** action copies a PNG. KWin publishes text while the capture session is valid and preserves it when you save.
+
+Automatic selection works in `text_layer` and `both`. Local PaddleOCR runs with networking isolated and needs models already installed. A positioned custom command (`ocr_output=json`) can opt in with the exact argument prefix `unshare --user --map-current-user --net --` before its executable (`/usr/bin/unshare` also works). Both Paddle options require user and network namespaces. Other commands and all configured Paddle HTTP endpoints run only on explicit activation. `capture` mode keeps its one-click copy behavior. If the HDR source is lost, recognition waits for **Use SDR**.
+
+On Arch, install `tesseract`, `tesseract-data-eng` and `tesseract-data-chi_sim` for the default English and simplified Chinese models. For another language, install its trained data and set `ocr_languages` to its Tesseract code. `tesseract --list-langs` shows the installed codes. Capturing and annotating do not require OCR dependencies.
+
+Use `$XDG_CONFIG_HOME/hyprcapture-plasma.ini` (normally `~/.config/hyprcapture-plasma.ini`) for overrides. The `[OCR]` group accepts the keys in the table above. For example, to copy all text in one click instead of selecting words:
+
+```ini
+[OCR]
+ocr_mode=capture
+ocr_languages=eng+chi_sim
+```
+
+Open a new capture after editing the file. Use `ocr_mode=off` to hide the tool. An invalid OCR setting disables recognition for that capture and displays a diagnostic without disabling image export. Plasma does not read Hyprland's Lua configuration. A PaddleOCR HTTP endpoint receives the crop only if you explicitly configure that engine and URL and start OCR. An API key in the INI file is plain text; restrict the file to your user (`chmod 600`).
+
 ## Unified results
 
 With `ocr_engine=command` and `ocr_output=json`, stdout is JSON Lines:

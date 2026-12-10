@@ -1,5 +1,6 @@
 """Configure a tiny project to exercise missing-dependency diagnostics offline."""
 import pathlib
+import re
 import subprocess
 import tempfile
 
@@ -11,6 +12,9 @@ with tempfile.TemporaryDirectory(prefix="hyprcapture-dependencies-") as folder:
     (modules / "FindPkgConfig.cmake").write_text("""
 set(PkgConfig_FOUND TRUE)
 macro(pkg_check_modules prefix)
+  if(NOT HYPRCAPTURE_BUILD_HYPRLAND AND ("${prefix}" STREQUAL "HYPR_DEPS" OR "${prefix}" STREQUAL "LUA"))
+    message(FATAL_ERROR "Plasma-only configuration probed ${prefix}")
+  endif()
   set(${prefix}_FOUND TRUE)
   set(${prefix}_INCLUDE_DIRS fixture-include)
   if("${prefix}" STREQUAL "${FIXTURE_MISSING_PKG}")
@@ -35,15 +39,23 @@ endforeach()
     (root / "CMakeLists.txt").write_text(f"""
 cmake_minimum_required(VERSION 3.19)
 project(dependency-diagnostics NONE)
+option(HYPRCAPTURE_BUILD_HYPRLAND "Build Hyprland integration" ON)
 list(PREPEND CMAKE_MODULE_PATH "{modules.as_posix()}")
 include("{(repo / 'cmake/Dependencies.cmake').as_posix()}")
-if(NOT TARGET PkgConfig::PULSE OR NOT TARGET PkgConfig::FFTW OR
-   NOT HYPR_DEPS_INCLUDE_DIRS STREQUAL "fixture-include")
+if(HYPRCAPTURE_BUILD_HYPRLAND AND (NOT TARGET PkgConfig::PULSE OR NOT TARGET PkgConfig::FFTW OR
+   NOT HYPR_DEPS_INCLUDE_DIRS STREQUAL "fixture-include"))
   message(FATAL_ERROR "Dependency results were lost outside the checker")
 endif()
 """)
     use_system_opencv = "-DHYPRCAPTURE_USE_SYSTEM_OPENCV=ON"
+    plasma_only = ["-DHYPRCAPTURE_BUILD_HYPRLAND=OFF", "-DHYPRCAPTURE_BUILD_PLASMA=ON"]
     cases = [
+        (plasma_only, []),
+        ([*plasma_only, use_system_opencv, "-DCMAKE_DISABLE_FIND_PACKAGE_OpenCV=TRUE"],
+         ["OpenCV core/imgproc", "--needed opencv"]),
+        ([*plasma_only, "-DFIXTURE_MISSING_PKG=GIO"], ["gio-2.0;gio-unix-2.0 (pkg-config)", "--needed glib2"]),
+        ([*plasma_only, "-DFIXTURE_MISSING_PKG=FFMPEG_MUX"], ["libavformat;libavcodec;libavutil (pkg-config)", "--needed ffmpeg"]),
+        ([*plasma_only, "-DFIXTURE_MISSING_PKG=PULSE"], ["libpulse (pkg-config)", "--needed libpulse"]),
         (["-DCMAKE_DISABLE_FIND_PACKAGE_OpenCV=TRUE"], []),  # The default builds its own OpenCV.
         ([use_system_opencv], []),
         ([use_system_opencv, "-DCMAKE_DISABLE_FIND_PACKAGE_OpenCV=TRUE"], ["OpenCV core/imgproc", "--needed opencv"]),
@@ -56,15 +68,32 @@ endif()
     for index, (options, expected) in enumerate(cases):
         result = subprocess.run(
             ["cmake", "-S", str(root), "-B", str(root / f"build-{index}"), *options],
-            capture_output=True, text=True, timeout=30,
+            capture_output=True, text=True, timeout=30, check=False,
         )
         output = result.stdout + result.stderr
         if expected:
             assert result.returncode != 0, output
             assert "HyprCapture: missing required build dependencies:" in output, output
-            assert "hyprpm update -v" in output, output
+            assert ("hyprpm update -v" in output) == ("-DHYPRCAPTURE_BUILD_HYPRLAND=OFF" not in options), output
             for value in expected:
                 assert value in output, output
         else:
             assert result.returncode == 0, output
-print("PASS: dependency success, OpenCV, multiple missing packages, PipeWire, Qt Svg, and pkg-config")
+    # The distribution may update KWin independently. Only reviewed SDKs may build a native effect.
+    (root / "CMakeLists.txt").write_text(f'''cmake_minimum_required(VERSION 3.25)
+project(kwin-abi NONE)
+include("{(repo / 'cmake/PlasmaKWin.cmake').as_posix()}")
+''')
+    (modules / "KWinConfig.cmake").write_text("set(KWin_FOUND TRUE)\n")
+    for version, accepted in (("6.8.3", True), ("6.8.4", True), ("6.8.5", False), ("6.9.0", False)):
+        (modules / "KWinConfigVersion.cmake").write_text(f'set(PACKAGE_VERSION "{version}")\n')
+        result = subprocess.run(["cmake", "-S", str(root), "-B", str(root / f"kwin-{version}"),
+                                 f"-DKWin_DIR={modules}"], capture_output=True, text=True, timeout=30, check=False)
+        assert (result.returncode == 0) == accepted, result.stdout + result.stderr
+        if not accepted:
+            assert f"Unreviewed KWin SDK: {version}" in result.stderr, result.stderr
+metadata = (repo / "packaging/hyprcapture-plasma/.SRCINFO").read_text()
+runtime_deps = re.findall(r"^\s*depends\s*=\s*(\S+)", metadata, re.MULTILINE)
+assert [d for d in runtime_deps if re.split(r"[<>=]", d)[0] == "kwin"] == ["kwin"], runtime_deps
+assert {"ffmpeg", "libpulse"}.issubset(runtime_deps), runtime_deps
+print("PASS: dependency diagnostics, reviewed KWin SDKs and Arch runtime dependencies")

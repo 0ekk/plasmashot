@@ -3,6 +3,7 @@
 #include <cerrno>
 #include <limits>
 #include <poll.h>
+#include <sys/socket.h>
 #include <unistd.h>
 extern "C" {
 #include <libavcodec/codec_id.h>
@@ -12,9 +13,14 @@ extern "C" {
 
 namespace hyprcapture {
 int writeRecordingBytes(int fd, std::span<const unsigned char> bytes, std::stop_token stop) {
+    bool socket = true;
     while (!bytes.empty()) {
         if (stop.stop_requested()) return AVERROR(ECANCELED);
-        const auto n = ::write(fd, bytes.data(), bytes.size());
+        const auto n = socket ? ::send(fd, bytes.data(), bytes.size(), MSG_NOSIGNAL) : ::write(fd, bytes.data(), bytes.size());
+        if (socket && n < 0 && errno == ENOTSOCK) {
+            socket = false;
+            continue;
+        }
         if (n > 0) {
             bytes = bytes.subspan(n);
         } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {

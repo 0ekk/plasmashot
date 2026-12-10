@@ -1,0 +1,7 @@
+{
+    "KPlugin": {
+        "Id": "hyprcapture_commit_probe",
+        "Name": "HyprCapture private publication test",
+        "EnabledByDefault": false
+    }
+}

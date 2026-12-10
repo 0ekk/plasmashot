@@ -55,6 +55,26 @@ index 73b1a93..a0f44f4 100644
  
    uhdr_codec_t mCodec;
  };
+diff --git a/lib/include/ultrahdr/ultrahdrcommon.h b/lib/include/ultrahdr/ultrahdrcommon.h
+--- a/lib/include/ultrahdr/ultrahdrcommon.h
++++ b/lib/include/ultrahdr/ultrahdrcommon.h
+@@ -511 +511,2 @@
+-                                    bool sdr_is_601 = false, bool use_luminance = true);
++                                    bool sdr_is_601 = false, bool use_luminance = true,
++                                    bool shared_channel_range = false);
+diff --git a/lib/src/jpegr.cpp b/lib/src/jpegr.cpp
+--- a/lib/src/jpegr.cpp
++++ b/lib/src/jpegr.cpp
+@@ -534 +534 @@
+-                                            bool sdr_is_601, bool use_luminance) {
++                                            bool sdr_is_601, bool use_luminance, bool shared_channel_range) {
+@@ -841 +841 @@
+-                                 hdr_sample_pixel_fn, hdr_white_nits, use_luminance]() -> void {
++                                 hdr_sample_pixel_fn, hdr_white_nits, use_luminance, shared_channel_range]() -> void {
+@@ -958 +958,2 @@
+-    if (kWriteXmpMetadata) {
++    // A common RGB code for neutral gain also preserves D65 through HEIC's YCbCr conversion.
++    if (kWriteXmpMetadata || (shared_channel_range && mUseMultiChannelGainMap)) {
 diff --git a/lib/src/heifultrahdr.cpp b/lib/src/heifultrahdr.cpp
 index b6480c6..c2cb854 100644
 --- a/lib/src/heifultrahdr.cpp
@@ -68,7 +88,14 @@ index b6480c6..c2cb854 100644
      {UHDR_CT_UNSPECIFIED, heif_transfer_characteristic_unspecified},
  };
  
-@@ -354,14 +354,14 @@ uhdr_error_info_t HeifUltraHdr::encodeHeicUltraHdr(uhdr_raw_image_t* hdr_intent,
+@@ -309 +309 @@
+-                                 false /* use_luminance */));
++                                 false /* use_luminance */, mCodec == UHDR_CODEC_HEIF));
+@@ -339 +339,2 @@
+-                                 sdr_intent->cg == UHDR_CG_DISPLAY_P3 /* sdr_is_601 */));
++                                 sdr_intent->cg == UHDR_CG_DISPLAY_P3 /* sdr_is_601 */,
++                                 true /* use_luminance */, mCodec == UHDR_CODEC_HEIF));
+@@ -354,14 +355,14 @@ uhdr_error_info_t HeifUltraHdr::encodeHeicUltraHdr(uhdr_raw_image_t* hdr_intent,
        IccHelper::writeIccProfile(gainmap->ct, gainmap->cg);
  
    return encodeHeicUltraHdr(sdr_intent_yuv, gainmap.get(), &metadata, dest, quality, exif, baseIcc.get(),

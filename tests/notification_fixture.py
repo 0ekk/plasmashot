@@ -24,6 +24,7 @@ class NotificationFixture:
               <arg type="s" direction="out"/><arg type="s" direction="out"/>
               <arg type="s" direction="out"/><arg type="s" direction="out"/>
             </method>
+            <method name="CloseNotification"><arg type="u" direction="in"/></method>
             <method name="Notify">
               <arg type="s" direction="in"/><arg type="u" direction="in"/>
               <arg type="s" direction="in"/><arg type="s" direction="in"/>
@@ -33,6 +34,7 @@ class NotificationFixture:
             </method>
           </interface></node>''')
         self.acknowledged = []
+        self.closed = []
         self.registration = self.connection.register_object(
             '/org/freedesktop/Notifications', self.node.interfaces[0], self.handle, None, None)
         self.loop = GLib.MainLoop()
@@ -45,6 +47,9 @@ class NotificationFixture:
             invocation.return_value(GLib.Variant('(as)', ([],)))
         elif method == 'GetServerInformation':
             invocation.return_value(GLib.Variant('(ssss)', ('fixture', 'HyprCapture', '1', '1.2')))
+        elif method == 'CloseNotification':
+            self.closed.extend(parameters.unpack())
+            invocation.return_value(None)
         elif method == 'Notify':
             def acknowledge():
                 self.acknowledged.append(parameters.unpack())

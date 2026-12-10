@@ -293,6 +293,20 @@ bool consumeImageSource(const QString& path, const struct stat& opened) {
 
 } // namespace
 
+QImage readPinPng(QIODevice& source, QString* error) {
+    QImageReader reader(&source, "png");
+    reader.setAutoTransform(true);
+    const QSize imageSize = reader.size();
+    if (imageSize.isEmpty() || imageSize.width() > kMaxDimension || imageSize.height() > kMaxDimension ||
+        qint64(imageSize.width()) * imageSize.height() > kMaxImagePixels) {
+        if (error) *error = pinText("Invalid pinned image dimensions");
+        return {};
+    }
+    auto image = reader.read();
+    if (error) *error = image.isNull() ? pinText("Unable to read pinned image") : QString{};
+    return image;
+}
+
 QWidget* createPinnedImage(const QString& path, bool consumePrivateRuntimeSource, QString* error, QScreen* targetScreen, const QRect& initialGeometry) {
     if (error)
         error->clear();
@@ -307,18 +321,24 @@ QWidget* createPinnedImage(const QString& path, bool consumePrivateRuntimeSource
     struct stat opened {};
     if (fstat(source.handle(), &opened) != 0 || !S_ISREG(opened.st_mode) || opened.st_size < 1 || opened.st_size > kMaxSourceBytes)
         return fail("Invalid pinned image");
-    QImageReader reader(&source, "png");
-    reader.setAutoTransform(true);
-    const QSize imageSize = reader.size();
-    if (imageSize.isEmpty() || imageSize.width() > kMaxDimension || imageSize.height() > kMaxDimension ||
-        qint64(imageSize.width()) * imageSize.height() > kMaxImagePixels)
-        return fail("Pinned image is too large");
-    QImage image = reader.read();
-    if (image.isNull())
-        return fail("Unable to read pinned image");
+    auto image = readPinPng(source, error);
+    if (image.isNull()) return nullptr;
+    auto* pin = createPinnedImage(std::move(image), error, targetScreen, initialGeometry);
+    if (pin && consumePrivateRuntimeSource) consumeImageSource(path, opened);
+    return pin;
+}
+
+QWidget* createPinnedImage(QImage image, QString* error, QScreen* targetScreen, const QRect& initialGeometry) {
+    if (error) error->clear();
+    if (image.isNull()) {
+        if (error) *error = pinText("Invalid pinned image");
+        return nullptr;
+    }
     const auto screens = QGuiApplication::screens();
-    if (screens.isEmpty())
-        return fail("No screen available for pinned image");
+    if (screens.isEmpty()) {
+        if (error) *error = pinText("No screen available for pinned image");
+        return nullptr;
+    }
     if (!screens.contains(targetScreen))
         targetScreen = QGuiApplication::screenAt(QCursor::pos());
     if (!targetScreen)
@@ -386,7 +406,5 @@ QWidget* createPinnedImage(const QString& path, bool consumePrivateRuntimeSource
         if (surface)
             surface->show();
     }
-    if (consumePrivateRuntimeSource)
-        consumeImageSource(path, opened);
     return root;
 }

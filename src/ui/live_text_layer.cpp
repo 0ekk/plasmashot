@@ -14,6 +14,7 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPointer>
 #include <QScopeGuard>
 #include <QTextBoundaryFinder>
 #include <QWheelEvent>
@@ -55,10 +56,11 @@ QPointF polygonCentroid(const QPainterPath& path) {
 qreal outCubic(qreal t) { return QEasingCurve(QEasingCurve::OutCubic).valueForProgress(std::clamp(t, 0.0, 1.0)); }
 }
 
-LiveTextLayer::LiveTextLayer(QWidget* canvas) : QWidget(canvas) {
+LiveTextLayer::LiveTextLayer(QWidget* canvas, bool compact) : QWidget(canvas), m_compact(compact) {
     setObjectName("liveTextLayer");
     setAttribute(Qt::WA_TranslucentBackground);
-    setFocusPolicy(Qt::StrongFocus);
+    setFocusPolicy(compact ? Qt::NoFocus : Qt::StrongFocus);
+    setAttribute(Qt::WA_TransparentForMouseEvents);
     setMouseTracking(true);
     setCursor(Qt::ArrowCursor);
     canvas->installEventFilter(this);
@@ -82,18 +84,35 @@ QString LiveTextLayer::tooltip() const {
     return fallback() ? uiText("Copy all text (engine has no text positions)") : uiText("Live text (O)");
 }
 void LiveTextLayer::configure(const OcrConfig& config, NotificationBackend backend, bool allowed) {
-    if (configKey(config) != configKey(m_config) || allowed != m_allowed) {
-        stop(); m_cached = false; m_results = {}; m_layout = {};
+    const bool changed = configKey(config) != configKey(m_config);
+    if (changed) m_previewEnabled = false; // Never carry automatic execution permission to a different engine/command.
+    if (changed || allowed != m_allowed) {
+        stop(); m_cached = m_previewAttempted = false; m_results = {}; m_layout = {};
     }
     m_config = config; m_backend = backend; m_allowed = allowed;
     emit stateChanged();
+    maybeStartPreview();
+}
+void LiveTextLayer::setPreviewSelectionEnabled(bool enabled) {
+    if (m_previewEnabled == enabled) return;
+    m_previewEnabled = enabled;
+    if (!enabled) {
+        if (!m_on) stop();
+    } else maybeStartPreview();
+}
+void LiveTextLayer::maybeStartPreview() {
+    if (m_previewEnabled && available() && !copyOnly() && !m_base.isNull() && parentWidget()->isVisible() &&
+        !m_on && !m_busy && !m_cached && !m_previewAttempted) startJob();
 }
 void LiveTextLayer::setSource(const QImage& image) {
     if (image.cacheKey() == m_base.cacheKey()) return;
     stop(); m_base = image; m_base.setDevicePixelRatio(1);
-    m_cached = false; m_results = {}; m_layout = {};
+    m_cached = m_previewAttempted = false; m_results = {}; m_layout = {};
+    maybeStartPreview();
 }
 void LiveTextLayer::setView(const QTransform& transform) {
+    if (m_transform == transform) return;
+    if (!m_on && m_selecting) clearPreviewSelection();
     const QRect before = imageRect(); m_transform = transform;
     update(before.united(imageRect()));
 }
@@ -110,8 +129,10 @@ void LiveTextLayer::animate(QVariantAnimation& animation, int duration, QEasingC
 }
 void LiveTextLayer::toggle() {
     if (!available() || m_base.isNull()) return;
-    if (m_on || m_busy) { turnOff(); return; }
+    if (m_on) { turnOff(); return; }
+    clearPreviewSelection();
     m_on = true; m_opacity = 1; m_anchor = m_caret = -1;
+    setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_TransparentForMouseEvents, false);
     show(); raise(); setFocus(Qt::ShortcutFocusReason);
     emit stateChanged();
@@ -119,8 +140,9 @@ void LiveTextLayer::toggle() {
     const qreal startDim = m_dim;
     animate(m_dimAnimation, timing.dim, QEasingCurve::OutCubic, [this, startDim, targetDim](qreal t) { m_dim = startDim + (targetDim-startDim)*t; repaintImage(); });
     if (m_cached && !copyOnly()) { m_phase = Phase::Idle; m_reveal = 1; repaintImage(); return; }
-    m_phase = Phase::Scan; m_reveal = 0; m_busy = true; m_pendingReveal = false;
-    finishScan(); startJob();
+    m_phase = Phase::Scan; m_reveal = 0; m_pendingReveal = false;
+    finishScan();
+    if (!m_busy) startJob(); // O can adopt a preview job already recognizing this crop.
     emit stateChanged();
 }
 void LiveTextLayer::cancelJob() {
@@ -129,7 +151,8 @@ void LiveTextLayer::cancelJob() {
     m_busy = false;
 }
 void LiveTextLayer::turnOff(bool instant) {
-    cancelJob(); m_pendingReveal = false; m_selecting = false; m_clickClock.invalidate();
+    clearPreviewSelection();
+    cancelJob(); m_pendingReveal = false; m_selecting = m_panning = m_space = false; m_clickClock.invalidate();
     m_scanAnimation.stop(); m_phaseAnimation.stop(); m_copyAnimation.stop(); m_dimAnimation.stop();
     emit iconShake(0);
     if (!m_on && m_phase == Phase::Idle) return;
@@ -140,11 +163,13 @@ void LiveTextLayer::turnOff(bool instant) {
             m_on = false; m_phase = Phase::Idle; m_dim = 0; m_opacity = 1;
             m_anchor = m_caret = -1;
             setAttribute(Qt::WA_TransparentForMouseEvents);
+            if (m_compact) setFocusPolicy(Qt::NoFocus);
             setCursor(Qt::ArrowCursor); emit stateChanged();
             if (m_toast.isEmpty()) hide(); else repaintImage();
         });
 }
 void LiveTextLayer::stop() {
+    if (m_busy) m_previewAttempted = false; // A cancelled job did not finish; a reopened preview may resume.
     turnOff(true);
     m_toastAnimation.stop(); m_shakeAnimation.stop(); m_toast.clear();
     hide(); emit iconShake(0);
@@ -153,15 +178,18 @@ void LiveTextLayer::startJob() {
     cancelJob(); m_busy = true;
     const auto generation = m_generation;
     const auto base = m_base; const auto config = m_config;
-    m_worker = std::jthread([this, base, config, generation](std::stop_token stop) {
+    m_previewAttempted = true;
+    m_worker = std::jthread([this, base, config, generation, passive = !m_on](std::stop_token stop) {
         OcrResponse response;
+        LiveTextLayout layout;
         const QString path = runtimeFile("ocr", ".png");
         const auto cleanup = qScopeGuard([&] { if (!path.isEmpty()) QFile::remove(path); });
         if (stop.stop_requested()) return;
         const QImage sdr = isHdrImage(base) ? hdrToSdr(base) : base;
         if (path.isEmpty() || !savePrivatePng(sdr, path)) response.error = "Could not write OCR image";
         else {
-            response = runOcrEngine(QFile::encodeName(path).toStdString(), config, stop);
+            const auto png = QFile::encodeName(path).toStdString();
+            response = passive ? runPreviewOcrEngine(png, config, stop) : runOcrEngine(png, config, stop);
             if (!stop.stop_requested() && response) {
                 const QImage pixels = sdr.convertToFormat(QImage::Format_RGBA8888);
                 refineOcrWordBoxes({pixels.constBits(), pixels.width(), pixels.height(),
@@ -171,22 +199,29 @@ void LiveTextLayer::startJob() {
         // Delete before publishing, including on cancellation and parser failure.
         if (!path.isEmpty()) QFile::remove(path);
         if (stop.stop_requested()) return;
-        QMetaObject::invokeMethod(this, [this, generation, response = std::move(response)]() mutable { receive(generation, std::move(response)); }, Qt::QueuedConnection);
+        if (response) layout.setResults(response.results);
+        if (stop.stop_requested()) return;
+        QMetaObject::invokeMethod(this, [this, generation, response = std::move(response), layout = std::move(layout)]() mutable {
+            receive(generation, std::move(response), std::move(layout));
+        }, Qt::QueuedConnection);
     });
 }
-void LiveTextLayer::receive(quint64 generation, OcrResponse response) {
-    if (generation != m_generation || !m_on) return;
+void LiveTextLayer::receive(quint64 generation, OcrResponse response, LiveTextLayout layout) {
+    if (generation != m_generation) return;
     m_busy = false;
-    if (!response) { fail(ocrErrorText(response.error)); return; }
+    if (!response) { if (m_on) fail(ocrErrorText(response.error)); return; }
+    if (layout.text.trimmed().isEmpty()) {
+        if (m_on) { turnOff(); shake(); toast(uiText("No text found")); emit recognized(); }
+        return;
+    }
+    if (!copyOnly() && !ocrSupportsTextLayer(response.results)) {
+        if (m_on) fail(uiText("Text layer needs an engine with text positions"));
+        return;
+    }
     if (!response.warning.empty()) qWarning("%s", response.warning.c_str());
-    m_results = std::move(response); m_layout.setResults(m_results.results);
-    if (m_layout.text.trimmed().isEmpty()) {
-        turnOff(); shake(); toast(uiText("No text found")); emit recognized(); return;
-    }
-    if (!copyOnly() && !ocrSupportsTextLayer(m_results.results)) {
-        fail(uiText("Text layer needs an engine with text positions")); return;
-    }
-    m_cached = true; m_pendingReveal = true;
+    m_results = std::move(response); m_layout = std::move(layout); m_cached = true;
+    if (!m_on) { emit recognized(); return; }
+    m_pendingReveal = true;
     if (reducedMotion() || m_scanAnimation.state() != QAbstractAnimation::Running) reveal();
     emit stateChanged(); emit recognized();
 }
@@ -203,17 +238,17 @@ void LiveTextLayer::reveal() {
     if (copyOnly()) {
         m_phase = Phase::CopyFlash;
         const QString text = QString::fromStdString(joinOcrText(m_results.results));
-        if (!copyTextToClipboardDetached(text)) { fail(uiText("Could not copy text to the clipboard. Check that wl-copy is installed.")); return; }
-        const int count = text.toUcs4().size();
-        QString message = fallback() && !m_fallbackWarned ? uiText("Engine has no text positions — copied all text") : uiText("Copied %1 characters").arg(count);
-        if (fallback()) m_fallbackWarned = true;
-        const int total = timing.flashIn + timing.flashHold + timing.flashOut;
-        animate(m_phaseAnimation, total, QEasingCurve::Linear, [this, total](qreal t) {
-            const qreal elapsed = t * total;
-            m_reveal = elapsed < timing.flashIn ? outCubic(elapsed/timing.flashIn) :
-                       elapsed < timing.flashIn+timing.flashHold ? 1 : 1-outCubic((elapsed-timing.flashIn-timing.flashHold)/timing.flashOut);
-            m_opacity = m_reveal; repaintImage();
-        }, [this, message] { turnOff(true); toast(message); });
+        publishText(text, [this, count = text.toUcs4().size()] {
+            const QString message = fallback() && !m_fallbackWarned ? uiText("Engine has no text positions — copied all text") : uiText("Copied %1 characters").arg(count);
+            if (fallback()) m_fallbackWarned = true;
+            const int total = timing.flashIn + timing.flashHold + timing.flashOut;
+            animate(m_phaseAnimation, total, QEasingCurve::Linear, [this, total](qreal t) {
+                const qreal elapsed = t * total;
+                m_reveal = elapsed < timing.flashIn ? outCubic(elapsed/timing.flashIn) :
+                           elapsed < timing.flashIn+timing.flashHold ? 1 : 1-outCubic((elapsed-timing.flashIn-timing.flashHold)/timing.flashOut);
+                m_opacity = m_reveal; repaintImage();
+            }, [this, message] { turnOff(true); toast(message); });
+        });
         return;
     }
     m_phase = Phase::Reveal;
@@ -245,18 +280,63 @@ void LiveTextLayer::toast(const QString& text) {
         m_toastOpacity = elapsed < timing.toastIn ? outCubic(elapsed/timing.toastIn) :
                          elapsed < timing.toastIn+timing.toastHold ? 1 : 1-outCubic((elapsed-timing.toastIn-timing.toastHold)/timing.toastOut);
         m_toastSlide = 8*(1-outCubic(elapsed/timing.toastIn)); update(toastRect());
-    }, [this] { const QRect dirty = toastRect(); m_toast.clear(); update(dirty); if (!m_on) hide(); });
+    }, [this] { const QRect dirty = toastRect(); m_toast.clear(); update(dirty); if (!m_on && m_anchor == m_caret) hide(); });
+}
+bool LiveTextLayer::previewHit(QPointF position) const {
+    return m_previewEnabled && !m_on && m_cached && !copyOnly() && m_layout.contains(m_transform.inverted().map(position), false);
+}
+bool LiveTextLayer::beginPreviewSelection(QPointF position) {
+    if (!previewHit(position)) return false;
+    m_pressPosition = position; m_dragged = false;
+    m_anchor = m_caret = m_layout.hit(m_transform.inverted().map(position));
+    m_selecting = m_anchor >= 0;
+    return m_selecting;
+}
+void LiveTextLayer::clearPreviewSelection() {
+    if (m_on || m_anchor < 0) return;
+    m_selecting = false; m_anchor = m_caret = -1;
+    if (m_toast.isEmpty()) hide(); else repaintImage();
+}
+bool LiveTextLayer::dragSelection(QPointF position, bool release) {
+    if (!m_selecting) return false;
+    if (!m_compact || (position - m_pressPosition).manhattanLength() >= QApplication::startDragDistance()) m_dragged = true;
+    if (m_dragged) {
+        m_caret = m_layout.hit(m_transform.inverted().map(position), 0, true);
+        if (!m_on && !isVisible()) show(); // Transparent for input; the canvas keeps the pointer grab and focus.
+        repaintImage();
+    }
+    // Text is copied only from the context menu or Ctrl+C, never when a selection ends.
+    if (release) m_selecting = false;
+    return true;
 }
 QString LiveTextLayer::selectedText() const {
     return m_anchor < 0 || m_caret < 0 ? QString{} : m_layout.copiedText(m_anchor,m_caret);
 }
-void LiveTextLayer::selectAll() { m_anchor = 0; m_caret = m_layout.text.size(); repaintImage(); }
+void LiveTextLayer::selectAll() {
+    m_anchor = 0; m_caret = m_layout.text.size();
+    if (!m_on && !isVisible()) show(); // A preview selection is drawn by this hidden layer.
+    repaintImage();
+}
 void LiveTextLayer::copySelection(bool all) {
     const QString text = all ? m_layout.copiedText(0,m_layout.text.size()) : selectedText();
     if (text.isEmpty()) return;
-    if (!copyTextToClipboardDetached(text)) { fail(uiText("Could not copy text to the clipboard. Check that wl-copy is installed.")); return; }
-    animate(m_copyAnimation, timing.copy, QEasingCurve::OutCubic, [this](qreal t) { m_copyPulse = .4*(1-t); repaintImage(); });
-    toast(uiText("Copied"));
+    publishText(text, [this] {
+        animate(m_copyAnimation, timing.copy, QEasingCurve::OutCubic, [this](qreal t) { m_copyPulse = .4*(1-t); repaintImage(); });
+        toast(uiText("Copied"));
+    });
+}
+void LiveTextLayer::publishText(const QString& text, std::function<void()> copied) {
+    if (!m_textPublisher) {
+        if (copyTextToClipboardDetached(text)) copied();
+        else fail(uiText("Could not copy text to the clipboard. Check that wl-copy is installed."));
+        return;
+    }
+    m_textPublisher(text, [layer = QPointer(this), generation = m_generation, copied = std::move(copied)](const QString& error) {
+        // A reply can outlive this layer or its source (reselect, hide or cancel).
+        if (!layer || layer->m_generation != generation) return;
+        if (error.isEmpty()) copied();
+        else layer->fail(error);
+    });
 }
 
 void LiveTextLayer::paintEvent(QPaintEvent*) {
@@ -300,6 +380,8 @@ void LiveTextLayer::paintEvent(QPaintEvent*) {
             p.fillPath(area,QColor(255,255,255,qRound(24*alpha)));
             p.setPen(QPen(QColor(255,255,255,qRound(255*glow)),1,Qt::SolidLine,Qt::RoundCap,Qt::RoundJoin)); p.setBrush(Qt::NoBrush); p.drawPath(area);
         }
+    }
+    if (m_anchor >= 0 && m_anchor != m_caret) {
         QColor selected = palette().color(QPalette::Highlight); selected.setAlphaF(std::min(.95,.45+m_copyPulse));
         p.fillPath(m_transform.map(m_layout.selection(m_anchor,m_caret)),selected);
     }
@@ -312,7 +394,11 @@ void LiveTextLayer::paintEvent(QPaintEvent*) {
 }
 
 bool LiveTextLayer::eventFilter(QObject* object, QEvent* event) {
-    if (object == parentWidget() && event->type() == QEvent::Resize) setGeometry(parentWidget()->rect());
+    if (object == parentWidget()) {
+        if (event->type() == QEvent::Resize) setGeometry(parentWidget()->rect());
+        if (event->type() == QEvent::Show || (event->type() == QEvent::EnabledChange && parentWidget()->isEnabled())) maybeStartPreview();
+        if (event->type() == QEvent::FocusOut && m_selecting) clearPreviewSelection();
+    }
     if (object == parentWidget() && m_on && (event->type() == QEvent::TouchBegin || event->type() == QEvent::TouchUpdate ||
         event->type() == QEvent::TouchEnd || event->type() == QEvent::TouchCancel)) {
         event->accept(); return true; // Never let touch gestures draw through the text layer.
@@ -320,6 +406,9 @@ bool LiveTextLayer::eventFilter(QObject* object, QEvent* event) {
     return QWidget::eventFilter(object,event);
 }
 bool LiveTextLayer::event(QEvent* event) {
+    if (event->type() == QEvent::FocusOut && m_compact && m_selecting) {
+        m_selecting = false; m_anchor = m_caret = -1; repaintImage();
+    }
     if (event->type() == QEvent::ShortcutOverride && m_on) {
         auto* key = static_cast<QKeyEvent*>(event);
         if (key->matches(QKeySequence::Copy) || key->matches(QKeySequence::SelectAll)) { event->accept(); return true; }
@@ -330,9 +419,12 @@ void LiveTextLayer::forward(QEvent* event) { QApplication::sendEvent(parentWidge
 void LiveTextLayer::mousePressEvent(QMouseEvent* event) {
     setFocus(Qt::MouseFocusReason);
     if (event->button()==Qt::MiddleButton || (m_space && event->button()==Qt::LeftButton)) { m_panning=true; forward(event); return; }
+    if (event->button()==Qt::RightButton) { showMenu(event->globalPosition().toPoint()); event->accept(); return; }
     if (event->button()!=Qt::LeftButton) { event->accept(); return; }
     const QPointF point = m_transform.inverted().map(event->position());
-    const double tolerance = 10/std::max(.001,std::hypot(m_transform.m11(),m_transform.m12()));
+    if (m_compact && (!m_cached || copyOnly() || m_phase == Phase::Fade)) { event->accept(); return; }
+    m_pressPosition = event->position(); m_dragged = false;
+    const double tolerance = m_compact ? 0 : 10/std::max(.001,std::hypot(m_transform.m11(),m_transform.m12()));
     const int offset = m_layout.hit(point,tolerance);
     if (m_clickClock.isValid() && m_clickClock.elapsed() < QApplication::doubleClickInterval() && QLineF(m_clickPosition,event->position()).length() < QApplication::startDragDistance()) {
         const auto [begin,end] = m_layout.lineAt(offset); m_anchor=begin; m_caret=end; m_selecting=false; m_clickClock.invalidate();
@@ -343,12 +435,12 @@ void LiveTextLayer::mouseMoveEvent(QMouseEvent* event) {
     if (m_panning) { forward(event); return; }
     const QPointF point = m_transform.inverted().map(event->position());
     setCursor(m_layout.contains(point) ? Qt::IBeamCursor : Qt::ArrowCursor);
-    if (m_selecting) { m_caret=m_layout.hit(point,0,true); repaintImage(); }
+    dragSelection(event->position(), false);
     event->accept();
 }
 void LiveTextLayer::mouseReleaseEvent(QMouseEvent* event) {
     if (m_panning) { m_panning=false; forward(event); return; }
-    if (m_selecting) { m_caret=m_layout.hit(m_transform.inverted().map(event->position()),0,true); m_selecting=false; repaintImage(); }
+    if (!m_compact || event->button() == Qt::LeftButton) dragSelection(event->position(), true);
     event->accept();
 }
 void LiveTextLayer::mouseDoubleClickEvent(QMouseEvent* event) {
@@ -369,11 +461,14 @@ void LiveTextLayer::keyPressEvent(QKeyEvent* event) {
     event->accept();
 }
 void LiveTextLayer::keyReleaseEvent(QKeyEvent* event) { if (event->key()==Qt::Key_Space) { m_space=false; forward(event); } event->accept(); }
-void LiveTextLayer::contextMenuEvent(QContextMenuEvent* event) {
-    auto* menu = new QMenu(this); menu->setAttribute(Qt::WA_DeleteOnClose);
+void LiveTextLayer::contextMenuEvent(QContextMenuEvent* event) { showMenu(event->globalPos()); event->accept(); }
+void LiveTextLayer::showMenu(QPoint globalPos) {
+    // A right press opens the menu; a context menu event for the same click must not open a second one.
+    for (auto* open : findChildren<QMenu*>("liveTextMenu", Qt::FindDirectChildrenOnly)) if (open->isVisible()) return;
+    auto* menu = new QMenu(this); menu->setAttribute(Qt::WA_DeleteOnClose); menu->setObjectName("liveTextMenu");
     menu->addAction(uiText("Copy"),this,[this] { copySelection(); })->setEnabled(!selectedText().isEmpty());
-    menu->addAction(uiText("Copy all text"),this,[this] { copySelection(true); })->setEnabled(!m_layout.text.isEmpty());
+    menu->addAction(uiText("Copy text"),this,[this] { copySelection(true); })->setEnabled(!m_layout.text.isEmpty());
     menu->addAction(uiText("Select all"),this,&LiveTextLayer::selectAll)->setEnabled(!m_layout.text.isEmpty());
-    menu->popup(event->globalPos()); event->accept();
+    menu->popup(globalPos);
 }
 } // namespace hyprcapture::ui

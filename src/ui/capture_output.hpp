@@ -4,7 +4,10 @@
 #include <QImage>
 #include <QString>
 
+class QDir;
+
 namespace hyprcapture::ui {
+QString uniqueCapturePath(const QDir& dir, const QString& filename, const QString& extension);
 struct CaptureOutputResult {
     QString savedPath;
     QString saveError;

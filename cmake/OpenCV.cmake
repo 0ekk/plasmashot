@@ -59,6 +59,8 @@ endfunction()
 
 hyprcapture_build_opencv()
 set(OpenCV_LIBS opencv_core opencv_imgproc)
-configure_file("${HYPRCAPTURE_OPENCV_LICENSE}" "${CMAKE_CURRENT_BINARY_DIR}/opencv-LICENSE" COPYONLY)
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/opencv-LICENSE"
-  DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/hyprcapture")
+if(HYPRCAPTURE_BUILD_HYPRLAND)
+  configure_file("${HYPRCAPTURE_OPENCV_LICENSE}" "${CMAKE_CURRENT_BINARY_DIR}/opencv-LICENSE" COPYONLY)
+  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/opencv-LICENSE"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/hyprcapture")
+endif()

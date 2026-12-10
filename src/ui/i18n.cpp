@@ -40,13 +40,17 @@ QString catalogLanguage(QString value) {
     return QStringLiteral("en");
 }
 
+QJsonObject catalogMessages(const QString& language) {
+    if (language == QLatin1String("en")) return {};
+    static const auto catalogs = QJsonDocument::fromJson(QByteArray::fromRawData(
+        detail::kUiTranslationCatalog, sizeof(detail::kUiTranslationCatalog) - 1)).object();
+    return catalogs.value(language).toObject();
+}
+
 class UiTranslator final : public QTranslator {
 public:
     explicit UiTranslator(const QString& language, QObject* parent)
-        : QTranslator(parent) {
-        const QJsonObject catalogs = QJsonDocument::fromJson(QByteArray(detail::kUiTranslationCatalog)).object();
-        m_messages = catalogs.value(language).toObject();
-    }
+        : QTranslator(parent), m_messages(catalogMessages(language)) {}
 
     bool isEmpty() const override { return m_messages.isEmpty(); }
 
@@ -82,14 +86,23 @@ QStringList availableUiLanguages() {
             QStringLiteral("es"), QStringLiteral("ko")};
 }
 
-QString installUiTranslations(const QString& language) {
+QString resolveUiLanguage(const QString& language) {
     QString requested = language;
     if (automaticLanguage(requested)) {
         requested = qEnvironmentVariable("HYPRCAPTURE_LANGUAGE");
         if (automaticLanguage(requested))
             requested = QLocale::system().name();
     }
-    selectedLanguage = catalogLanguage(requested);
+    return catalogLanguage(requested);
+}
+
+QString scopedUiText(const QString& resolvedLanguage, const char* sourceText) {
+    const auto source = QString::fromUtf8(sourceText);
+    return catalogMessages(resolvedLanguage).value(source).toString(source);
+}
+
+QString installUiTranslations(const QString& language) {
+    selectedLanguage = resolveUiLanguage(language);
     auto* application = QCoreApplication::instance();
     if (!application)
         return selectedLanguage;

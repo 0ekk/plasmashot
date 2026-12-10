@@ -57,6 +57,7 @@ int main(int argc,char** argv){
     legacy.setValue("recordAudioSystemGain", 20);
     legacy.setValue("recordAudioMicGain", 20);
     legacy.setValue("recordFps", 30);
+    legacy.setValue("recordMaxSeconds", 5);
     legacy.sync();
     CaptureDefaults dropdowns; dropdowns.rememberSettings = true;
     dropdowns.mode = CaptureMode::Region;
@@ -65,8 +66,10 @@ int main(int argc,char** argv){
     require(dropdowns.mode == CaptureMode::Region, "legacy fullscreen must not override launch mode");
     require(dropdowns.recordAudioSystemGain == -5 && dropdowns.recordAudioMicGain == -6, "sliders must not be restored");
     require(dropdowns.recordFps == 30, "dropdown choice still restored");
+    require(dropdowns.recordMaxSeconds == 0 && dropdowns.recordAnimationSeconds == 0, "legacy GIF duration must not cap recordings");
     require(ui::saveSettings(dropdowns), "save dropdown settings");
     legacy.sync();
-    require(!legacy.contains("mode") && !legacy.contains("recordAudioSystemGain") && !legacy.contains("recordAudioMicGain"), "remove legacy non-dropdown keys");
+    require(!legacy.contains("mode") && !legacy.contains("recordAudioSystemGain") && !legacy.contains("recordAudioMicGain") &&
+            !legacy.contains("recordMaxSeconds"), "remove legacy non-dropdown keys");
     std::cout<<"AEC cache identity, pending state, runtime change, affinity and explicit preferences passed\n";
 }

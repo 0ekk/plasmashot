@@ -1,0 +1,69 @@
+# Plasma Wayland package
+
+Run these commands from the repository root on Arch Linux with `base-devel` and Git installed. The effect uses private KWin interfaces; build it against a reviewed SDK (6.8.3 or 6.8.4). A binary built for one cannot be loaded by the other.
+
+```sh
+cd packaging/hyprcapture-plasma
+bash source-archive.sh
+makepkg --verifysource
+makepkg --cleanbuild -s
+```
+
+The first command in this directory creates `hyprcapture-0.7.0.tar.gz` from the build inputs in this checkout, including new source files. It normalizes file order, timestamps and ownership. `makepkg` verifies the recorded SHA-256 for the project, the two pinned codec archives and the OpenCV source used for scrolling screenshots before building. Once the archives are cached, the build works offline. A modified checkout produces a different project checksum. Package maintainers should review the code changes before updating that checksum and regenerating `.SRCINFO` with `makepkg --printsrcinfo`.
+
+Install the resulting `hyprcapture-plasma` package with `pacman -U`. Launch HyprCapture from the applications menu. To bind a key, assign a shortcut to its application entry in KDE System Settings.
+
+### Rolling KWin upgrades
+
+Starting with `0.7.0-6`, the Arch runtime dependency is `kwin`, without a version pin. To migrate from `0.7.0-5` or earlier, install the new HyprCapture package with `pacman -U` **before** `pacman -Syu`. Finish the full system upgrade normally; do not skip dependencies or hold back KWin. After upgrading KWin itself, start a session using the updated compositor to use the corresponding native effect. Do not unload a working effect from the old session to try to load one built for the new KWin.
+
+If a future KWin version arrives before HyprCapture supports it, the system can still upgrade. KWin checks the exact plugin interface ID before loading the effect. Capture stays unavailable until a matching, reviewed build is installed; the application does not switch to an unguarded screenshot backend. There is no privilege-requiring build hook or automatic change to desktop settings.
+
+### Load an update without signing out
+
+Release `0.7.0-40` stops copying recognized text when a selection ends. Right-click the selected text and choose **Copy**; the same menu offers **Copy text** and **Select all**, and **Ctrl+C** still copies the selection. The KWin effect is unchanged from `-39`: finish or cancel any open capture and install the package.
+
+Release `0.7.0-39` shows the pointer's desktop coordinates beside it while you select a region, and the selection size while you drag. `selection_guides=false` hides the label together with the guides. The KWin effect's code is unchanged from `-38`: finish or cancel any open capture and install the package.
+
+Release `0.7.0-38` shows the editor's toolbar and **More** actions as icons. Hover over one to see its name. **Pin** moves from **More** to the toolbar, next to **Save** and **Copy**. **More** lists **Save As**, **Scroll**, **Record**, **Adjust** and **Finish** before **Clear**, **Fit** and **Reselect**. The KWin effect is unchanged from `-37`: finish or cancel any open capture and install the package. The next capture uses the new toolbar.
+
+Release `0.7.0-24` adds **More → Record** for a selected display, region or window. Choose a format, optional audio and countdown, then choose **Start**. **Stop** saves the finished file. Set `record_save_dir` under `[Capture]` in `~/.config/hyprcapture-plasma.ini` to choose the destination. The package uses FFmpeg for video and animation encoding and libpulse for system and microphone audio. When upgrading from `-23` on the same KWin version, finish any capture and close pins and result cards before reloading the effect.
+
+Release `0.7.0-23` adds **More → Scroll** for a region or window. Scroll over the application, then choose **Finish** to return the stitched image to the editor. Choose **Cancel** to recover the original selection and its annotations. When upgrading from `-22` on the same KWin version, finish the current capture and close pins and result cards before reloading the effect.
+
+The `0.7.0-22` update adds native HDR preview on supported outputs. In the `[Capture]` section, set `hdr_save_sdr=true` to save a same-name SDR PNG alongside the HEIC. `hdr_clipboard_format` and `hdr_drag_format` each accept `heic` or `sdr`. Set `screenshot_mode=sdr` to default to PNG and `show_hdr_control=false` to hide the format selector. When upgrading from `-21` on the same KWin version, finish the capture and close any pins and result cards before reloading the effect.
+
+Release `0.7.0-21` adds **More → Finish** and the **Enter** shortcut for the configured save and clipboard actions. Set the output folder, filename, notification templates, watermark and cursor in `[Capture]` in `~/.config/hyprcapture-plasma.ini`. After upgrading from `-20` on the same KWin version, close open captures, pins and result cards before reloading the effect.
+
+Release `0.7.0-20` adds result thumbnails after **Save** and **Copy**, and a notification after a successful save. Right-click a saved thumbnail to show the file in its folder, or drag it into another application. Swipe right to dismiss it. Reload the effect after finishing the current edit and any work with open pins or thumbnails. Reloading closes those windows.
+
+Release `0.7.0-19` adds **More → Pin** (shortcut **P**). A pin keeps the annotated image on the desktop without writing a file or changing the clipboard. Multiple pins can be moved and zoomed independently; captures omit them and locking closes them. When upgrading from `-18` on the same KWin version, finish any open capture before reloading the effect.
+
+Release `0.7.0-18` adds **Options → All displays** and **Options → Each display** on multi-monitor desktops. The first opens one image with transparent gaps. The second edits the selected screen, copies that screen on **Copy**, and saves all screens together in a new folder on **Save**. Each output with an available HDR source can be saved as HEIC. When upgrading from `-17` on the same KWin version, finish the current capture and reload the effect as described below.
+
+Release `0.7.0-17` adds window capture. Click a window, scroll to another window in stacking order, drag a region or click the desktop to capture the display. The picker’s **Options** menu controls background, border and shadow for this capture. Use the effect reload commands below after upgrading from `-16` on the same KWin version and finishing any open capture.
+
+Release `0.7.0-16` adds **More → Adjust**. Drag an edge or corner on the frozen display and release to apply, or press **Esc** to return to the same edit. Annotations stay anchored to the captured image. When upgrading from `-15` on a matching KWin version, the next capture opens the updated editor.
+
+Release `0.7.0-15` adds monitor-edge crosshair guides and a **Display (F)** action on each picker. Both use the frozen frames of the current capture. Upgrading from `-14` on a matching KWin version activates them on the next capture.
+
+Release `0.7.0-14` adds drag-to-copy in the ordinary preview. In Select (**V**), drag recognized characters and release to copy. Roll the wheel over a rectangle or arrow to change its size. **Ctrl+wheel** zooms the preview. When upgrading from `-13` on the same KWin version, the next capture uses the updated editor.
+
+Release `0.7.0-13` adds **Live text (O)** and changes the effect to publish recognized text. Install the optional Tesseract engine and the language data (`tesseract-data-eng` and `tesseract-data-chi_sim` for the default pair). Finish any open capture, upgrade the package, and reload the effect using the commands below on the same KWin version. No shortcut changes or Hyprland configuration are needed. See [Plasma OCR](../../docs/ocr.md#plasma-wayland) for controls and configuration.
+
+Release `0.7.0-12` adds **Width** to the compact toolbar. Set the next stroke's width there, or press **V**, click an existing stroke and adjust its width. When upgrading from `-11` on the same KWin version, finish the current capture and install the package. The next capture uses the updated editor. When upgrading directly from `-10`, also reload the effect as described below to activate the `-11` clipboard fix.
+
+Release `0.7.0-11` changes the editor and the effect. The picker follows Plasma's per-display scale when the session also sets `QT_SCALE_FACTOR`. The effect releases the previous screenshot when KWin replaces its clipboard data source. After updating from `-10` on the same KWin version, use the effect reload commands below to activate the clipboard fix.
+
+The `0.7.0-10` editor opens with the Select tool active. Drag an unmarked part of the screenshot to move the preview and toolbar together. After drawing, press **V** to return to Select. The preview retains its fine outline and transparent surroundings. Copied and saved images contain only the crop and its annotations.
+
+For KWin 6.8.4, releases `0.7.0-6` through `0.7.0-10` contain identical effect binaries. For an upgrade within that range, finish or cancel any open capture and install the package. The next capture opens the updated editor. The same procedure applies to the earlier editor-only upgrade from `0.7.0-4` to `0.7.0-5` on its matching KWin version.
+
+For updates that **do** change the effect: starting with `0.7.0-4`, the package installs each release's effect at a distinct path. After upgrading **HyprCapture only** on the same supported KWin version, finish or cancel any open screenshot first, and close any desktop pins you no longer need. Unloading the effect discards the current edit and closes all pins. Run the following as your desktop user, **not** with `sudo`:
+
+```sh
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect hyprcapture_plasma_effect &&
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect hyprcapture_plasma_effect
+```
+
+The load should print `true`. On first installation run just the second command if you want to activate capture immediately. These explicit actions affect only HyprCapture in the current session; they are not package hooks and do not change your saved effects settings. Do not run them for an effect you want to keep disabled. Reinstalling different binaries under the same package version and release does not give them distinct paths: bump `pkgrel` for new builds. If **KWin itself** has changed ABI, use a matching build and a session running the new compositor instead.

@@ -1,0 +1,6 @@
+{
+    "KPlugin": {
+        "Name": "HyprCapture private blur test",
+        "EnabledByDefault": false
+    }
+}

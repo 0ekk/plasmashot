@@ -506,7 +506,7 @@ bool probeHardwareEncoder(std::string_view codec, int width, int height, std::st
     args.insert(args.end(), inputArgs.begin(), inputArgs.end());
     if (isVaapiCodec(codec)) {
         args.push_back("-vf");
-        args.push_back(sdrVaapiFilter);
+        args.push_back(sdrVaapiFilter(codec));
     }
     args.push_back("-c:v");
     args.emplace_back(codec);
@@ -905,7 +905,7 @@ class RawVideoEncoder {
         if (!rgbOutput && !isVaapiCodec(m_codec))
             args.insert(args.end(), {"-vf", sdrVideoFilter});
         if (!rgbOutput)
-            args.insert(args.end(), {"-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-colorspace", "bt709", "-color_range", "tv"});
+            args.insert(args.end(), {"-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-colorspace", sdrColorMatrix(m_codec), "-color_range", "tv"});
 
 
         if (m_format == "gif") {
@@ -935,7 +935,7 @@ class RawVideoEncoder {
             args.push_back("0");
         } else if (isVaapiCodec(m_codec)) {
             args.push_back("-vf");
-            args.push_back(sdrVaapiFilter);
+            args.push_back(sdrVaapiFilter(m_codec));
             args.push_back("-c:v");
             args.push_back(m_codec);
             args.push_back("-qp");

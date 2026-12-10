@@ -30,23 +30,19 @@ bool savePng(const QImage& image, const QString& path) {
     return true;
 }
 
-static QString uniqueOutputPath(const QDir& dir, const QString& rawFilename) {
-    QFileInfo info(QFileInfo(rawFilename).fileName());
-    QString   base = info.completeBaseName();
-    QString   suffix = info.suffix();
-    if (base.isEmpty())
-        base = QStringLiteral("Screenshot");
-    if (suffix.isEmpty())
-        suffix = QStringLiteral("png");
-
+QString uniqueCapturePath(const QDir& dir, const QString& filename, const QString& extension) {
+    QString base = QFileInfo(QFileInfo(filename).fileName()).completeBaseName();
+    if (base.isEmpty() || base == "." || base == ".." || base.contains(QChar::Null)) base = QStringLiteral("Screenshot");
+    const auto occupied = [](const QString& path) {
+        const QFileInfo entry(path);
+        return entry.exists() || entry.isSymLink();
+    };
     for (int i = 0; i < 1000; ++i) {
-        const QString filename = i == 0 ? QStringLiteral("%1.%2").arg(base, suffix) : QStringLiteral("%1-%2.%3").arg(base).arg(i).arg(suffix);
-        const QString path = dir.filePath(filename);
-        if (!QFileInfo::exists(path) && (suffix != "heic" || !QFileInfo::exists(dir.filePath(base + (i == 0 ? QString{} : QStringLiteral("-%1").arg(i)) + ".png"))))
-            return path;
+        const QString stem = dir.filePath(i ? base + '-' + QString::number(i) : base);
+        const QString path = stem + extension;
+        if (!occupied(path) && (extension != ".heic" || !occupied(stem + ".png"))) return path;
     }
-
-    return dir.filePath(QStringLiteral("%1-%2.%3").arg(base).arg(QDateTime::currentMSecsSinceEpoch()).arg(suffix));
+    return dir.filePath(base + '-' + QString::number(QDateTime::currentMSecsSinceEpoch()) + extension);
 }
 
 QString sdrCaptureOutputPath(const hyprcapture::CaptureDefaults& defaults, const QString& outputPath) {
@@ -130,7 +126,7 @@ QString plannedCaptureOutputPath(const hyprcapture::CaptureDefaults& defaults, c
     if (!dir.exists())
         dir.mkpath(".");
     const QString filename = QString::fromStdString(hyprcapture::makeTimestampedFilename(defaults.filenameTemplate, windowClass.toStdString(), windowTitle.toStdString()));
-    return uniqueOutputPath(dir, QFileInfo(filename).completeBaseName() + (defaults.screenshotFormat == "heic" ? ".heic" : ".png"));
+    return uniqueCapturePath(dir, filename, defaults.screenshotFormat == "heic" ? ".heic" : ".png");
 }
 
 bool CaptureSave::save() {

@@ -387,7 +387,9 @@ ResultThumbnail::ResultThumbnail(const QPixmap &pixmap, QString path, QString re
         applyLayerSize();
     }, false));
     auto* copyButton = addAction(hyprcapture::ui::uiText(m_copyFile ? "Copy file" : "Copy image"), [this] {
-        if (m_copyFile && !m_path.isEmpty())
+        if (m_publishedActions)
+            requestPublishedAction(PublishedAction::Copy);
+        else if (m_copyFile && !m_path.isEmpty())
             hyprcapture::ui::copyFileUrlToClipboard(m_path);
         else if (!m_copyPixmap.isNull())
             hyprcapture::ui::copyPixmapToClipboard(m_copyPixmap);
@@ -407,11 +409,17 @@ ResultThumbnail::ResultThumbnail(const QPixmap &pixmap, QString path, QString re
     m_saveButton->setObjectName("thumbnailSave");
     m_saveButton->hide();
     m_fileButtons.push_back(addAction(hyprcapture::ui::uiText("Show in folder"), [this] {
-        if (!m_path.isEmpty())
-            openPath(QFileInfo(m_path).absolutePath());
+        if (m_path.isEmpty()) return;
+        if (m_publishedActions) {
+            auto show = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.FileManager1"),
+                QStringLiteral("/org/freedesktop/FileManager1"), QStringLiteral("org.freedesktop.FileManager1"), QStringLiteral("ShowItems"));
+            show << QStringList{QUrl::fromLocalFile(m_path).toString(QUrl::FullyEncoded)} << QString{};
+            if (QDBusConnection::sessionBus().call(show, QDBus::Block, 1000).type() == QDBusMessage::ReplyMessage) return;
+        }
+        openPath(QFileInfo(m_path).absolutePath());
     }));
     m_deleteButton = addAction(hyprcapture::ui::uiText("Delete"), [this] { deleteAndClose(); });
-    m_deleteButton->setVisible(canDeleteThumbnailPath(m_path, m_deleteRoot));
+    m_deleteButton->setVisible(canDeleteResult());
     addAction(hyprcapture::ui::uiText("Close"), [this] { close(); });
     m_menuPanel->setFixedSize(m_menuPanel->sizeHint());
 
@@ -432,7 +440,7 @@ ResultThumbnail::ResultThumbnail(const QPixmap &pixmap, QString path, QString re
         });
         openWithLayout->addWidget(appButton);
     }
-    auto* otherButton = new QPushButton(hyprcapture::ui::uiText("Other applications..."), m_openWithPanel);
+    auto* otherButton = new QPushButton(hyprcapture::ui::uiText("Other…"), m_openWithPanel);
     connect(otherButton, &QPushButton::clicked, this, [this] {
         setMenuVisible(false);
         if (!m_path.isEmpty() && openWithPortal(m_path))
@@ -561,7 +569,7 @@ void ResultThumbnail::refreshSaveActions() {
         }
     }
     for (auto* button : m_fileButtons) button->setEnabled(saved);
-    m_deleteButton->setVisible(saved && canDeleteThumbnailPath(m_path, m_deleteRoot));
+    m_deleteButton->setVisible(saved && canDeleteResult());
     m_menuPanel->setFixedSize(m_menuPanel->sizeHint());
     applyLayerSize();
 }
@@ -680,7 +688,7 @@ void ResultThumbnail::wheelEvent(QWheelEvent* event) {
     if (m_swipeOffset.x() >= std::min(kSwipeCloseThreshold, imageWidth * 0.55)) {
         emit swipeActionStarted(false);
         animateSwipeOut(SwipeAction::Close, true);
-    } else if (canDeleteThumbnailPath(m_path, m_deleteRoot) && m_swipeOffset.y() >= std::min(kSwipeDeleteThreshold, imageHeight * 0.55)) {
+    } else if (canDeleteResult() && m_swipeOffset.y() >= std::min(kSwipeDeleteThreshold, imageHeight * 0.55)) {
         emit swipeActionStarted(true);
         animateSwipeOut(SwipeAction::Delete, true);
     } else {
@@ -843,9 +851,58 @@ void ResultThumbnail::animateSynchronizedSwipeOut(bool deleteRequested) {
     animateSwipeOut(deleteRequested ? SwipeAction::Delete : SwipeAction::Close, false);
 }
 
+void ResultThumbnail::setPublishedActions(bool canDelete, bool canRestore) {
+    m_publishedActions = true;
+    m_canDeleteOrRestore = canDelete || canRestore;
+    m_deleteButton->setVisible(m_canDeleteOrRestore);
+    m_deleteButton->setText(!canDelete && canRestore ? tr("Restore clipboard") : hyprcapture::ui::uiText("Delete"));
+    for (auto* button : m_fileButtons) button->setEnabled(!m_path.isEmpty());
+    m_menuPanel->setFixedSize(m_menuPanel->sizeHint());
+}
+
+bool ResultThumbnail::canDeleteResult() const {
+    return m_publishedActions ? m_canDeleteOrRestore : canDeleteThumbnailPath(m_path, m_deleteRoot);
+}
+
+void ResultThumbnail::requestPublishedAction(PublishedAction action) {
+    if (m_pendingAction) return;
+    m_pendingAction = action;
+    m_closeTimer.stop();
+    if (m_actionError) m_actionError->hide();
+    setEnabled(false);
+    emit publishedActionRequested(action);
+}
+
+void ResultThumbnail::completePublishedAction(const QString& error) {
+    const auto action = std::exchange(m_pendingAction, std::nullopt);
+    if (!action) return;
+    setEnabled(true);
+    if (error.isEmpty() && *action == PublishedAction::Delete) { close(); return; }
+    if (!error.isEmpty()) {
+        if (!m_actionError) {
+            m_actionError = new QLabel(this);
+            m_actionError->setObjectName(QStringLiteral("thumbnailActionError"));
+            m_actionError->setTextFormat(Qt::PlainText);
+            m_actionError->setWordWrap(true);
+            m_actionError->setFixedWidth(std::max(160, m_card->width()));
+            m_actionError->setAutoFillBackground(true);
+            m_actionError->setMargin(6);
+            static_cast<QVBoxLayout*>(layout())->insertWidget(0, m_actionError);
+        }
+        m_actionError->setText(error);
+        m_actionError->show();
+        m_swipeCompleting = false;
+        m_swipeOffset = {};
+        updateSwipeVisual();
+        applyLayerSize();
+    }
+    if (!underMouse() && m_closeTimer.interval() > 0) m_closeTimer.start();
+}
+
 void ResultThumbnail::deleteAndClose() {
-    if (!canDeleteThumbnailPath(m_path, m_deleteRoot))
+    if (!canDeleteResult())
         return;
+    if (m_publishedActions) { requestPublishedAction(PublishedAction::Delete); return; }
     if (!QFile::remove(m_path))
         return;
 
@@ -855,7 +912,7 @@ void ResultThumbnail::deleteAndClose() {
 
 void ResultThumbnail::setOutputPath(const QString& path) {
     m_path = path;
-    m_deleteButton->setVisible(canDeleteThumbnailPath(m_path, m_deleteRoot));
+    m_deleteButton->setVisible(canDeleteResult());
 }
 
 void ResultThumbnail::restoreClipboard() const {
@@ -865,8 +922,9 @@ void ResultThumbnail::restoreClipboard() const {
 void ResultThumbnail::startFileDrag() {
     if (m_transcodeProgressActive)
         return;
-    const QString dragPath = m_dragPath.isEmpty() ? m_path : m_dragPath;
-    if (!QFileInfo(dragPath).isFile())
+    const QString dragPath = m_dragPathProvider ? m_dragPathProvider() : (m_dragPath.isEmpty() ? m_path : m_dragPath);
+    const QFileInfo file(dragPath);
+    if (!file.isFile() && !(m_publishedActions && file.isDir()))
         return;
 
     m_draggingFile = true;
@@ -887,8 +945,10 @@ void ResultThumbnail::startFileDrag() {
     drag->setMimeData(mimeData);
     const auto action = drag->exec(Qt::CopyAction, Qt::CopyAction);
     m_draggingFile = false;
-    if (action != Qt::IgnoreAction)
+    if (action != Qt::IgnoreAction) {
+        Q_EMIT fileDropped();
         close();
+    }
 }
 
 void ResultThumbnail::enterEvent(QEnterEvent*) {
@@ -896,7 +956,7 @@ void ResultThumbnail::enterEvent(QEnterEvent*) {
 }
 
 void ResultThumbnail::leaveEvent(QEvent*) {
-    if (!m_transcodeProgressActive && m_closeTimer.interval() > 0)
+    if (!m_transcodeProgressActive && !m_pendingAction && m_closeTimer.interval() > 0)
         m_closeTimer.start();
 }
 
@@ -931,4 +991,26 @@ void ResultThumbnail::startCloseTimer(int timeoutMs) {
         m_closeTimer.setInterval(timeoutMs);
         m_closeTimer.start();
     }
+}
+
+std::vector<QScreen*> thumbnailScreens(QString selector, QScreen* active) {
+    selector = selector.trimmed();
+    if (selector.compare(QStringLiteral("all"), Qt::CaseInsensitive) == 0) {
+        const auto screens = QGuiApplication::screens();
+        return {screens.begin(), screens.end()};
+    }
+    if (selector.compare(QStringLiteral("primary"), Qt::CaseInsensitive) == 0) {
+        if (QScreen* primary = QGuiApplication::primaryScreen())
+            return {primary};
+        return {nullptr};
+    }
+    if (!selector.isEmpty() && selector.compare(QStringLiteral("active"), Qt::CaseInsensitive) != 0) {
+        for (QScreen* screen : QGuiApplication::screens()) {
+            if (screen && screen->name().compare(selector, Qt::CaseInsensitive) == 0)
+                return {screen};
+        }
+    }
+    if (active)
+        return {active};
+    return {QGuiApplication::primaryScreen()};
 }

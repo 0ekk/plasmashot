@@ -240,7 +240,24 @@ OcrCommand splitOcrCommand(std::string_view command, std::string_view image) {
     return result;
 }
 
-OcrResponse runOcrEngine(const std::filesystem::path& png, const OcrConfig& config, std::stop_token stop, bool ignoreApiCache) {
+namespace {
+constexpr std::array namespaceArgs{"--user", "--map-current-user", "--net", "--"};
+}
+
+bool ocrSupportsPreviewSelection(const OcrConfig& config) {
+    if (config.mode != "text_layer" && config.mode != "both") return false;
+    if (config.engine == "tesseract") return true;
+    if (config.engine == "paddleocr") return config.apiUrl.empty();
+    if (config.engine != "command" || config.output != "json") return false;
+    const auto parsed = splitOcrCommand(config.command, "{image}");
+    const auto& args = parsed.argv;
+    return parsed && args.size() > namespaceArgs.size() + 1 && !args[namespaceArgs.size() + 1].empty() &&
+           (args.front() == "unshare" || args.front() == "/usr/bin/unshare") &&
+           std::equal(namespaceArgs.begin(), namespaceArgs.end(), args.begin() + 1);
+}
+
+namespace {
+OcrResponse recognize(const std::filesystem::path& png, const OcrConfig& config, std::stop_token stop, bool ignoreApiCache, bool preview) {
     if (stop.stop_requested()) return {{}, "OCR cancelled"};
     if (const auto error = validateOcrConfig(config); !error.empty()) return {{}, error};
     if (config.mode == "off") return {{}, "OCR is disabled: set ocr_mode"};
@@ -271,6 +288,20 @@ OcrResponse runOcrEngine(const std::filesystem::path& png, const OcrConfig& conf
         if (!parsed) return {{}, parsed.error};
         args = std::move(parsed.argv);
     }
+    if (preview && config.engine != "tesseract") {
+        // Use the system namespace launcher even when PATH includes custom OCR tools.
+        auto unshare = executable("/usr/bin/unshare");
+        if (unshare.empty()) unshare = executable("/run/current-system/sw/bin/unshare");
+        if (unshare.empty()) return {{}, "Offline preview needs unshare"};
+        if (config.engine == "paddleocr") {
+            args.front() = executable(args.front());
+            if (args.front().empty()) return {{}, "PaddleOCR executable not found or not trusted"};
+            args.insert(args.begin(), namespaceArgs.begin(), namespaceArgs.end());
+            args.insert(args.begin(), std::move(unshare));
+        } else {
+            args.front() = std::move(unshare);
+        }
+    }
     auto output = run(std::move(args), std::chrono::seconds(config.timeout), stop);
     if (!output.error.empty()) return {{}, output.error};
     if (config.engine == "tesseract") return parseTesseractTsv(output.out);
@@ -279,6 +310,17 @@ OcrResponse runOcrEngine(const std::filesystem::path& png, const OcrConfig& conf
     OcrResponse response;
     response.results.push_back({std::move(output.out), {}, {}, OcrLevel::Line});
     return response;
+}
+
+} // namespace
+
+OcrResponse runPreviewOcrEngine(const std::filesystem::path& png, const OcrConfig& config, std::stop_token stop) {
+    if (!ocrSupportsPreviewSelection(config)) return {{}, "OCR configuration requires manual activation"};
+    return recognize(png, config, stop, false, true);
+}
+
+OcrResponse runOcrEngine(const std::filesystem::path& png, const OcrConfig& config, std::stop_token stop, bool ignoreApiCache) {
+    return recognize(png, config, stop, ignoreApiCache, false);
 }
 
 } // namespace hyprcapture

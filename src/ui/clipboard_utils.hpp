@@ -6,6 +6,7 @@
 #include <QProcessEnvironment>
 #include <QString>
 #include <QUrl>
+#include <functional>
 
 class QPixmap;
 
@@ -31,6 +32,9 @@ ClipboardSnapshotData captureClipboardSnapshotData();
 QString saveClipboardSnapshotData(const ClipboardSnapshotData& snapshot);
 bool saveClipboardSnapshotDataToPath(const ClipboardSnapshotData& snapshot, const QString& path);
 QString saveClipboardSnapshot();
+// A host publisher acknowledges on the UI thread; an empty error means success.
+using TextCopyResult = std::function<void(const QString& error)>;
+using TextPublisher = std::function<void(const QString& text, TextCopyResult done)>;
 bool copyTextToClipboardDetached(const QString& text);
 bool copyImageToClipboard(const QImage& image);
 bool copyImageFileToClipboardDetached(const QString& path, const QString& mimeType = QStringLiteral("image/png"), bool removeAfterCopy = false,

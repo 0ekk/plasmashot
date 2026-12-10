@@ -43,12 +43,14 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QShortcut>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWheelEvent>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <map>
@@ -91,6 +93,113 @@ void drawMarker(QPainter& painter, QPen pen, qreal halo, const std::function<voi
     painter.setPen(marker);
     draw();
 }
+
+Qt::Edges cropEdgesAt(const QRectF& rect, QPointF point) {
+    if (!rect.adjusted(-6, -6, 6, 6).contains(point)) return {};
+    Qt::Edges edges;
+    if (std::min(std::abs(point.x() - rect.left()), std::abs(point.x() - rect.right())) <= 6)
+        edges |= point.x() <= rect.center().x() ? Qt::LeftEdge : Qt::RightEdge;
+    if (std::min(std::abs(point.y() - rect.top()), std::abs(point.y() - rect.bottom())) <= 6)
+        edges |= point.y() <= rect.center().y() ? Qt::TopEdge : Qt::BottomEdge;
+    return edges;
+}
+
+Qt::CursorShape cropCursor(Qt::Edges edges) {
+    if (edges == (Qt::LeftEdge | Qt::TopEdge) || edges == (Qt::RightEdge | Qt::BottomEdge)) return Qt::SizeFDiagCursor;
+    if (edges == (Qt::RightEdge | Qt::TopEdge) || edges == (Qt::LeftEdge | Qt::BottomEdge)) return Qt::SizeBDiagCursor;
+    if (edges & (Qt::LeftEdge | Qt::RightEdge)) return Qt::SizeHorCursor;
+    return edges ? Qt::SizeVerCursor : Qt::ArrowCursor;
+}
+
+QRect moveCropEdges(QRect region, Qt::Edges edges, QPoint delta) {
+    if (edges & Qt::LeftEdge) region.setLeft(region.left() + delta.x());
+    if (edges & Qt::RightEdge) region.setRight(region.right() + delta.x());
+    if (edges & Qt::TopEdge) region.setTop(region.top() + delta.y());
+    if (edges & Qt::BottomEdge) region.setBottom(region.bottom() + delta.y());
+    return region;
+}
+
+void paintCropHandles(QPainter& painter, const QRect& crop, const QColor& color) {
+    const QRectF frame = QRectF(crop).adjusted(0.5, 0.5, -0.5, -0.5);
+    const QPen highlight(color, 1);
+    painter.setBrush(Qt::NoBrush);
+    drawMarker(painter, highlight, 1, [&] { painter.drawRect(frame); });
+    painter.setBrush(Qt::white);
+    drawMarker(painter, highlight, 1, [&] {
+        for (const QPointF p : {frame.topLeft(), frame.topRight(), frame.bottomLeft(), frame.bottomRight(),
+             QPointF(frame.center().x(), frame.top()), QPointF(frame.center().x(), frame.bottom()),
+             QPointF(frame.left(), frame.center().y()), QPointF(frame.right(), frame.center().y())})
+            painter.drawRoundedRect(QRectF(p - QPointF(3, 3), QSizeF(6, 6)), 1.5, 1.5);
+    });
+}
+
+// A separate input surface keeps uncommitted crop motion out of annotation history and OCR.
+class FrozenCropAdjustment final : public QWidget {
+  public:
+    FrozenCropAdjustment(const QImage& frozen, const QRect& region, QPoint nativeOrigin, QImage inkedCrop, QWidget* parent)
+        : QWidget(parent), frame(frozen), inkedCrop(std::move(inkedCrop)), nativeOrigin(nativeOrigin), original(region), draft(region) {
+        setMouseTracking(true);
+        setFocusPolicy(Qt::StrongFocus);
+        auto* hint = new QLabel(tr("Drag a crop edge or corner · Esc to cancel"), this);
+        hint->setAutoFillBackground(true);
+        hint->setAttribute(Qt::WA_TransparentForMouseEvents);
+        hint->setMargin(4);
+        hint->adjustSize();
+        hint->move(6, 6);
+    }
+    std::function<void(const QRect&)> finished;
+    std::function<bool()> nativeReady;
+
+  protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        const bool raster = !nativeReady || !nativeReady();
+        if (raster) {
+            p.fillRect(rect(), Qt::black);
+            p.drawImage(rect(), frame);
+        }
+        if (raster && !inkedCrop.isNull()) {
+            p.save();
+            p.scale(qreal(width()) / frame.width(), qreal(height()) / frame.height());
+            p.drawImage(nativeOrigin, inkedCrop);
+            p.restore();
+        }
+        p.setClipRegion(QRegion(rect()).subtracted(draft));
+        p.fillRect(rect(), QColor(0, 0, 0, 95));
+        p.setClipping(false);
+        paintCropHandles(p, draft, palette().color(QPalette::Highlight));
+    }
+    void mousePressEvent(QMouseEvent* e) override {
+        if (e->button() != Qt::LeftButton) return;
+        edges = cropEdgesAt(original, e->position());
+        anchor = e->position().toPoint();
+    }
+    void mouseMoveEvent(QMouseEvent* e) override {
+        if (edges) {
+            draft = candidate(e->position());
+            update();
+        } else setCursor(cropCursor(cropEdgesAt(original, e->position())));
+    }
+    void mouseReleaseEvent(QMouseEvent* e) override {
+        if (edges && e->button() == Qt::LeftButton) finished(candidate(e->position()));
+    }
+    void keyPressEvent(QKeyEvent* e) override {
+        if (e->key() == Qt::Key_Escape) finished(original);
+        else QWidget::keyPressEvent(e);
+    }
+
+  private:
+    QRect candidate(QPointF pointer) const {
+        const QRect moved = moveCropEdges(original, edges, pointer.toPoint() - anchor);
+        if (!moved.isValid()) return original;
+        return moved.intersected(rect());
+    }
+    QImage frame, inkedCrop;
+    QPoint nativeOrigin;
+    QRect original, draft;
+    QPoint anchor;
+    Qt::Edges edges;
+};
 
 struct Annotation {
     Tool tool = Tool::Rectangle;
@@ -276,20 +385,24 @@ QPainterPath annotationPath(const Annotation& annotation) {
     return path;
 }
 
-void drawArrowHead(QPainter& painter, const QPointF& tip, const QPointF& direction, qreal width) {
+QPolygonF arrowHead(const QPointF& tip, const QPointF& direction, qreal width) {
     const qreal length = std::hypot(direction.x(), direction.y());
     if (length < 0.001)
-        return;
+        return {};
     const QPointF unit = direction / length;
     const QPointF normal(-unit.y(), unit.x());
     const qreal size = width * 2.8 + 9.0;
-    QPolygonF triangle;
-    triangle << tip << tip - unit * size + normal * size * 0.45 << tip - unit * size - normal * size * 0.45;
-    painter.save();
-    painter.setBrush(painter.pen().color());
-    painter.setPen(Qt::NoPen);
-    painter.drawPolygon(triangle);
-    painter.restore();
+    return {tip, tip - unit * size + normal * size * 0.45, tip - unit * size - normal * size * 0.45};
+}
+
+std::array<QPolygonF, 2> arrowHeads(const Annotation& annotation) {
+    const QPointF start = annotation.points.front(), end = annotation.points.back();
+    const QPointF difference = end - start;
+    const QPointF control = (start + end) / 2.0 + QPointF(-difference.y(), difference.x()) * 0.25;
+    const bool curved = annotation.variant == Variant::Curved || annotation.variant == Variant::DoubleCurved;
+    const bool both = annotation.variant == Variant::DoubleHeaded || annotation.variant == Variant::DoubleCurved;
+    return {arrowHead(end, curved ? end - control : difference, annotation.width),
+            both ? arrowHead(start, curved ? start - control : -difference, annotation.width) : QPolygonF{}};
 }
 
 // Redaction tiles are opaque, including when the source screenshot has alpha.
@@ -408,15 +521,9 @@ void drawAnnotation(QPainter& painter, const QImage& source, const Annotation& a
             break;
         case Tool::Arrow:
             painter.drawPath(path);
-            if (annotation.points.size() >= 2) {
-                const QPointF start = annotation.points.front(), end = annotation.points.back();
-                const QPointF difference = end - start;
-                const QPointF control = (start + end) / 2.0 + QPointF(-difference.y(), difference.x()) * 0.25;
-                const bool curved = annotation.variant == Variant::Curved || annotation.variant == Variant::DoubleCurved;
-                drawArrowHead(painter, end, curved ? end - control : difference, annotation.width);
-                if (annotation.variant == Variant::DoubleHeaded || annotation.variant == Variant::DoubleCurved)
-                    drawArrowHead(painter, start, curved ? start - control : -difference, annotation.width);
-            }
+            painter.setBrush(annotation.color);
+            painter.setPen(Qt::NoPen);
+            for (const auto& head : arrowHeads(annotation)) painter.drawPolygon(head);
             break;
         default:
             if (annotation.points.size() == 1)
@@ -729,7 +836,7 @@ QRect changedInkDamage(const Annotation& before, const Annotation& after, const 
 struct PqPreviewCache {
     std::mutex mutex;
     qint64 hdrKey = 0, sdrKey = 0;
-    float reference = 0, peak = 0;
+    float reference = 0, inkWhite = 0, peak = 0;
     bool hdrEnabled = false;
     QImage pq;
     std::vector<Annotation> annotations;
@@ -738,18 +845,21 @@ struct PqPreviewCache {
 
 class AnnotationCanvas final : public QWidget {
   public:
-    explicit AnnotationCanvas(QWidget* parent) : QWidget(parent) {
+    AnnotationCanvas(QWidget* parent, bool compact) : QWidget(parent), m_compact(compact) {
         setObjectName("annotationCanvas");
         setMouseTracking(true);
         setAttribute(Qt::WA_AcceptTouchEvents);
         setFocusPolicy(Qt::StrongFocus);
-        setAttribute(Qt::WA_TranslucentBackground);
-        setCursor(Qt::CrossCursor);
+        setAttribute(Qt::WA_TranslucentBackground, !compact);
+        selectTool(compact ? Tool::Select : Tool::Rectangle);
     }
 
     QTransform viewTransform() const { return imageTransform(); }
     QImage base;
+    QSize initialPreviewSize;
+    QColor previewOutline;
     bool textLayerOn = false;
+    hyprcapture::ui::LiveTextLayer* previewText = nullptr; // Compact canvas only.
     bool externalImagePresentation = false;
     bool externalAnnotationPresentation = false;
     bool hdrEnabled = false;
@@ -843,15 +953,7 @@ class AnnotationCanvas final : public QWidget {
         }
         annotationsReady=ready; annotationOpacity=opacity; annotationOffset=offset; update();
     }
-    void replaceCapture(const QImage& image, const QRect& target) {
-        if (base.isNull() || m_displayRect.isEmpty() || image.isNull()) return;
-        const QRect oldView = displayRect();
-        const QRect previous = m_displayRect;
-        const qreal sx = qreal(image.width()) / target.width();
-        const qreal sy = qreal(image.height()) / target.height();
-        const qreal ax = sx * previous.width() / base.width();
-        const qreal ay = sy * previous.height() / base.height();
-        const QPointF offset((previous.x() - target.x()) * sx, (previous.y() - target.y()) * sy);
+    void remapAnnotations(qreal ax, qreal ay, const QPointF& offset) {
         const auto remap = [&](Annotation& item) {
             for (auto& p : item.points) p = QPointF(p.x() * ax, p.y() * ay) + offset;
             item.width *= std::sqrt(ax * ay);
@@ -865,6 +967,22 @@ class AnnotationCanvas final : public QWidget {
             remap(edit.before); remap(edit.after);
             for (auto& item : edit.all) remap(item);
         }
+    }
+    void replaceFrozenCrop(const QImage& image, QPoint nativeOffset) {
+        remapAnnotations(1, 1, nativeOffset);
+        base = image;
+        m_fitToViewport = false;
+        fit();
+        notify();
+    }
+    void replaceCapture(const QImage& image, const QRect& target) {
+        if (base.isNull() || m_displayRect.isEmpty() || image.isNull() || target.isEmpty()) return;
+        const QRect oldView = displayRect();
+        const QRect previous = m_displayRect;
+        const qreal sx = qreal(image.width()) / target.width();
+        const qreal sy = qreal(image.height()) / target.height();
+        remapAnnotations(sx * previous.width() / base.width(), sy * previous.height() / base.height(),
+                         {(previous.x() - target.x()) * sx, (previous.y() - target.y()) * sy});
         // Keep the desktop-to-view transform stable, including a zoomed/panned view.
         m_zoom = qreal(oldView.width()) / previous.width();
         const QPointF desired = QPointF(oldView.topLeft()) + QPointF(target.topLeft() - previous.topLeft()) * m_zoom;
@@ -913,11 +1031,11 @@ class AnnotationCanvas final : public QWidget {
         return output;
     }
 
-    std::function<QImage()> rendererOn(const QImage& hdrBase, bool preview) const {
+    std::function<QImage()> rendererOn(const QImage& hdrBase, bool preview, float referenceWhiteNits = 203.0F) const {
         // Capture COW images and annotation values; workers never access widgets.
         return [base = base, hdrBase, annotations = m_annotations, draft = m_draft,
                 editingTextIndex = m_editingTextIndex, scrollLayout = scrollLayout,
-                hdrEnabled = hdrEnabled, preview]() -> QImage {
+                hdrEnabled = hdrEnabled, preview, referenceWhiteNits]() -> QImage {
             if (!hyprcapture::ui::isHdrImage(hdrBase) || hdrBase.size() != base.size()) return {};
             QImage output = hdrBase.convertToFormat(QImage::Format_RGBA16FPx4_Premultiplied);
             if (output.isNull()) return {};
@@ -931,7 +1049,7 @@ class AnnotationCanvas final : public QWidget {
                     drawMappedAnnotation(layerPainter, base, annotation, scrollLayout, false);
                 }
                 const float gain = !hdrEnabled || annotation.tool == Tool::Mosaic ? 1.0F : static_cast<float>(annotation.hdrGain);
-                painter.drawImage(QPoint(0, 0), hyprcapture::ui::sdrToHdr(layer, 203.0F * gain));
+                painter.drawImage(QPoint(0, 0), hyprcapture::ui::sdrToHdr(layer, referenceWhiteNits * gain));
             };
             for (int i = 0; i < static_cast<int>(annotations.size()); ++i)
                 if (!preview || i != editingTextIndex) draw(annotations[i]);
@@ -955,7 +1073,7 @@ class AnnotationCanvas final : public QWidget {
         return m_draft && special(*m_draft);
     }
 
-    std::function<QImage(float*, QRegion*)> pqRendererOn(const QImage& hdrBase, float reference, bool baseOnly = false) const {
+    std::function<QImage(float*, QRegion*)> pqRendererOn(const QImage& hdrBase, float reference, bool baseOnly = false, float inkWhite = 203.0F) const {
         std::vector<Annotation> annotations;
         if (!baseOnly) {
             annotations = m_annotations;
@@ -964,10 +1082,10 @@ class AnnotationCanvas final : public QWidget {
             if (m_draft) annotations.push_back(*m_draft);
         }
         return [cache = pqPreviewCache, base = base, hdrBase, annotations = std::move(annotations),
-                layout = scrollLayout, hdrEnabled = hdrEnabled, reference](float* peak, QRegion* changed) -> QImage {
+                layout = scrollLayout, hdrEnabled = hdrEnabled, reference, inkWhite](float* peak, QRegion* changed) -> QImage {
             if (!hyprcapture::ui::isHdrImage(hdrBase) || hdrBase.size() != base.size()) return {};
             std::lock_guard lock(cache->mutex);
-            const bool reset = cache->hdrKey != hdrBase.cacheKey() || cache->reference != reference || cache->pq.isNull();
+            const bool reset = cache->hdrKey != hdrBase.cacheKey() || cache->reference != reference || cache->inkWhite != inkWhite || cache->pq.isNull();
             if (reset) {
                 hyprcapture::ui::ScopedUiTiming timing("hdr.preview.base_convert");
                 // Match the export renderer's FP16 premultiplication rounding,
@@ -975,7 +1093,7 @@ class AnnotationCanvas final : public QWidget {
                 cache->pq = hyprcapture::ui::hdrToPq10(
                     hdrBase.convertToFormat(QImage::Format_RGBA16FPx4_Premultiplied), &cache->peak, reference);
                 if (cache->pq.isNull()) return {};
-                cache->hdrKey = hdrBase.cacheKey(); cache->reference = reference;
+                cache->hdrKey = hdrBase.cacheKey(); cache->reference = reference; cache->inkWhite = inkWhite;
                 cache->annotations.clear(); cache->layout = layout;
                 cache->sdrKey = base.cacheKey(); cache->hdrEnabled = hdrEnabled;
             }
@@ -1013,7 +1131,7 @@ class AnnotationCanvas final : public QWidget {
                             drawMappedAnnotation(layerPainter, base, annotation, layout, false);
                         }
                         const float gain = !hdrEnabled || annotation.tool == Tool::Mosaic ? 1.0F : float(annotation.hdrGain);
-                        painter.drawImage(ink.topLeft() - damage.topLeft(), hyprcapture::ui::sdrToHdr(layer, 203.0F * gain));
+                        painter.drawImage(ink.topLeft() - damage.topLeft(), hyprcapture::ui::sdrToHdr(layer, inkWhite * gain));
                     }
                 }
                 float patchPeak = 0;
@@ -1048,10 +1166,11 @@ class AnnotationCanvas final : public QWidget {
     }
     void fit() { m_zoom = 1.0; m_pan = {}; update(); if (viewChanged) viewChanged(); }
     void fitViewport() { m_fitToViewport = true; fit(); }
-    void setViewportBottomInset(int inset) {
-        if (m_fitBottomInset == inset)
+    void setViewportInsets(int top, int bottom) {
+        if (m_fitTopInset == top && m_fitBottomInset == bottom)
             return;
-        m_fitBottomInset = inset;
+        m_fitTopInset = top;
+        m_fitBottomInset = bottom;
         if (m_fitToViewport || m_displayRect.isEmpty()) {
             update();
             if (viewChanged) viewChanged();
@@ -1061,6 +1180,27 @@ class AnnotationCanvas final : public QWidget {
     bool canUndo() const { return m_historyPosition > 0; }
     bool canRedo() const { return m_historyPosition < static_cast<int>(m_history.size()); }
     bool hasAnnotations() const { return !m_annotations.empty(); }
+    const Annotation* selectedStroke() const {
+        if (textLayerOn || tool != Tool::Select || m_selected < 0 || m_selected >= static_cast<int>(m_annotations.size()))
+            return nullptr;
+        const auto& item = m_annotations[m_selected];
+        switch (item.tool) {
+            case Tool::Rectangle: case Tool::Ellipse: case Tool::Arrow: case Tool::Line:
+            case Tool::Pen: case Tool::Highlighter: return &item;
+            default: return nullptr;
+        }
+    }
+    void setStrokeWidth(int width) {
+        if (const auto* selected = selectedStroke()) {
+            if (selected->width == width) return;
+            Annotation after = *selected;
+            after.width = width;
+            commit({Edit::Kind::Replace, m_selected, *selected, after});
+            notify();
+        } else {
+            strokeWidth = width;
+        }
+    }
     void selectTool(Tool selectedTool) {
         finishDraft();
         tool = selectedTool;
@@ -1144,7 +1284,7 @@ class AnnotationCanvas final : public QWidget {
                     m_annotations=m_touchBefore->annotations; m_history=m_touchBefore->history; m_historyPosition=m_touchBefore->position; m_selected=m_touchBefore->selected;
                     if(m_resizeEdges && captureRectChanged) captureRectChanged(m_touchBefore->display);
                 }
-                m_resizeEdges=0; m_touchBefore.reset(); notify(); break;
+                m_resizeEdges={}; m_touchBefore.reset(); notify(); break;
             case Gesture::Action::Scroll:
                 if(scrollEnabled && scrollRequested) scrollRequested(mapToGlobal(u.position),u.delta,0,true,false);
                 else if(scrollLayout && !liveScroll) { m_pan+=u.movement; update(); if(viewChanged) viewChanged(); }
@@ -1174,6 +1314,13 @@ class AnnotationCanvas final : public QWidget {
         QPainter painter(this);
         const QTransform transform = imageTransform();
         const QRectF rect = transform.mapRect(QRectF(base.rect()));
+        if (previewOutline.isValid()) {
+            // Paint outside the crop in widget coordinates so zoom never scales the outline.
+            QPainterPath outline;
+            outline.addRect(rect.adjusted(-1, -1, 1, 1));
+            outline.addRect(rect);
+            painter.fillPath(outline, previewOutline);
+        }
         painter.save();
         painter.setClipRect(rect);
         // Checkerboard is only a display aid; result() never paints it.
@@ -1212,19 +1359,8 @@ class AnnotationCanvas final : public QWidget {
             });
         }
         painter.restore();
-        if (!resizeBounds.isEmpty()) {
-            const QRectF frame = QRectF(displayRect()).adjusted(0.5, 0.5, -0.5, -0.5);
-            const QPen highlight(palette().color(QPalette::Highlight), 1);
-            painter.setBrush(Qt::NoBrush);
-            drawMarker(painter, highlight, 1, [&] { painter.drawRect(frame); });
-            painter.setBrush(QColor("#ffffff"));
-            drawMarker(painter, highlight, 1, [&] {
-                for (const QPointF p : {frame.topLeft(), frame.topRight(), frame.bottomLeft(), frame.bottomRight(),
-                     QPointF(frame.center().x(), frame.top()), QPointF(frame.center().x(), frame.bottom()),
-                     QPointF(frame.left(), frame.center().y()), QPointF(frame.right(), frame.center().y())})
-                    painter.drawRoundedRect(QRectF(p - QPointF(3, 3), QSizeF(6, 6)), 1.5, 1.5);
-            });
-        }
+        if (!resizeBounds.isEmpty())
+            paintCropHandles(painter, displayRect(), palette().color(QPalette::Highlight));
     }
 
     void mousePressEvent(QMouseEvent* event) override {
@@ -1232,6 +1368,14 @@ class AnnotationCanvas final : public QWidget {
         inputTiming();
         if(liveScroll && !annotationsReady) { event->accept(); return; }
         if (pressed) pressed();
+        // Qt 6.8+ sends no context menu event for a press that a parent accepts, so the press opens the menu.
+        if (previewText && event->button() == Qt::RightButton && !m_spaceDown &&
+            (!previewText->selectedText().isEmpty() || previewText->previewHit(event->position()))) {
+            previewText->showMenu(event->globalPosition().toPoint());
+            event->accept();
+            return;
+        }
+        if (previewText) previewText->clearPreviewSelection();
         if (event->button() == Qt::LeftButton && !m_spaceDown && (m_resizeEdges = resizeEdgesAt(event->position()))) {
             finishEditing();
             m_resizeStart = m_displayRect;
@@ -1268,7 +1412,16 @@ class AnnotationCanvas final : public QWidget {
                 m_dragBefore = m_annotations[m_selected];
                 m_pointerOrigin = point;
             } else {
-                // Select tool: dragging empty space moves the image.
+                if (m_compact && !m_touchDevice) {
+                    if (previewText->beginPreviewSelection(event->position())) {
+                        update(); event->accept(); return;
+                    }
+                    // Blank space normally moves the panel. On an enlarged, finished
+                    // scroll capture, keep the panel still and pan the document instead.
+                    if (!scrollLayout || liveScroll || m_zoom <= 1.0) {
+                        update(); event->ignore(); return;
+                    }
+                }
                 m_panning = true;
                 m_pointerOrigin = event->position();
                 m_panBefore = m_pan;
@@ -1327,14 +1480,15 @@ class AnnotationCanvas final : public QWidget {
     void mouseMoveEvent(QMouseEvent* event) override {
         if (textLayerOn && !m_panning) { event->accept(); return; }
         inputTiming();
+        if (previewText && previewText->dragSelection(event->position(), false)) { event->accept(); return; }
         if (m_resizeEdges) {
             updateResize(event->position());
             event->accept();
             return;
         }
         if (!m_panning && !m_draft && !m_dragBefore) {
-            const int edges = resizeEdgesAt(event->position());
-            if (edges) { setCursor(resizeCursor(edges)); event->accept(); return; }
+            const auto edges = resizeEdgesAt(event->position());
+            if (edges) { setCursor(cropCursor(edges)); event->accept(); return; }
             setCursor(m_spaceDown ? Qt::OpenHandCursor : tool == Tool::Select ? Qt::ArrowCursor : Qt::CrossCursor);
         }
         if (m_panning) {
@@ -1366,16 +1520,18 @@ class AnnotationCanvas final : public QWidget {
             return;
         }
         if (tool == Tool::Select && displayRect().contains(event->position().toPoint()))
-            setCursor(annotationAt(point) >= 0 ? Qt::SizeAllCursor : Qt::ArrowCursor);
+            setCursor(annotationAt(point) >= 0 ? Qt::SizeAllCursor :
+                      !m_spaceDown && previewText && previewText->previewHit(event->position()) ? Qt::IBeamCursor : Qt::ArrowCursor);
         event->ignore();
     }
 
     void mouseReleaseEvent(QMouseEvent* event) override {
         if (textLayerOn && !m_panning) { event->accept(); return; }
         inputTiming();
+        if (previewText && event->button() == Qt::LeftButton && previewText->dragSelection(event->position(), true)) { event->accept(); return; }
         if (m_resizeEdges && event->button() == Qt::LeftButton) {
             updateResize(event->position());
-            m_resizeEdges = 0;
+            m_resizeEdges = {};
             event->accept();
             return;
         }
@@ -1446,8 +1602,15 @@ class AnnotationCanvas final : public QWidget {
             event->ignore();
             return;
         }
-        if(!(event->modifiers() & Qt::ControlModifier)) {
-            if(m_draft || m_dragBefore || m_resizeEdges || m_panning) { event->accept(); return; }
+        const qreal steps = event->pixelDelta().isNull() ? event->angleDelta().y() / 120.0 : event->pixelDelta().y() / 40.0;
+        const bool previewWheel = m_compact && event->modifiers() == Qt::NoModifier && event->buttons() == Qt::NoButton && !liveScroll;
+        if (!(event->modifiers() & Qt::ControlModifier) && (m_draft || m_dragBefore || m_resizeEdges || m_panning)) {
+            event->accept(); return;
+        }
+        if (previewWheel && tool == Tool::Select && steps != 0 && resizeMarkAt(imagePoint(event->position()), steps)) {
+            event->accept(); return;
+        }
+        if (!previewWheel && !(event->modifiers() & Qt::ControlModifier)) {
             if(scrollEnabled && scrollRequested) {
                 const double delta=event->pixelDelta().isNull() ? -event->angleDelta().y()/8.0 : -event->pixelDelta().y();
                 scrollRequested(event->globalPosition(),delta,-event->angleDelta().y(),!event->pixelDelta().isNull(),event->inverted());
@@ -1456,11 +1619,12 @@ class AnnotationCanvas final : public QWidget {
             }
             event->accept(); return;
         }
+        if (steps == 0) { event->ignore(); return; }
         const QPointF anchor = imageTransform().inverted().map(event->position());
-        m_zoom = std::clamp(m_zoom * std::pow(1.0015, event->angleDelta().y()), 0.2, 12.0);
+        m_zoom = std::clamp(m_zoom * std::pow(1.0015, steps * 120), 0.2, 12.0);
         const QPointF mapped = imageTransform().map(anchor);
         m_pan += event->position() - mapped;
-        if (event->angleDelta().y() > 0) m_pan += overflowPush();
+        if (steps > 0) m_pan += overflowPush();
         update();
         if (viewChanged) viewChanged();
         event->accept();
@@ -1468,6 +1632,9 @@ class AnnotationCanvas final : public QWidget {
 
     void keyPressEvent(QKeyEvent* event) override {
         if (textLayerOn && event->key() != Qt::Key_Space) { event->accept(); return; }
+        if (previewText && event->matches(QKeySequence::Copy) && !previewText->selectedText().isEmpty()) {
+            previewText->copySelection(); event->accept(); return;
+        }
         if (event->key() == Qt::Key_Space && !event->isAutoRepeat()) {
             m_spaceDown = true;
             setCursor(Qt::OpenHandCursor);
@@ -1511,40 +1678,28 @@ class AnnotationCanvas final : public QWidget {
     }
 
   private:
+    const bool m_compact;
     hyprcapture::ui::TouchGesture m_touch;
     const QPointingDevice* m_touchDevice = nullptr;
     std::shared_ptr<const AnnotationSnapshot> m_touchBefore;
     QPointF m_touchStart;
     bool m_touchDeferred=false;
-    int m_resizeEdges = 0;
+    Qt::Edges m_resizeEdges;
     QRect m_resizeStart;
     QRect m_resizeView;
     QPointF m_resizePointer;
-    int resizeEdgesAt(QPointF point) const {
-        if (resizeBounds.isEmpty() || base.isNull()) return 0;
-        const QRectF r(displayRect());
-        if (!r.adjusted(-6, -6, 6, 6).contains(point)) return 0;
-        int edges = 0;
-        if (std::abs(point.x() - r.left()) <= 6) edges |= 1;
-        else if (std::abs(point.x() - r.right()) <= 6) edges |= 2;
-        if (std::abs(point.y() - r.top()) <= 6) edges |= 4;
-        else if (std::abs(point.y() - r.bottom()) <= 6) edges |= 8;
-        return edges;
-    }
-    static Qt::CursorShape resizeCursor(int edges) {
-        if (edges == 5 || edges == 10) return Qt::SizeFDiagCursor;
-        if (edges == 6 || edges == 9) return Qt::SizeBDiagCursor;
-        return edges & 3 ? Qt::SizeHorCursor : Qt::SizeVerCursor;
+    Qt::Edges resizeEdgesAt(QPointF point) const {
+        return resizeBounds.isEmpty() || base.isNull() ? Qt::Edges{} : cropEdgesAt(displayRect(), point);
     }
     void updateResize(QPointF pointer) {
         const QPointF delta = pointer - m_resizePointer;
         const int dx = qRound(delta.x() * m_resizeStart.width() / m_resizeView.width());
         const int dy = qRound(delta.y() * m_resizeStart.height() / m_resizeView.height());
-        QRect target = m_resizeStart;
-        if (m_resizeEdges & 1) target.setLeft(std::clamp(target.left() + dx, resizeBounds.left(), target.right() - 1));
-        if (m_resizeEdges & 2) target.setRight(std::clamp(target.right() + dx, target.left() + 1, resizeBounds.right()));
-        if (m_resizeEdges & 4) target.setTop(std::clamp(target.top() + dy, resizeBounds.top(), target.bottom() - 1));
-        if (m_resizeEdges & 8) target.setBottom(std::clamp(target.bottom() + dy, target.top() + 1, resizeBounds.bottom()));
+        QRect target = moveCropEdges(m_resizeStart, m_resizeEdges, {dx, dy});
+        if (m_resizeEdges & Qt::LeftEdge) target.setLeft(std::max(resizeBounds.left(), std::min(target.left(), target.right() - 1)));
+        if (m_resizeEdges & Qt::RightEdge) target.setRight(std::min(resizeBounds.right(), std::max(target.right(), target.left() + 1)));
+        if (m_resizeEdges & Qt::TopEdge) target.setTop(std::max(resizeBounds.top(), std::min(target.top(), target.bottom() - 1)));
+        if (m_resizeEdges & Qt::BottomEdge) target.setBottom(std::min(resizeBounds.bottom(), std::max(target.bottom(), target.top() + 1)));
         if (target != m_displayRect && captureRectChanged) captureRectChanged(target);
     }
     std::vector<Annotation> m_annotations;
@@ -1559,6 +1714,7 @@ class AnnotationCanvas final : public QWidget {
     QPointF m_pan;
     QRect m_displayRect;
     qreal m_zoom = 1.0;
+    int m_fitTopInset = 12;
     int m_fitBottomInset = 74;
     bool m_fitToViewport = false;
     bool m_spaceDown = false;
@@ -1567,8 +1723,11 @@ class AnnotationCanvas final : public QWidget {
     QTransform imageTransform() const {
         if (base.isNull())
             return {};
-        const QRectF viewport = m_fitToViewport || m_displayRect.isEmpty() ? QRectF(rect().adjusted(12, 12, -12, -m_fitBottomInset)) : QRectF(m_displayRect);
-        const qreal scale = std::max(0.001, std::min(viewport.width() / base.width(), viewport.height() / base.height())) * m_zoom;
+        const QRectF viewport = m_fitToViewport || m_displayRect.isEmpty() ? QRectF(rect().adjusted(12, m_fitTopInset, -12, -m_fitBottomInset)) : QRectF(m_displayRect);
+        QSizeF fitSize = viewport.size();
+        if (!m_fitToViewport && m_displayRect.isEmpty() && !initialPreviewSize.isEmpty())
+            fitSize = fitSize.boundedTo(initialPreviewSize);
+        const qreal scale = std::max(0.001, std::min(fitSize.width() / base.width(), fitSize.height() / base.height())) * m_zoom;
         const QPointF offset = viewport.center() - QPointF(base.width(), base.height()) * (scale / 2.0) + m_pan;
         QTransform transform;
         transform.translate(offset.x(), offset.y());
@@ -1608,8 +1767,37 @@ class AnnotationCanvas final : public QWidget {
             const bool filled = annotation.tool == Tool::Text || annotation.tool == Tool::Number || annotation.tool == Tool::Mosaic || annotation.tool == Tool::Spotlight || annotation.variant == Variant::Filled || annotation.variant == Variant::RoundedFilled;
             if ((filled && path.contains(point)) || stroker.createStroke(path).contains(point))
                 return index;
+            if (m_compact && annotation.tool == Tool::Arrow && !annotation.points.isEmpty())
+                for (const auto& head : arrowHeads(annotation))
+                    if (head.containsPoint(point, Qt::OddEvenFill)) return index;
         }
         return -1;
+    }
+    bool resizeMarkAt(QPointF point, qreal steps) {
+        const int index = annotationAt(point);
+        if (index < 0) return false;
+        const auto& before = m_annotations[index];
+        if ((before.tool != Tool::Rectangle && before.tool != Tool::Arrow) || before.points.size() < 2) return false;
+        const QRectF bounds = QRectF(before.points.front(), before.points.back()).normalized();
+        const QPointF center = bounds.center();
+        const qreal span = std::max(bounds.width(), bounds.height());
+        if (span == 0) return true;
+        qreal factor = std::pow(1.2, steps);
+        if (steps > 0) {
+            // Constrain each endpoint to the native crop. Horizontal and vertical arrows have one zero extent.
+            if (bounds.width() > 0) factor = std::min(factor, 2 * std::min(center.x(), base.width() - 1 - center.x()) / bounds.width());
+            if (bounds.height() > 0) factor = std::min(factor, 2 * std::min(center.y(), base.height() - 1 - center.y()) / bounds.height());
+            factor = std::max(1.0, factor);
+        } else {
+            factor = std::max(factor, std::min(1.0, 4 / span));
+        }
+        if (qFuzzyCompare(factor, 1.0)) return true;
+        Annotation after = before;
+        for (auto& p : after.points) p = center + (p - center) * factor;
+        m_selected = index;
+        commit({Edit::Kind::Replace, index, before, after});
+        notify();
+        return true;
     }
     void commit(Edit edit) {
         m_history.resize(m_historyPosition);
@@ -1685,7 +1873,7 @@ QIcon actionIcon(const QString& action, bool dark, const QColor&) {
         {"color", "palette"}, {"undo", "undo"}, {"redo", "redo"},
         {"save", "save"}, {"pin", "push_pin"}, {"confirm", "check"}, {"cancel", "close"},
         {"light", "light_mode"}, {"dark", "dark_mode"}, {"fit", "fit_screen"},
-        {"clear", "delete"}, {"reselect", "restart_alt"}, {"more", "more_horiz"}};
+        {"clear", "delete"}, {"reselect", "restart_alt"}, {"more", "more_horiz"}, {"width", "line_weight"}};
     const auto found = names.find(action);
     return hyprcapture::ui::materialIcon(found == names.end() ? "more_horiz" : found->second,
                                         ink);
@@ -1705,7 +1893,7 @@ void paintStripButton(QWidget* widget, const QString& hint, const QIcon& icon, b
     }
     if (!widget->isEnabled())
         painter.setOpacity(0.38);
-    const int labelWidth = hint.isEmpty() ? 0 : 25;
+    const int labelWidth = hint.isEmpty() || widget->width() < 64 ? 0 : 25;
     const int contentWidth = labelWidth + (labelWidth ? 2 : 0) + 22;
     const int left = (widget->width() - contentWidth) / 2;
     if (labelWidth) {
@@ -1750,7 +1938,10 @@ class StripActionButton final : public QPushButton {
     QString hint;
     bool dark = true;
   protected:
-    void paintEvent(QPaintEvent*) override { paintStripButton(this, hint, icon(), dark, isChecked(), underMouse(), hasFocus()); }
+    void paintEvent(QPaintEvent* event) override {
+        if (isFlat()) QPushButton::paintEvent(event); // Labeled menu item.
+        else paintStripButton(this, hint, icon(), dark, isChecked(), underMouse(), hasFocus());
+    }
 };
 
 // These frames absorb clicks on panel padding so they cannot start a new capture
@@ -1801,8 +1992,12 @@ class ColorField final : public QWidget {
             value.setColorAt(1, Qt::black);
             painter.fillRect(rect(), value);
             painter.setRenderHint(QPainter::Antialiasing);
-            const QPointF point(std::clamp(m_saturation * (width() - 1), 7.5, width() - 8.5),
-                                std::clamp((1.0 - m_value) * (height() - 1), 7.5, height() - 8.5));
+            const auto markerPosition = [](qreal fraction, int size) {
+                const qreal last = size - 1;
+                const qreal inset = std::min(7.5, last / 2);
+                return std::clamp(fraction * last, inset, last - inset);
+            };
+            const QPointF point(markerPosition(m_saturation, width()), markerPosition(1.0 - m_value, height()));
             painter.setBrush(Qt::NoBrush);
             painter.setPen(QPen(QColor("#26313d"), 3));
             painter.drawEllipse(point, 6, 6);
@@ -1831,14 +2026,23 @@ class ColorField final : public QWidget {
 
 struct AnnotationEditor::Impl {
     struct Choice { int group; Tool tool; Variant variant; QString name; StripToolButton* button = nullptr; };
-    explicit Impl(AnnotationEditor* owner) : owner(owner) {}
+    explicit Impl(AnnotationEditor* owner, OutputActions actions) : owner(owner), compact(actions == OutputActions::ProvidedByHost) {}
     AnnotationEditor* owner;
+    const bool compact;
+    QLabel* help = nullptr;
+    QPushButton* firstOutput = nullptr;
+    // Host actions are icons tinted with the editor theme; their labels appear on hover.
+    struct OutputIcon { QPushButton* button; std::string_view icon; bool primary; };
+    std::vector<OutputIcon> outputs;
+    QHBoxLayout* menuActions = nullptr;
+    QHBoxLayout* extraTools = nullptr;
     AnnotationCanvas* canvas = nullptr;
     hyprcapture::ui::LiveTextLayer* liveText = nullptr;
     StripToolButton* ocr = nullptr;
     ToolbarFrame* toolbar = nullptr;
     ToolbarFrame* variantPanel = nullptr;
     ToolbarFrame* colorPanel = nullptr;
+    ToolbarFrame* widthPanel = nullptr;
     HdrGainSlider* hdrGainSlider = nullptr;
     QPointer<HdrGainSlider> textGainSlider;
     ToolbarFrame* morePanel = nullptr;
@@ -1849,8 +2053,11 @@ struct AnnotationEditor::Impl {
         {1, {Tool::Rectangle, Variant::Outline}}, {2, {Tool::Ellipse, Variant::Outline}},
         {3, {Tool::Arrow, Variant::Straight}}, {5, {Tool::Pen, Variant::Outline}}
     };
+    QHBoxLayout* paletteTop = nullptr;
+    QWidget* widthRow = nullptr;
     QSpinBox* width = nullptr;
     QLabel* widthLabel = nullptr;
+    StripActionButton* widthTrigger = nullptr;
     StripToolButton* color = nullptr;
     StripToolButton* customColor = nullptr;
     StripToolButton* themeDark = nullptr;
@@ -1926,9 +2133,15 @@ struct AnnotationEditor::Impl {
         }
     }
     void closePanels() {
+        if (help) help->hide();
         finishTextEditing(false);
         variantPanel->hide();
         colorPanel->hide();
+        if (widthPanel && widthRow && widthRow->parentWidget() == widthPanel) {
+            widthPanel->hide();
+            paletteTop->insertWidget(paletteTop->indexOf(customColor), widthRow);
+            widthRow->show();
+        }
         morePanel->hide();
         openGroup = -1;
     }
@@ -1958,6 +2171,7 @@ struct AnnotationEditor::Impl {
     }
     void activateTool(Tool tool, Variant variant, bool remember = true) {
         if (liveText->isOn()) { updateTools(); return; }
+        liveText->clearPreviewSelection();
         canvas->selectTool(tool);
         canvas->variant = variant;
         const int group = groupFor(tool);
@@ -1982,11 +2196,17 @@ struct AnnotationEditor::Impl {
             positionPopups();
         }
     }
+    void syncWidth() {
+        const auto* selected = canvas->selectedStroke();
+        const QSignalBlocker blocker(width);
+        width->setValue(qRound(selected ? selected->width : canvas->strokeWidth));
+    }
     void toggleColor() {
         const bool wasOpen = colorPanel->isVisible();
         canvas->finishEditing();
         closePanels();
         if (!wasOpen) {
+            syncWidth();
             saturationValue->setColor(canvas->color);
             hue->setColor(canvas->color);
             colorPanel->show();
@@ -2025,13 +2245,31 @@ struct AnnotationEditor::Impl {
             canvas->setFocus(Qt::ShortcutFocusReason);
         }
     }
+    void tintOutput(const OutputIcon& output) const {
+        const QColor ink = output.primary ? QApplication::palette().color(QPalette::HighlightedText) : themeColors(dark).ink;
+        output.button->setIcon(hyprcapture::ui::materialIcon(output.icon, ink));
+    }
     void applyTheme() {
         const ThemeColors colors = themeColors(dark);
         const QString surface = colors.surface.name(), border = colors.border.name(), ink = colors.ink.name(), selected = colors.selected.name();
-        for (auto* frame : {toolbar, variantPanel, colorPanel, morePanel})
+        for (auto* frame : {toolbar, variantPanel, colorPanel, morePanel, widthPanel}) {
+            if (!frame) continue;
             frame->setStyleSheet(QString("QFrame#%1 { background: %2; border: 1px solid %3; border-radius: 6px; } QLabel { color: %4; } QSpinBox { color: %4; background: %2; border: 1px solid %3; border-radius: 4px; padding: 1px 2px; selection-background-color: %5; selection-color: %4; } QToolButton#annotationWidthDecrease, QToolButton#annotationWidthIncrease { color:%4; background:%2; border:1px solid %3; border-radius:4px; } QToolButton#annotationWidthDecrease:hover, QToolButton#annotationWidthIncrease:hover { background:%5; } QSpinBox::up-button, QSpinBox::down-button { width:0; border:0; }")
                 .arg(frame->objectName(), surface, border, ink, selected));
-        for (const auto& [button, action] : std::vector<std::pair<StripActionButton*, QString>>{{save, "save"}, {undo, "undo"}, {redo, "redo"}, {pin, "pin"}, {confirm, "confirm"}, {cancel, "cancel"}, {clear, "clear"}, {fit, "fit"}, {reselect, "reselect"}, {more, "more"}}) {
+        }
+        if (compact) {
+            canvas->previewOutline = colors.border;
+            canvas->QWidget::update();
+            const QString buttons = QStringLiteral(
+                "QPushButton { color:%1; background:transparent; border:1px solid transparent; border-radius:5px; margin:3px 2px; padding:0; }"
+                "QPushButton:hover { background:%2; } QPushButton:focus { border-color:%3; }"
+                "QPushButton:pressed { background:%4; } QPushButton:disabled { color:%5; }"
+            ).arg(ink, colors.hover.name(), colors.focus.name(), selected, border);
+            for (auto* frame : {toolbar, morePanel}) frame->setStyleSheet(frame->styleSheet() + buttons);
+            help->setStyleSheet(QStringLiteral("background:%1; color:%2; border:1px solid %3; border-radius:3px; padding:3px 6px;").arg(surface, ink, border));
+        }
+        for (const auto& [button, action] : std::vector<std::pair<StripActionButton*, QString>>{{save, "save"}, {undo, "undo"}, {redo, "redo"}, {pin, "pin"}, {confirm, "confirm"}, {cancel, "cancel"}, {clear, "clear"}, {fit, "fit"}, {reselect, "reselect"}, {more, "more"}, {widthTrigger, "width"}}) {
+            if (!button) continue;
             button->dark = dark;
             button->setIcon(actionIcon(action, dark, canvas->color));
             button->update();
@@ -2044,30 +2282,53 @@ struct AnnotationEditor::Impl {
         themeLight->setIcon(actionIcon("light", dark, canvas->color));
         ocr->dark = dark;
         ocr->setIcon(hyprcapture::ui::materialIcon("document_scanner", colors.ink));
+        for (const auto& output : outputs) tintOutput(output);
         updateColor();
         positionToolbar();
     }
     QSize arrangeStrip(int availableWidth) {
-        int rowHeight=36;
-        for(auto* button:strip) rowHeight=std::max(rowHeight,button->height());
-        constexpr int horizontalMargin = 6, verticalMargin = 5, spacing = 2;
-        const auto shown = [](const QAbstractButton* button) { return !button->isHidden(); };
+        const int horizontalMargin = 6, verticalMargin = compact ? 3 : 5, spacing = compact ? 1 : 2;
+        const auto shown = [this](const QAbstractButton* button) { return button->parentWidget() == toolbar && !button->isHidden(); };
+        // Separate history from the outputs, which start at Pin when it is available.
+        const auto groupGap = [&](const QAbstractButton* b) {
+            return compact && (b == undo || b == pin || (b == firstOutput && pin->isHidden())) ? 6 : 0;
+        };
+        const auto buttonWidth = [&](const QAbstractButton* button) { return groupGap(button) + button->width() + spacing; };
         int naturalWidth = horizontalMargin * 2 - spacing;
         for (auto* button : strip)
-            if (shown(button)) naturalWidth += button->width() + spacing;
+            if (!button->isHidden()) naturalWidth += buttonWidth(button);
+        if (extraTools) {
+            // Keep Width and the output actions on the first row, including with translated labels.
+            for (QAbstractButton* button : std::initializer_list<QAbstractButton*>{toolButtons[8], toolButtons[9],
+                     toolButtons[7], toolButtons[2], undo, redo, cancel, toolButtons[3], ocr}) {
+                if (button->isHidden()) continue; // A disabled OCR configuration has no overflow action either.
+                const bool overflow = naturalWidth > availableWidth;
+                if (overflow) naturalWidth -= buttonWidth(button);
+                QWidget* parent = overflow ? morePanel : toolbar;
+                if (button->parentWidget() == parent) continue;
+                button->setParent(parent);
+                if (overflow) extraTools->addWidget(button);
+                button->show();
+            }
+        }
+        int rowHeight = 0;
+        for (auto* button : strip)
+            if (shown(button)) rowHeight = std::max(rowHeight, button->height());
         const int panelWidth = std::max(1, std::min(naturalWidth, availableWidth));
         const int rowWidth = std::max(1, panelWidth - horizontalMargin * 2);
         int x = 0, y = 0;
         for (auto* button : strip) {
             if (!shown(button)) continue;
             // Keep the final decision controls together when the strip wraps.
-            const int requiredWidth = button == cancel
+            const int requiredWidth = !compact && button == cancel
                 ? cancel->width() + confirm->width() + more->width() + spacing * 2 +
                       (shown(save) ? save->width() + spacing : 0)
                 : button->width();
-            if (x && x + requiredWidth > rowWidth) {
+            if (x && x + groupGap(button) + requiredWidth > rowWidth) {
                 x = 0;
                 y += rowHeight + spacing;
+            } else if (x) {
+                x += groupGap(button);
             }
             button->move(horizontalMargin + x, verticalMargin + y);
             x += button->width() + spacing;
@@ -2078,17 +2339,20 @@ struct AnnotationEditor::Impl {
         if (layoutActive || !toolbar || !canvas)
             return;
         layoutActive = true;
-        const QRect bounds = owner->rect().adjusted(8, 8, -8, -8);
+        const bool shortView = compact && owner->height() < 120;
+        const int margin = shortView ? 3 : 8;
+        const QRect bounds = owner->rect().adjusted(margin, margin, -margin, -margin);
         const QSize panelSize = arrangeStrip(std::max(1, bounds.width()));
         const QSize accessory = captureSize.isEmpty() ? QSize() : QSize(std::min(captureSize.width(), std::max(1, bounds.width())), captureSize.height());
         const int gap = accessory.isEmpty() ? 0 : 6;
         const int clusterHeight = panelSize.height() + accessory.height() + gap;
-        canvas->setViewportBottomInset(clusterHeight + 28);
+        const int bottomPadding = compact ? margin * 2 : 28;
+        canvas->setViewportInsets(shortView ? margin : 12, clusterHeight + bottomPadding);
         const QRect imageRect = canvas->displayRect();
         const int clusterWidth = std::max(panelSize.width(), accessory.width());
         const int maximumX = std::max(bounds.left(), bounds.right() - clusterWidth + 1);
         const int x = std::clamp(imageRect.right() - clusterWidth + 1, bounds.left(), maximumX);
-        int y = imageRect.bottom() + 9;
+        int y = imageRect.bottom() + margin + 1;
         if (y + clusterHeight > bounds.bottom() + 1) {
             const int above = imageRect.top() - clusterHeight - 8;
             y = above >= bounds.top() ? above : bounds.bottom() - clusterHeight + 1;
@@ -2106,10 +2370,18 @@ struct AnnotationEditor::Impl {
             emit owner->toolbarGeometryChanged(toolbar->geometry());
     }
     void placePopup(QWidget* panel, int centerX) {
-        const QRect bounds = owner->rect().adjusted(8, 8, -8, -8);
+        const int margin = compact && owner->height() < 120 ? 1 : 8;
+        const QRect bounds = owner->rect().adjusted(margin, margin, -margin, -margin);
         QSize size = panel->sizeHint().expandedTo(panel->minimumSizeHint());
-        if (panel == colorPanel)
-            size = QSize(260, 246);
+        if (panel == colorPanel) {
+            if (compact) {
+                const int fieldHeight = std::clamp(bounds.height() - 66, 8, 152);
+                saturationValue->setFixedHeight(fieldHeight);
+                hue->setFixedHeight(fieldHeight);
+                hdrGainSlider->setFixedHeight(fieldHeight);
+                size = panel->layout()->sizeHint();
+            } else size = QSize(260, 246);
+        }
         const int width = std::min(size.width(), std::max(1, bounds.width()));
         const int height = std::min(size.height(), std::max(1, bounds.height()));
         const int maxX = std::max(bounds.left(), bounds.right() - width + 1);
@@ -2125,7 +2397,9 @@ struct AnnotationEditor::Impl {
         if (variantPanel->isVisible() && popupAnchor)
             placePopup(variantPanel, popupAnchor->mapTo(owner, popupAnchor->rect().center()).x());
         if (colorPanel->isVisible())
-            placePopup(colorPanel, toolbar->x() + 130);
+            placePopup(colorPanel, compact ? color->mapTo(owner, color->rect().center()).x() : toolbar->x() + 130);
+        if (widthPanel && widthPanel->isVisible())
+            placePopup(widthPanel, widthTrigger->mapTo(owner, widthTrigger->rect().center()).x());
         if (morePanel->isVisible())
             placePopup(morePanel, more->mapTo(owner, more->rect().center()).x());
     }
@@ -2148,25 +2422,32 @@ struct AnnotationEditor::Impl {
         actionLabel(clear, owner->tr("Clear"), {});
         actionLabel(fit, owner->tr("Fit"), "Ctrl+0");
         actionLabel(reselect, owner->tr("Reselect"), {});
-        actionLabel(more, owner->tr("Pin") + " · " + owner->tr("Fit") + " · " + owner->tr("Clear") + " · " + owner->tr("Reselect"), {});
+        const auto moreActions = owner->tr("Fit") + " · " + owner->tr("Clear") + " · " + owner->tr("Reselect");
+        actionLabel(more, compact ? owner->tr("More") : (pin->isEnabled() ? owner->tr("Pin") + " · " + moreActions : moreActions), {});
         actionLabel(themeDark, owner->tr("Dark"), {});
         actionLabel(themeLight, owner->tr("Light"), {});
         widthLabel->setText(owner->tr("Width"));
         width->setToolTip(owner->tr("Width"));
-        canvas->setAccessibleDescription(owner->tr("Drag to draw. Select to move or delete annotations. Ctrl+wheel to zoom; Space+drag to pan. Single finger to draw; two fingers to scroll."));
+        width->setAccessibleName(owner->tr("Width"));
+        if (widthTrigger) actionLabel(widthTrigger, owner->tr("Width"), {});
+        canvas->setAccessibleDescription(compact
+            ? owner->tr("Drag the screenshot to move the preview. Press V to return to Select. Drag an annotation to move it. Space+drag pans the image.")
+            : owner->tr("Drag to draw. Select to move or delete annotations. Ctrl+wheel to zoom; Space+drag to pan. Single finger to draw; two fingers to scroll."));
         updateTools();
         morePanel->adjustSize();
         positionToolbar();
     }
 };
 
-AnnotationEditor::AnnotationEditor(QWidget* parent) : QWidget(parent), m_impl(std::make_unique<Impl>(this)) {
+AnnotationEditor::AnnotationEditor(QWidget* parent) : AnnotationEditor(OutputActions::BuiltIn, parent) {}
+AnnotationEditor::AnnotationEditor(OutputActions actions, QWidget* parent) : QWidget(parent), m_impl(std::make_unique<Impl>(this, actions)) {
     QCoreApplication::instance()->installEventFilter(this);
     setObjectName("annotationEditor");
-    setAttribute(Qt::WA_TranslucentBackground);
     auto& ui = *m_impl;
-    ui.canvas = new AnnotationCanvas(this);
-    ui.liveText = new hyprcapture::ui::LiveTextLayer(ui.canvas);
+    setAttribute(Qt::WA_TranslucentBackground, !ui.compact);
+    ui.canvas = new AnnotationCanvas(this, ui.compact);
+    ui.liveText = new hyprcapture::ui::LiveTextLayer(ui.canvas, ui.compact);
+    if (ui.compact) ui.canvas->previewText = ui.liveText;
     ui.settings = new QSettings(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/hyprcapture/editor.ini", QSettings::IniFormat, this);
     const QColor savedColor(ui.settings->value("color", "#ff5252").toString());
     if (savedColor.isValid())
@@ -2212,6 +2493,7 @@ AnnotationEditor::AnnotationEditor(QWidget* parent) : QWidget(parent), m_impl(st
     });
     connect(ui.liveText, &hyprcapture::ui::LiveTextLayer::stateChanged, this, [this] {
         auto& ui = *m_impl;
+        const bool wasOn = ui.canvas->textLayerOn;
         ui.canvas->textLayerOn = ui.liveText->isOn();
         ui.canvas->QWidget::update();
         ui.ocr->setVisible(ui.liveText->available());
@@ -2219,7 +2501,7 @@ AnnotationEditor::AnnotationEditor(QWidget* parent) : QWidget(parent), m_impl(st
         ui.ocr->setChecked(!ui.liveText->copyOnly() && ui.liveText->isOn());
         ui.ocr->setToolTip(ui.liveText->tooltip()); ui.ocr->setAccessibleName(ui.liveText->tooltip());
         ui.ocr->update(); ui.updateTools(); ui.positionToolbar();
-        if (!ui.liveText->isOn()) ui.canvas->setFocus(Qt::ShortcutFocusReason);
+        if (!ui.liveText->isOn() && (!ui.compact || wasOn)) ui.canvas->setFocus(Qt::ShortcutFocusReason);
     });
     connect(ui.liveText, &hyprcapture::ui::LiveTextLayer::iconShake, this, [this](qreal offset) {
         m_impl->ocr->setProperty("ocrShake", offset);
@@ -2237,6 +2519,37 @@ AnnotationEditor::AnnotationEditor(QWidget* parent) : QWidget(parent), m_impl(st
     ui.save = action({}, "annotationSave");
     ui.confirm = action({}, "annotationConfirm");
     ui.more = action({}, "annotationMore");
+    if (ui.compact) {
+        // Drawing tools, color, history, then the host's output actions.
+        std::rotate(ui.strip.begin(), ui.strip.begin() + 1, std::find(ui.strip.begin(), ui.strip.end(), ui.ocr));
+        for (auto* button : ui.strip) button->setFixedSize(28, 30);
+        ui.widthTrigger = new StripActionButton({}, ui.toolbar);
+        ui.widthTrigger->setObjectName("annotationWidthTrigger");
+        ui.widthTrigger->setFixedSize(28, 30);
+        ui.strip.insert(std::find(ui.strip.begin(), ui.strip.end(), ui.ocr), ui.widthTrigger);
+        ui.widthPanel = new ToolbarFrame(this);
+        ui.widthPanel->setObjectName("annotationWidthPanel");
+        ui.widthPanel->hide();
+        auto* widthLayout = new QHBoxLayout(ui.widthPanel);
+        widthLayout->setContentsMargins(5, 4, 5, 4);
+        connect(ui.widthTrigger, &QPushButton::clicked, this, [this] {
+            auto& ui = *m_impl;
+            const bool wasOpen = ui.widthPanel->isVisible();
+            ui.closePanels();
+            if (wasOpen) { ui.canvas->setFocus(); return; }
+            ui.syncWidth();
+            ui.widthPanel->layout()->addWidget(ui.widthRow);
+            ui.widthRow->show();
+            ui.widthPanel->show();
+            ui.positionPopups();
+            ui.width->setFocus(Qt::ShortcutFocusReason);
+            ui.width->selectAll();
+        });
+        ui.help = new QLabel(this);
+        ui.help->setAttribute(Qt::WA_TransparentForMouseEvents);
+        ui.help->setTextFormat(Qt::PlainText);
+        ui.help->hide();
+    }
 
     auto* variantRow = new QHBoxLayout(ui.variantPanel);
     variantRow->setContentsMargins(5, 6, 5, 6);
@@ -2270,9 +2583,10 @@ AnnotationEditor::AnnotationEditor(QWidget* parent) : QWidget(parent), m_impl(st
     }
 
     auto* colorRows = new QVBoxLayout(ui.colorPanel);
-    colorRows->setContentsMargins(10, 10, 10, 10);
-    colorRows->setSpacing(10);
-    auto* colorTop = new QHBoxLayout;
+    const int paletteMargin = ui.compact ? 4 : 10;
+    colorRows->setContentsMargins(paletteMargin, paletteMargin, paletteMargin, paletteMargin);
+    colorRows->setSpacing(paletteMargin);
+    auto* colorTop = ui.paletteTop = new QHBoxLayout;
     colorTop->setSpacing(4);
     ui.themeLight = new StripToolButton({}, ui.colorPanel);
     ui.themeLight->setObjectName("annotationThemeLight");
@@ -2284,23 +2598,29 @@ AnnotationEditor::AnnotationEditor(QWidget* parent) : QWidget(parent), m_impl(st
         colorTop->addWidget(button);
     }
     colorTop->addStretch();
-    ui.widthLabel = new QLabel(ui.colorPanel);
-    colorTop->addWidget(ui.widthLabel);
-    ui.width = new QSpinBox(ui.colorPanel);
+    ui.widthRow = new QWidget(ui.colorPanel);
+    auto* widthControls = new QHBoxLayout(ui.widthRow);
+    widthControls->setContentsMargins(0, 0, 0, 0);
+    widthControls->setSpacing(4);
+    colorTop->addWidget(ui.widthRow);
+    ui.widthLabel = new QLabel(ui.widthRow);
+    widthControls->addWidget(ui.widthLabel);
+    ui.width = new QSpinBox(ui.widthRow);
     ui.width->setObjectName("annotationWidth");
     ui.width->setRange(1, 24);
     ui.width->setValue(static_cast<int>(ui.canvas->strokeWidth));
     ui.width->setAlignment(Qt::AlignCenter);
+    ui.width->setKeyboardTracking(false);
     ui.width->setFixedSize(36, 26);
     for (int direction : {-1, 1}) {
-        auto* step = new QToolButton(ui.colorPanel);
+        auto* step = new QToolButton(ui.widthRow);
         step->setObjectName(direction < 0 ? "annotationWidthDecrease" : "annotationWidthIncrease");
         step->setText(direction < 0 ? QStringLiteral("−") : QStringLiteral("+"));
         step->setFixedSize(22, 26);
         step->setAutoRepeat(true);
         step->setAccessibleName(tr("Width") + (direction < 0 ? " −" : " +"));
-        colorTop->addWidget(step);
-        if (direction < 0) colorTop->addWidget(ui.width);
+        widthControls->addWidget(step);
+        if (direction < 0) widthControls->addWidget(ui.width);
         connect(step, &QToolButton::clicked, ui.width, [spin = ui.width, direction] { spin->stepBy(direction); });
     }
     ui.customColor = new StripToolButton({}, ui.colorPanel);
@@ -2341,22 +2661,34 @@ AnnotationEditor::AnnotationEditor(QWidget* parent) : QWidget(parent), m_impl(st
     colorRows->addLayout(swatches);
     colorRows->addStretch();
 
-    auto* moreRows = new QHBoxLayout(ui.morePanel);
-    moreRows->setContentsMargins(5, 6, 5, 6);
-    moreRows->setSpacing(2);
+    auto* menu = new QVBoxLayout(ui.morePanel);
+    menu->setContentsMargins(5, 6, 5, 6);
+    menu->setSpacing(2);
+    if (ui.compact) {
+        ui.extraTools = new QHBoxLayout;
+        ui.extraTools->setSpacing(1);
+        menu->addLayout(ui.extraTools);
+    }
+    ui.menuActions = new QHBoxLayout;
+    ui.menuActions->setSpacing(2);
+    menu->addLayout(ui.menuActions);
     const auto overflow = [&](const char* name) {
         auto* button = new StripActionButton({}, ui.morePanel);
         button->setObjectName(name);
-        moreRows->addWidget(button);
+        if (ui.compact) button->setFixedSize(28, 30);
+        ui.menuActions->addWidget(button);
         return button;
     };
-    ui.pin = overflow("annotationPin");
+    // The compact toolbar keeps Pin beside the host's Save and Copy instead of in More.
+    ui.pin = ui.compact ? action({}, "annotationPin") : overflow("annotationPin");
+    if (ui.compact) ui.pin->setFixedSize(28, 30);
     ui.clear = overflow("annotationClear");
     ui.fit = overflow("annotationFit");
     ui.reselect = overflow("annotationReselect");
 
     ui.canvas->previewChanged = [this] { emit previewChanged(); };
     ui.canvas->changed = [this] {
+        if (m_impl->width->isVisible()) m_impl->syncWidth();
         m_impl->undo->setEnabled(m_impl->canvas->canUndo());
         m_impl->redo->setEnabled(m_impl->canvas->canRedo());
         m_impl->clear->setEnabled(m_impl->canvas->hasAnnotations());
@@ -2618,7 +2950,7 @@ AnnotationEditor::AnnotationEditor(QWidget* parent) : QWidget(parent), m_impl(st
     };
     connect(ui.color, &QToolButton::clicked, this, [this] { m_impl->toggleColor(); });
     connect(ui.more, &QPushButton::clicked, this, [this] { m_impl->toggleMore(); });
-    connect(ui.width, &QSpinBox::valueChanged, this, [this](int value) { m_impl->canvas->strokeWidth = value; m_impl->savePreferences(); });
+    connect(ui.width, &QSpinBox::valueChanged, this, [this](int value) { m_impl->canvas->setStrokeWidth(value); m_impl->savePreferences(); });
     connect(ui.themeLight, &QToolButton::clicked, this, [this] { m_impl->dark = false; m_impl->applyTheme(); m_impl->savePreferences(); });
     connect(ui.themeDark, &QToolButton::clicked, this, [this] { m_impl->dark = true; m_impl->applyTheme(); m_impl->savePreferences(); });
     connect(ui.customColor, &QToolButton::clicked, this, [this] {
@@ -2653,16 +2985,24 @@ AnnotationEditor::AnnotationEditor(QWidget* parent) : QWidget(parent), m_impl(st
     shortcut(QKeySequence("Ctrl+Shift+Z"), [this] { redo(); });
     shortcut(QKeySequence("Ctrl+Y"), [this] { redo(); });
     shortcut(QKeySequence("Ctrl+P"), [this] { m_impl->pin->click(); });
+    shortcut(QKeySequence("P"), [this] { m_impl->pin->click(); });
+    if (actions == OutputActions::BuiltIn) {
+        shortcut(QKeySequence(Qt::Key_Return), [this] { m_impl->confirm->click(); });
+        shortcut(QKeySequence(Qt::Key_Enter), [this] { m_impl->confirm->click(); });
+    } else {
+        for (auto* button : {ui.save, ui.confirm, ui.pin}) {
+            button->hide();
+            button->setEnabled(false);
+        }
+    }
     shortcut(QKeySequence("Ctrl+0"), [this] { fitImage(); });
     shortcut(QKeySequence("Q"), [this] { m_impl->toggleColor(); });
     shortcut(QKeySequence("Z"), [this] { undo(); });
     shortcut(QKeySequence("X"), [this] { redo(); });
-    shortcut(QKeySequence("P"), [this] { m_impl->pin->click(); });
-    shortcut(QKeySequence(Qt::Key_Return), [this] { m_impl->confirm->click(); });
-    shortcut(QKeySequence(Qt::Key_Enter), [this] { m_impl->confirm->click(); });
     shortcut(QKeySequence(Qt::Key_Escape), [this] {
         if (m_impl->liveText->isOn()) m_impl->liveText->turnOff();
-        else if (m_impl->variantPanel->isVisible() || m_impl->colorPanel->isVisible() || m_impl->morePanel->isVisible())
+        else if (m_impl->variantPanel->isVisible() || m_impl->colorPanel->isVisible() || m_impl->morePanel->isVisible() ||
+                 (m_impl->widthPanel && m_impl->widthPanel->isVisible()))
             m_impl->closePanels();
         else
             m_impl->cancel->click();
@@ -2692,11 +3032,31 @@ AnnotationEditor::AnnotationEditor(QWidget* parent) : QWidget(parent), m_impl(st
 }
 
 AnnotationEditor::~AnnotationEditor() { m_impl->liveText->stop(); }
+void AnnotationEditor::setOcrPreviewSelectionEnabled(bool enabled) {
+    if (m_impl->compact) m_impl->liveText->setPreviewSelectionEnabled(enabled);
+}
+void AnnotationEditor::setTextPublisher(hyprcapture::ui::TextPublisher publisher) {
+    m_impl->liveText->setTextPublisher(std::move(publisher));
+}
 void AnnotationEditor::setOcrConfig(const hyprcapture::OcrConfig& config, hyprcapture::NotificationBackend backend, bool allowed) {
     m_impl->liveText->configure(config, backend, allowed);
     m_impl->syncOcrView();
 }
 bool AnnotationEditor::eventFilter(QObject* object, QEvent* event) {
+    if ((event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress) &&
+        object == m_impl->width && m_impl->widthPanel && m_impl->widthPanel->isVisible()) {
+        const auto key = static_cast<QKeyEvent*>(event)->key();
+        if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Escape) {
+            if (event->type() == QEvent::KeyPress) {
+                if (key == Qt::Key_Escape) m_impl->syncWidth();
+                else m_impl->width->interpretText();
+                m_impl->closePanels();
+                m_impl->canvas->setFocus();
+            }
+            event->accept();
+            return true;
+        }
+    }
     if (event->type() == QEvent::MouseButtonPress && m_impl->textPanel) {
         const QPoint global = static_cast<QMouseEvent*>(event)->globalPosition().toPoint();
         const auto inside = [global](const QPointer<QWidget>& widget) {
@@ -2708,12 +3068,25 @@ bool AnnotationEditor::eventFilter(QObject* object, QEvent* event) {
             return true;
         }
     }
+    if (m_impl->help && (event->type() == QEvent::Leave || event->type() == QEvent::MouseButtonPress))
+        m_impl->help->hide();
     if (event->type() == QEvent::ToolTip) {
         if (auto* widget = qobject_cast<QWidget*>(object); widget && (widget == this || isAncestorOf(widget))) {
             // Native Qt tooltip windows become fullscreen surfaces with
             // layer-shell. Keep the same help available to accessibility.
-            if (!widget->toolTip().isEmpty())
+            if (!widget->toolTip().isEmpty()) {
                 widget->setAccessibleDescription(widget->toolTip());
+                if (auto* help = m_impl->help) {
+                    help->setText(widget->toolTip());
+                    help->adjustSize();
+                    const auto anchor = widget->mapTo(this, QPoint{});
+                    const int left = anchor.x() + (widget->width() - help->width()) / 2;
+                    const int top = anchor.y() >= help->height() + 3 ? anchor.y() - help->height() - 3 : anchor.y() + widget->height() + 3;
+                    help->move(std::clamp(left, 0, std::max(0, width() - help->width())),
+                               std::clamp(top, 0, std::max(0, height() - help->height())));
+                    help->show(); help->raise();
+                }
+            }
             event->accept();
             return true;
         }
@@ -2727,14 +3100,73 @@ void AnnotationEditor::setImage(const QImage& image, bool preserveAnnotations) {
 }
 QImage AnnotationEditor::resultImage() const { return m_impl->canvas->result(); }
 QImage AnnotationEditor::resultImageOn(const QImage& hdrBase) const { return m_impl->canvas->resultOn(hdrBase); }
+QImage AnnotationEditor::resultImageOn(const QImage& hdrBase, float referenceWhiteNits) const {
+    return m_impl->canvas->rendererOn(hdrBase, false, referenceWhiteNits)();
+}
 void AnnotationEditor::setRegionResizeBounds(const QRect& bounds) { m_impl->canvas->resizeBounds = bounds; m_impl->canvas->update(); }
 void AnnotationEditor::replaceCaptureImage(const QImage& image, const QRect& displayRect) {
     m_impl->canvas->replaceCapture(image, displayRect);
 }
 
+std::function<QImage()> AnnotationEditor::cropAdjustmentRenderer(const QImage& frozen, const QImage& crop, QPoint origin, float referenceNits) const {
+    if (!m_impl->canvas->hasAnnotations()) return {};
+    return [frozen, origin, render = m_impl->canvas->rendererOn(crop, false, referenceNits)] {
+        const auto inked = render();
+        if (inked.isNull()) return QImage{};
+        auto image = frozen;
+        QPainter p(&image);
+        p.setCompositionMode(QPainter::CompositionMode_Source);
+        p.drawImage(origin, inked);
+        p.end();
+        return image;
+    };
+}
+QWidget* AnnotationEditor::createCropAdjustment(const QImage& frozen, const QRect& region, const QRect& nativeRegion, QWidget* parent,
+                                               std::function<bool()> nativeReady) {
+    auto* adjustment = new FrozenCropAdjustment(frozen, region, nativeRegion.topLeft(),
+                                                m_impl->canvas->hasAnnotations() ? resultImage() : QImage{}, parent);
+    adjustment->nativeReady = std::move(nativeReady);
+    adjustment->finished = [this](const QRect& rect) { emit captureRectChangeRequested(rect); };
+    return adjustment;
+}
+void AnnotationEditor::replaceFrozenCrop(const QImage& image, QPoint previousOriginMinusNewOrigin, QSize logicalSize) {
+    if (image.isNull()) return;
+    m_impl->canvas->initialPreviewSize = logicalSize;
+    m_impl->canvas->replaceFrozenCrop(image, previousOriginMinusNewOrigin);
+}
+
 QRect AnnotationEditor::canvasGeometry() const { return m_impl->canvas->displayRect(); }
 QWidget* AnnotationEditor::toolbarWidget() const { return m_impl->toolbar; }
 QRect AnnotationEditor::toolbarGeometry() const { return m_impl->toolbar->geometry(); }
+void AnnotationEditor::addOutputButton(QPushButton* button, Placement placement, std::string_view icon) {
+    auto& ui = *m_impl;
+    if (button->toolTip().isEmpty()) button->setToolTip(button->text());
+    if (button->accessibleName().isEmpty()) button->setAccessibleName(button->text());
+    button->setText({});
+    button->setFlat(true);
+    button->setAutoDefault(false);
+    button->setFocusPolicy(Qt::StrongFocus);
+    button->setFixedSize(28, 30);
+    button->setIconSize(QSize(22, 22));
+    if (placement == Placement::Primary)
+        button->setStyleSheet(QStringLiteral(
+            "QPushButton { background:palette(highlight); border:1px solid transparent; border-radius:5px; margin:3px 2px; padding:0; }"
+            "QPushButton:hover, QPushButton:focus { border-color:palette(window-text); }"
+            "QPushButton:pressed { background:palette(dark); } QPushButton:disabled { background:palette(mid); }"));
+    ui.outputs.push_back({button, icon, placement == Placement::Primary});
+    ui.tintOutput(ui.outputs.back());
+    if (placement == Placement::MoreMenu) {
+        // Host actions come before the editor's rarely used Clear, Fit and Reselect.
+        ui.menuActions->insertWidget(ui.menuActions->indexOf(ui.clear), button);
+    } else {
+        button->setParent(ui.toolbar);
+        if (!ui.firstOutput) ui.firstOutput = button;
+        ui.strip.push_back(button);
+        button->show();
+    }
+    connect(button, &QPushButton::clicked, this, [this] { m_impl->prepareOutput(); });
+    ui.positionToolbar();
+}
 void AnnotationEditor::setCaptureToolbarSize(const QSize& size) {
     if (m_impl->captureSize == size)
         return;
@@ -2746,6 +3178,10 @@ void AnnotationEditor::undo() { if (!m_impl->liveText->isOn()) m_impl->canvas->u
 void AnnotationEditor::redo() { if (!m_impl->liveText->isOn()) m_impl->canvas->redo(); }
 void AnnotationEditor::clearAnnotations() { if (!m_impl->liveText->isOn()) m_impl->canvas->clearAnnotations(); }
 void AnnotationEditor::fitImage() { m_impl->canvas->fitViewport(); }
+void AnnotationEditor::setInitialPreviewSize(const QSize& size) {
+    m_impl->canvas->initialPreviewSize = size;
+    m_impl->canvas->fit();
+}
 void AnnotationEditor::setImageDisplayRect(const QRect& rect) { m_impl->canvas->setDisplayRect(rect); }
 void AnnotationEditor::resizeEvent(QResizeEvent* event) {
     QWidget::resizeEvent(event);
@@ -2786,12 +3222,17 @@ std::function<QImage()> AnnotationEditor::previewRendererOn(const QImage& hdrBas
 std::function<QImage(float*)> AnnotationEditor::pqPreviewRendererOn(const QImage& hdrBase, float referenceNits) const {
     return [render=m_impl->canvas->pqRendererOn(hdrBase, referenceNits)](float* peak) { return render(peak,nullptr); };
 }
-std::function<HdrAnnotationPreview()> AnnotationEditor::pqPreviewFrameRendererOn(const QImage& hdrBase, float referenceNits, bool baseOnly) const {
-    return [render=m_impl->canvas->pqRendererOn(hdrBase, referenceNits, baseOnly)] {
+std::function<HdrAnnotationPreview()> AnnotationEditor::pqPreviewFrameRendererOn(const QImage& hdrBase, float referenceNits, bool baseOnly, float inkWhiteNits) const {
+    return [render=m_impl->canvas->pqRendererOn(hdrBase, referenceNits, baseOnly, inkWhiteNits)] {
         HdrAnnotationPreview frame; frame.pixels=render(&frame.peakNits,&frame.damage); return frame;
     };
 }
 bool AnnotationEditor::needsHdrAnnotationComposition() const { return m_impl->canvas->needsHdrComposition(); }
+void AnnotationEditor::setPinActionAvailable(bool available) {
+    m_impl->pin->setEnabled(available);
+    m_impl->pin->setVisible(available);
+    m_impl->positionToolbar();
+}
 void AnnotationEditor::setSaveActionVisible(bool visible) {
     if (m_impl->save->isHidden() != visible) return;
     m_impl->save->setVisible(visible);

@@ -1,0 +1,6 @@
+{
+    "KPlugin": {
+        "Name": "HyprCapture private cursor test",
+        "EnabledByDefault": false
+    }
+}
