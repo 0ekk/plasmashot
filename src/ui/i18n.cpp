@@ -9,7 +9,7 @@
 #include <QPointer>
 #include <QTranslator>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 namespace {
 
 QString selectedLanguage = QStringLiteral("en");
@@ -89,7 +89,7 @@ QStringList availableUiLanguages() {
 QString resolveUiLanguage(const QString& language) {
     QString requested = language;
     if (automaticLanguage(requested)) {
-        requested = qEnvironmentVariable("HYPRCAPTURE_LANGUAGE");
+        requested = qEnvironmentVariable("PLASMASHOT_LANGUAGE");
         if (automaticLanguage(requested))
             requested = QLocale::system().name();
     }
@@ -113,7 +113,7 @@ QString installUiTranslations(const QString& language) {
         return selectedLanguage;
 
     // Qt's standard dialogs use their own contexts. Load the distro's optional
-    // qtbase catalog first, so HyprCapture's shared labels take precedence.
+    // qtbase catalog first, so PlasmaShot's shared labels take precedence.
     auto* qtCatalog = new QTranslator(application);
     if (qtCatalog->load(QLocale(selectedLanguage), QStringLiteral("qtbase"), QStringLiteral("_"),
                         QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
@@ -133,7 +133,7 @@ QString installUiTranslations(const QString& language) {
 QString activeUiLanguage() { return selectedLanguage; }
 
 QString uiText(const char* sourceText) {
-    return QCoreApplication::translate("HyprCapture", sourceText);
+    return QCoreApplication::translate("PlasmaShot", sourceText);
 }
 
 QString uiText(const QString& sourceText) {
@@ -141,4 +141,4 @@ QString uiText(const QString& sourceText) {
     return uiText(source.constData());
 }
 
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

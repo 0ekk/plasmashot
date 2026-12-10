@@ -1,6 +1,6 @@
 # Scrolling annotations and background follow-up (2026-10-07)
 
-Base commit: `597d5d3`. Candidate tested in a separate nested Hyprland instance at scale 1. Production plugin/helper were not replaced or reloaded. Temporary diagnostic helper overrides from investigation were restored; the configured helper is `/home/wilf/.local/bin/hyprcapture-ui`.
+Base commit: `597d5d3`. Candidate tested in a separate nested Hyprland instance at scale 1. Production plugin/helper were not replaced or reloaded. Temporary diagnostic helper overrides from investigation were restored; the configured helper is `/home/user/.local/bin/plasmashot-ui`.
 
 ## Changes
 
@@ -14,10 +14,10 @@ Base commit: `597d5d3`. Candidate tested in a separate nested Hyprland instance 
 
 Full build passed. CTest: 37 passed, optional `scroll-live` skipped by default (`presentation-ctest.txt`). Three new annotation editor tests check frozen fade placement followed by relocation, new-capture presentation reset, and suppression of native toolbar tooltips.
 
-Opt-in native capture tests were run separately with `HYPRCAPTURE_SCROLL_LIVE_TEST=1` and `HYPRCAPTURE_SCROLL_CONTINUOUS=1`. Forty 3-pixel FINGER-source commands at 32 ms intervals feed the real compositor capture pipeline; these commands enter through the controller, not physical libinput. Previews grew while the input timer was still running. Toolbar interactivity was hidden during input and restored after the final idle period. Both tests completed six forward/reverse phases, exact annotation placement, and undo/redo:
+Opt-in native capture tests were run separately with `PLASMASHOT_SCROLL_LIVE_TEST=1` and `PLASMASHOT_SCROLL_CONTINUOUS=1`. Forty 3-pixel FINGER-source commands at 32 ms intervals feed the real compositor capture pipeline; these commands enter through the controller, not physical libinput. Previews grew while the input timer was still running. Toolbar interactivity was hidden during input and restored after the final idle period. Both tests completed six forward/reverse phases, exact annotation placement, and undo/redo:
 
 - Region: 800 x 1320, pixel-exact (`presentation-continuous-region.json`).
-- Window: translucent fixture (alpha 128), white background, 804 x 1324 including native padding; every alpha value and RGB pixel matched the expected composite exactly (`presentation-continuous-alpha.json`). Enable this case with `HYPRCAPTURE_SCROLL_WINDOW=1 HYPRCAPTURE_SCROLL_FIXTURE_ALPHA=1` in addition to the above flags.
+- Window: translucent fixture (alpha 128), white background, 804 x 1324 including native padding; every alpha value and RGB pixel matched the expected composite exactly (`presentation-continuous-alpha.json`). Enable this case with `PLASMASHOT_SCROLL_WINDOW=1 PLASMASHOT_SCROLL_FIXTURE_ALPHA=1` in addition to the above flags.
 
 ## Remaining acceptance
 

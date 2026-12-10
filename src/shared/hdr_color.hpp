@@ -6,7 +6,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace hyprcapture::color {
+namespace plasmashot::color {
 // Transport: linear sRGB/scRGB primaries, 1.0 = 80 cd/m2; straight alpha.
 inline constexpr float scRgbNits = 80.0F;
 inline constexpr float hdrWhiteNits = 203.0F;
@@ -82,4 +82,4 @@ inline std::array<float, 3> scRgbToBt2020(std::array<float, 3> rgb) {
             0.069097F * rgb[0] + 0.919540F * rgb[1] + 0.011362F * rgb[2],
             0.016391F * rgb[0] + 0.088013F * rgb[1] + 0.895595F * rgb[2]};
 }
-} // namespace hyprcapture::color
+} // namespace plasmashot::color

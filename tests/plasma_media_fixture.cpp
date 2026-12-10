@@ -11,7 +11,7 @@
 #include <thread>
 #include <unistd.h>
 
-using namespace hyprcapture;
+using namespace plasmashot;
 using namespace std::chrono_literals;
 
 int main(int argc, char **argv) {
@@ -48,21 +48,21 @@ int main(int argc, char **argv) {
     CaptureDefaults defaults;
     defaults.recordFormat = args[1].toStdString();
     defaults.recordFps = scenario == "still" ? 1 : 20;
-    if (const auto codec = qgetenv("HC_RECORD_CODEC"); !codec.isEmpty()) defaults.recordCodec = codec.toStdString();
+    if (const auto codec = qgetenv("PS_RECORD_CODEC"); !codec.isEmpty()) defaults.recordCodec = codec.toStdString();
     defaults.recordAudio = parseRecordAudio(args[4].toStdString());
     if (defaults.recordAudio != RecordAudio::Off) {
         // Never attach this fixture to a desktop's normal audio server.
         if (qgetenv("PULSE_SERVER") != "unix:" + qgetenv("XDG_RUNTIME_DIR") + "/pulse/native" ||
-            !qgetenv("XDG_RUNTIME_DIR").contains("/hc-installed-app-")) return 2;
-        defaults.recordAudioOutput = "hc_system";
-        defaults.recordAudioInput = "hc_microphone";
+            !qgetenv("XDG_RUNTIME_DIR").contains("/ps-installed-app-")) return 2;
+        defaults.recordAudioOutput = "ps_system";
+        defaults.recordAudioInput = "ps_microphone";
         defaults.recordAudioEchoCancellation = 0;
         defaults.recordAudioMix = "manual";
     }
     QFile stage(args[2]);
     if (!stage.open(QIODevice::ReadWrite | QIODevice::NewOnly, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) return 2;
     const auto check = [](const QString &error) { if (error.isEmpty()) return true; qWarning("%s", qPrintable(error)); return false; };
-    plasma::MediaEncoder encoder(defaults, qgetenv("HC_RECORD_ALPHA") == "1");
+    plasma::MediaEncoder encoder(defaults, qgetenv("PS_RECORD_ALPHA") == "1");
     if (!check(encoder.start())) return 1;
     const qint64 origin = audio::monotonicUs();
     plasma::EditorFrame frame;

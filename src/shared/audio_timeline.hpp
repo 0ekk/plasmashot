@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <ctime>
 
-namespace hyprcapture::audio {
+namespace plasmashot::audio {
 constexpr std::int64_t sampleRate = 48000;
 constexpr std::int64_t frameBytes = 2 * sizeof(float);
 inline std::int64_t monotonicUs() {

@@ -44,9 +44,9 @@ def run_cancel(config, open_preview, activate_ocr, unload):
 
         # Keep the socket open without replying. Both forms of the synthetic screenshot
         # must still exist, and the isolated editor's entire transport group must be alive.
-        [body] = runtime.glob("hyprcapture-ocr-*/request.json")
+        [body] = runtime.glob("plasmashot-ocr-*/request.json")
         [png] = [p for base in (Path("/dev/shm"), Path("/tmp"))
-                 for p in (base / f"hyprcapture-{os.geteuid()}").glob(f"ocr-{editor}-*.png")]
+                 for p in (base / f"plasmashot-{os.geteuid()}").glob(f"ocr-{editor}-*.png")]
         stack.callback(png.unlink, missing_ok=True)  # Do not leak the fixture's input even on regression.
         pixels = png.read_bytes()
         if (not pixels.startswith(b"\x89PNG\r\n\x1a\n") or

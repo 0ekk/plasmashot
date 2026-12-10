@@ -44,8 +44,8 @@ void eraseDefaultsJsonField(std::string& json, const std::string& key) {
 } // namespace
 
 int main() {
-    require(hyprcapture::CaptureDefaults{}.fushionMode, "fusion mode enabled by default");
-    using namespace hyprcapture;
+    require(plasmashot::CaptureDefaults{}.fushionMode, "fusion mode enabled by default");
+    using namespace plasmashot;
 
     {
         using Json = nlohmann::json;
@@ -694,6 +694,6 @@ int main() {
     session.windows.front().title = std::string("bad utf8 ") + static_cast<char>(0xff);
     require(decodeSessionJson(encodeSessionJson(session)).has_value(), "invalid utf8 metadata is replaced during encoding");
 
-    std::cout << "hyprcapture config tests passed\n";
+    std::cout << "plasmashot config tests passed\n";
     return 0;
 }

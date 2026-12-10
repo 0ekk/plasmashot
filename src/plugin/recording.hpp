@@ -3,7 +3,7 @@
 #include <filesystem>
 #include <string>
 
-namespace hyprcapture {
+namespace plasmashot {
 void stopRecordingForSessionLock();
 
 struct LaunchResult;
@@ -15,4 +15,4 @@ bool initializeRecordingStateServer(std::string* error = nullptr);
 std::filesystem::path recordingStateSocketPath();
 void shutdownRecording();
 
-} // namespace hyprcapture
+} // namespace plasmashot

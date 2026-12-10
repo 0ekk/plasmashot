@@ -33,7 +33,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 namespace {
 QRect pinBounds(char **args) {
     QJsonObject geometry;
@@ -180,7 +180,7 @@ private:
         m_timeout.stop();
         m_events.setEnabled(false);
         m_channel = {};
-        if (!starting && !m_guard.cancelled()) QMessageBox::warning(nullptr, tr("HyprCapture"), reason);
+        if (!starting && !m_guard.cancelled()) QMessageBox::warning(nullptr, tr("PlasmaShot"), reason);
         qApp->quit();
     }
     bool send(const QJsonObject &message, int fd = -1, int heicFd = -1) {
@@ -360,7 +360,7 @@ private:
     void copyText(const QString &text) {
         if (m_scriptShot || m_state != State::Editing || m_guard.cancelled()) return;
         if (!m_textClipboard) {
-            complete(tr("This KWin effect does not support text copying. You can still export your screenshot. After closing the editor, reload the HyprCapture effect."));
+            complete(tr("This KWin effect does not support text copying. You can still export your screenshot. After closing the editor, reload the PlasmaShot effect."));
             return;
         }
         const auto bytes = text.toUtf8();
@@ -511,16 +511,16 @@ private:
     bool m_scriptShot = false;
 };
 }
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma
 
 int main(int argc, char **argv) {
-    using namespace hyprcapture;
+    using namespace plasmashot;
     if (argc >= 2 && (qstrcmp(argv[1], "--direct") == 0 || qstrcmp(argv[1], "--quick") == 0)) {
         const QString mode = argc == 3 ? QString::fromLocal8Bit(argv[2]) : QString{};
         if (argc > 3 || (argc == 3 && mode != "region" && mode != "window" && mode != "fullscreen")) return 2;
         QCoreApplication app(argc, argv);
-        QDBusInterface service(QStringLiteral("org.kde.KWin"), QStringLiteral("/org/hyprcapture/Plasma"),
-                               QStringLiteral("org.hyprcapture.Plasma1"), QDBusConnection::sessionBus());
+        QDBusInterface service(QStringLiteral("org.kde.KWin"), QStringLiteral("/org/plasmashot/Plasma"),
+                               QStringLiteral("org.plasmashot.Plasma1"), QDBusConnection::sessionBus());
         const QDBusReply<QString> reply = service.call(QStringLiteral("StartAction"), QString::fromLatin1(argv[1] + 2), mode);
         if (reply.isValid() && reply.value().isEmpty()) return 0;
         fprintf(stderr, "%s\n", qPrintable(reply.isValid() ? reply.value() : reply.error().message()));
@@ -531,10 +531,10 @@ int main(int argc, char **argv) {
     if (argc >= 2 && qstrcmp(argv[1], "--media-audio") == 0) return plasma::runMediaAudioHelper(argc, argv);
     if (argc == 2 && qstrcmp(argv[1], "--sound-list-devices") == 0) return audio::runHelper(argc, argv);
     if (argc == 2 && (qstrcmp(argv[1], "--help") == 0 || qstrcmp(argv[1], "-h") == 0)) {
-        puts("Usage: hyprcapture-plasma\nSelect a window, region or display to capture in KDE Plasma Wayland.\nScript output:");
+        puts("Usage: plasmashot\nSelect a window, region or display to capture in KDE Plasma Wayland.\nScript output:");
         puts(plasma::shotUsage);
         puts(plasma::exportPipeUsage);
-        puts("Configured output: hyprcapture-plasma --direct|--quick [region|window|fullscreen]");
+        puts("Configured output: plasmashot --direct|--quick [region|window|fullscreen]");
         return 0;
     }
     const bool editor = argc == 4 && qstrcmp(argv[1], "--editor") == 0;
@@ -564,16 +564,16 @@ int main(int argc, char **argv) {
         // anchored to every edge, which KWin sizes to the whole output.
     }
     ui::SessionLockApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("hyprcapture-plasma"));
-    app.setDesktopFileName(QStringLiteral("org.hyprcapture.Plasma"));
+    app.setApplicationName(QStringLiteral("plasmashot"));
+    app.setDesktopFileName(QStringLiteral("org.plasmashot.Plasma"));
     ui::installUiTranslations(QString::fromStdString(plasma::plasmaOutputDefaults().language));
     if (!editor && !pin && !result) {
-        QDBusInterface service(QStringLiteral("org.kde.KWin"), QStringLiteral("/org/hyprcapture/Plasma"),
-                               QStringLiteral("org.hyprcapture.Plasma1"), QDBusConnection::sessionBus());
+        QDBusInterface service(QStringLiteral("org.kde.KWin"), QStringLiteral("/org/plasmashot/Plasma"),
+                               QStringLiteral("org.plasmashot.Plasma1"), QDBusConnection::sessionBus());
         const QDBusReply<QString> reply = service.call(QStringLiteral("Start"));
         if (reply.isValid() && reply.value().isEmpty()) return 0;
-        const auto reason = reply.isValid() ? reply.value() : QObject::tr("The HyprCapture effect is unavailable. Check Desktop Effects and install a HyprCapture build for the running KWin version. After a KWin upgrade, start the updated Plasma session. You do not need to hold back system updates.");
-        QMessageBox::warning(nullptr, QObject::tr("HyprCapture"), reason);
+        const auto reason = reply.isValid() ? reply.value() : QObject::tr("The PlasmaShot effect is unavailable. Check Desktop Effects and install a PlasmaShot build for the running KWin version. After a KWin upgrade, start the updated Plasma session. You do not need to hold back system updates.");
+        QMessageBox::warning(nullptr, QObject::tr("PlasmaShot"), reason);
         return 1;
     }
     app.setQuitOnLastWindowClosed(false);

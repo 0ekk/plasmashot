@@ -7,7 +7,7 @@
 #include <limits>
 #include <optional>
 
-namespace hyprcapture {
+namespace plasmashot {
 // Capture-time totals of delivered (not merely queued) input. Separate wheel
 // v120 ticks, finger distance, continuous-axis distance and legacy wheel units.
 // Absolute travel detects reversals which a signed sum would hide. Totals keep
@@ -168,4 +168,4 @@ private:
   int m_velocitySamples = 0;
   bool m_epochTrusted = true;
 };
-} // namespace hyprcapture
+} // namespace plasmashot

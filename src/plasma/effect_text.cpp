@@ -6,7 +6,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 namespace {
 QString effectLanguage(bool refresh) {
     static QMutex mutex;
@@ -14,7 +14,7 @@ QString effectLanguage(bool refresh) {
     static QString language;
     if (refresh || language.isNull()) {
         const QDir config(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
-        const QSettings settings(config.filePath(QStringLiteral("hyprcapture-plasma.ini")), QSettings::IniFormat);
+        const QSettings settings(config.filePath(QStringLiteral("plasmashot.ini")), QSettings::IniFormat);
         language = ui::resolveUiLanguage(settings.value(QStringLiteral("Capture/language")).toString());
     }
     return language;
@@ -24,4 +24,4 @@ QString effectLanguage(bool refresh) {
 void refreshEffectLanguage() { effectLanguage(true); }
 
 QString effectText(const char *source) { return ui::scopedUiText(effectLanguage(false), source); }
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

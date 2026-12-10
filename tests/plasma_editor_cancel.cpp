@@ -20,8 +20,8 @@
 #include <sys/inotify.h>
 #include <sys/socket.h>
 
-using namespace hyprcapture;
-using namespace hyprcapture::plasma;
+using namespace plasmashot;
+using namespace plasmashot::plasma;
 
 namespace {
 void check(bool ok, const char *what) {
@@ -79,7 +79,7 @@ int main(int argc, char **argv) {
     const bool displaySet = point == "encoded-set";
     const bool mixedSet = displaySet && ui::hdrHeicAvailable();
     const bool hasStage = writing || point == "encoded-file" || displaySet;
-    QTemporaryDir stage(hasStage ? QDir(outputDir).filePath(".hyprcapture-XXXXXX") : home.filePath("stage-XXXXXX"));
+    QTemporaryDir stage(hasStage ? QDir(outputDir).filePath(".plasmashot-XXXXXX") : home.filePath("stage-XXXXXX"));
     check(stage.isValid(), "create private staging directory");
     int wire[2], guardSocket[2];
     check(!socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK, 0, wire), "create private frame connection");

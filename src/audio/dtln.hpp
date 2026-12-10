@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace hyprcapture::audio::dtln {
+namespace plasmashot::audio::dtln {
 constexpr int rate = 16000, hop = 128, window = 512;
 // Stable interface shared by the CPU and optional OpenVINO modules. State is
 // explicit: no hidden history may escape reset/validation.
@@ -46,4 +46,4 @@ private:
     struct Impl;
     std::unique_ptr<Impl> m;
 };
-} // namespace hyprcapture::audio::dtln
+} // namespace plasmashot::audio::dtln

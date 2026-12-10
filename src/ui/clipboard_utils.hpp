@@ -10,7 +10,7 @@
 
 class QPixmap;
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 
 struct ClipboardSnapshotData {
     bool        valid = false;
@@ -44,4 +44,4 @@ bool copyPixmapToClipboard(const QPixmap& pixmap);
 void discardClipboardSnapshot(const QString& path);
 void restoreClipboardSnapshot(const QString& path);
 
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

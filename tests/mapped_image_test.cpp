@@ -21,11 +21,11 @@ int main(int argc, char** argv) {
             expected.setPixelColor(x, y, QColor(x * 7, y * 9, 83, (x + y) * 4));
     require(file.write(reinterpret_cast<const char*>(expected.constBits()), expected.sizeInBytes()) == expected.sizeInBytes(), "write pixels");
     require(file.flush(), "flush pixels");
-    require(hyprcapture::ui::mapRawRgba(file, 31, 24).isNull(), "reject trailing pixels");
-    require(hyprcapture::ui::mapRawRgba(file, 33, 24).isNull(), "reject truncated pixels");
-    require(hyprcapture::ui::mapRawRgba(file, -1, 24).isNull(), "reject negative dimensions");
-    require(hyprcapture::ui::mapRawRgba(file, 2147483647, 2147483647).isNull(), "bound dimension multiplication");
-    auto image = hyprcapture::ui::mapRawRgba(file, 32, 24);
+    require(plasmashot::ui::mapRawRgba(file, 31, 24).isNull(), "reject trailing pixels");
+    require(plasmashot::ui::mapRawRgba(file, 33, 24).isNull(), "reject truncated pixels");
+    require(plasmashot::ui::mapRawRgba(file, -1, 24).isNull(), "reject negative dimensions");
+    require(plasmashot::ui::mapRawRgba(file, 2147483647, 2147483647).isNull(), "bound dimension multiplication");
+    auto image = plasmashot::ui::mapRawRgba(file, 32, 24);
     require(image == expected, "mapped RGBA including alpha");
     const auto* mappedBits = image.constBits();
     auto shared = image;
@@ -59,9 +59,9 @@ int main(int argc, char** argv) {
     pairedFile.write(reinterpret_cast<const char*>(expected.constBits()),expected.sizeInBytes());
     pairedFile.write(reinterpret_cast<const char*>(hdr.constBits()),hdr.sizeInBytes());
     pairedFile.flush();
-    auto planes=hyprcapture::ui::mapScrollSdrHdr(pairedFile,32,24);
+    auto planes=plasmashot::ui::mapScrollSdrHdr(pairedFile,32,24);
     require(!planes.first.isNull() && !planes.second.isNull(), "paired planes mapped");
-    require(hyprcapture::ui::mapScrollSdrHdr(pairedFile,31,24).first.isNull(), "paired payload size validated");
+    require(plasmashot::ui::mapScrollSdrHdr(pairedFile,31,24).first.isNull(), "paired payload size validated");
     require(std::memcmp(planes.second.constBits(),hdr.constBits(),size_t(hdr.sizeInBytes()))==0, "HDR bits and plane offset preserved");
     auto hdrShared=planes.second;
     planes={}; pairedFile.close(); pairedFile.remove();

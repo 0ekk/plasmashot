@@ -42,7 +42,7 @@ void require(bool condition, const char* message) {
 } // namespace
 
 int main(int argc, char** argv) {
-    using namespace hyprcapture;
+    using namespace plasmashot;
 
     if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM"))
         qputenv("QT_QPA_PLATFORM", "offscreen");
@@ -105,6 +105,6 @@ int main(int argc, char** argv) {
     ui::applyWatermark(disabled, defaults);
     require(!imageDiffers(base, disabled), "disabled watermark leaves image unchanged");
 
-    std::cout << "hyprcapture watermark tests passed\n";
+    std::cout << "plasmashot watermark tests passed\n";
     return 0;
 }

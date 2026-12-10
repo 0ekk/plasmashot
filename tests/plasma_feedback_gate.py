@@ -70,7 +70,7 @@ def drop_target(path, sender=None, inspector=None):
         offers.append((selection.get_target().name(), selection.get_uris()))
         GLib.idle_add(Gtk.main_quit)
     win.connect('drag-data-received', receive)
-    win.connect('map', lambda *_: print('HC_DROP_READY', flush=True))
+    win.connect('map', lambda *_: print('PS_DROP_READY', flush=True))
     sender_fd = os.pidfd_open(sender) if sender is not None else None
     win.show_all()
     Gtk.main()
@@ -103,7 +103,7 @@ def run(stack, app, config, home, shots, log, launch, click, button, panel_butto
     here = Path(__file__).resolve()
 
     def preferences(thumbnail, notify):
-        (config / 'hyprcapture-plasma.ini').write_text(
+        (config / 'plasmashot.ini').write_text(
             f'[Capture]\nshow_thumbnail={str(thumbnail).lower()}\nscreenshot_notification={str(notify).lower()}\nthumbnail_timeout_ms=30000\n')
 
     preferences(True, True)
@@ -124,7 +124,7 @@ def run(stack, app, config, home, shots, log, launch, click, button, panel_butto
         return [json.loads(row) for row in ledger.read_text().splitlines()]
 
     def counts():
-        return log.read_text().count('HC_APP_RESULT='), sum(e['method'] == 'Notify' for e in events())
+        return log.read_text().count('PS_APP_RESULT='), sum(e['method'] == 'Notify' for e in events())
 
     if [event['method'] for event in events()] != ['Notify', 'ShowFolders']:
         raise RuntimeError('Private service calibration failed')
@@ -134,7 +134,7 @@ def run(stack, app, config, home, shots, log, launch, click, button, panel_butto
     def consume_result():
         until(lambda: not alive(), 'publication closes the editor')
         def fresh():
-            return [int(p) for p in re.findall(r'^HC_APP_RESULT=(\d+)$', log.read_text(), re.MULTILINE) if int(p) not in seen]
+            return [int(p) for p in re.findall(r'^PS_APP_RESULT=(\d+)$', log.read_text(), re.MULTILINE) if int(p) not in seen]
         [pid] = until(fresh, 'new installed --result thumbnail surface')
         seen.add(pid)
         return panel_input(log, pid)
@@ -150,7 +150,7 @@ def run(stack, app, config, home, shots, log, launch, click, button, panel_butto
             raise RuntimeError(f'Expected one newly published PNG, got {paths}')
         path = paths.pop()
         screenshot(path.read_bytes())
-        until(lambda: any(e['method'] == 'Notify' and e['app'] == 'HyprCapture' and path.name in e['body'] and path.name in e['files']
+        until(lambda: any(e['method'] == 'Notify' and e['app'] == 'PlasmaShot' and path.name in e['body'] and path.name in e['files']
                           for e in events()), 'Notify naming exactly the accepted file after publication')
         return path
 
@@ -184,7 +184,7 @@ def run(stack, app, config, home, shots, log, launch, click, button, panel_butto
     click('Save', panel=True)
     until(lambda: button('More', 'Could not create the Screenshots directory'), 'visible failed Save')
     time.sleep(.4)
-    if shots.read_bytes() != b'not a directory' or events() or 'HC_APP_RESULT=' in log.read_text() or clipboard('text/plain') != previous:
+    if shots.read_bytes() != b'not a directory' or events() or 'PS_APP_RESULT=' in log.read_text() or clipboard('text/plain') != previous:
         raise RuntimeError('Failed Save changed a file, clipboard, result surface or notification state')
     shots.unlink()
     click('Save', panel=True)
@@ -199,7 +199,7 @@ def run(stack, app, config, home, shots, log, launch, click, button, panel_butto
         def receiver_ready():
             if receiver.poll() is not None:
                 raise RuntimeError(f'Private GTK receiver exited: {drop_log.read_text()}')
-            return 'HC_DROP_READY' in drop_log.read_text()
+            return 'PS_DROP_READY' in drop_log.read_text()
         until(receiver_ready, 'mapped private GTK drop target')
         x, y = center(result)
         result.send('press', x, y)
@@ -281,7 +281,7 @@ def run(stack, app, config, home, shots, log, launch, click, button, panel_butto
 
     def full_save():
         before = set(shots.glob('*.png'))
-        marker = Path(app['XDG_RUNTIME_DIR']) / 'hc-feedback-full'
+        marker = Path(app['XDG_RUNTIME_DIR']) / 'ps-feedback-full'
         marker.touch()
         try:
             launch()

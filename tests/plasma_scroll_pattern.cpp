@@ -52,7 +52,7 @@ protected:
         p.drawImage(viewport.topLeft(), banner);
         const QRect content = viewport.adjusted(0, header, 0, 0);
         p.drawImage(content, body, QRect(QPoint(0, offset), content.size()));
-        qInfo("HC_SCROLL_PAGE events=%d offset=%d", events, offset);
+        qInfo("PS_SCROLL_PAGE events=%d offset=%d", events, offset);
     }
 private:
     bool portrait;

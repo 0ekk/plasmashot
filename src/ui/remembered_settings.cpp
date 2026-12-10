@@ -6,10 +6,10 @@
 #include <QStringList>
 #include <utility>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 namespace {
 QString settingsPath() {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/hyprcapture/last-settings.ini";
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/plasmashot/last-settings.ini";
 }
 
 // Use the same allowlist in both directions. Newly added configuration fields must
@@ -71,7 +71,7 @@ bool restoreSettings(CaptureDefaults& defaults) {
 bool saveSettings(const CaptureDefaults& defaults) {
     if (!defaults.rememberSettings) return true;
     QDir directory(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
-    if (!directory.mkpath("hyprcapture")) return false;
+    if (!directory.mkpath("plasmashot")) return false;
     QSettings settings(settingsPath(), QSettings::IniFormat);
     // Only dropdown choices persist; discard keys written by older versions.
     settings.remove("mode");
@@ -89,7 +89,7 @@ bool saveSettings(const CaptureDefaults& defaults) {
     return settings.status() == QSettings::NoError;
 }
 void restoreAecPreferences(CaptureDefaults& defaults) {
-    QSettings s(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)+"/hyprcapture/aec.ini",QSettings::IniFormat);
+    QSettings s(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)+"/plasmashot/aec.ini",QSettings::IniFormat);
     if(s.value("version").toInt()!=1)return;
     const int policy=s.value("policy",-1).toInt();
     if(defaults.recordAudioEchoCancellation==-1&&policy>=-1&&policy<=1)defaults.recordAudioEchoCancellation=policy;
@@ -97,7 +97,7 @@ void restoreAecPreferences(CaptureDefaults& defaults) {
     if(defaults.recordAudioEchoBackend=="cpu"&&(backend=="cpu"||backend=="npu"))defaults.recordAudioEchoBackend=backend.toStdString();
 }
 void saveAecPreferences(const CaptureDefaults& defaults) {
-    QSettings s(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)+"/hyprcapture/aec.ini",QSettings::IniFormat);
+    QSettings s(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)+"/plasmashot/aec.ini",QSettings::IniFormat);
     s.setValue("version",1);s.setValue("policy",int(defaults.recordAudioEchoCancellation));
     s.setValue("backend",QString::fromStdString(defaults.recordAudioEchoBackend));s.sync();
 }

@@ -30,10 +30,10 @@ std::optional<int> run(const std::vector<std::string>& args) {
     posix_spawn_file_actions_t actions;
     require(posix_spawn_file_actions_init(&actions) == 0, "file actions");
     posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
-    auto process = hyprcapture::spawnSupervisedProcess(shell, args, environ, actions);
+    auto process = plasmashot::spawnSupervisedProcess(shell, args, environ, actions);
     posix_spawn_file_actions_destroy(&actions);
     require(process.spawnError == 0, "spawn supervisor");
-    return hyprcapture::waitSupervisedProcess(process);
+    return plasmashot::waitSupervisedProcess(process);
 }
 
 void checkGroupStop(const std::vector<std::string>& args, int signal, int expected) {
@@ -42,7 +42,7 @@ void checkGroupStop(const std::vector<std::string>& args, int signal, int expect
     posix_spawn_file_actions_t actions;
     require(posix_spawn_file_actions_init(&actions) == 0, "group actions");
     posix_spawn_file_actions_adddup2(&actions, ready[1], STDOUT_FILENO);
-    auto grouped = hyprcapture::spawnSupervisedProcess(shell, args, environ, actions, true);
+    auto grouped = plasmashot::spawnSupervisedProcess(shell, args, environ, actions, true);
     posix_spawn_file_actions_destroy(&actions);
     close(ready[1]);
     require(grouped.spawnError == 0, "spawn process group");
@@ -50,7 +50,7 @@ void checkGroupStop(const std::vector<std::string>& args, int signal, int expect
     require(read(ready[0], readiness, sizeof(readiness)) == 5, "group child ready");
     close(ready[0]);
     require(kill(-grouped.pid, signal) == 0, "signal recording process group");
-    const auto result = hyprcapture::waitSupervisedProcess(grouped);
+    const auto result = plasmashot::waitSupervisedProcess(grouped);
     if (result != expected)
         std::cerr << "group signal " << signal << ": expected " << expected
                   << ", got " << (result ? std::to_string(*result) : "no report") << '\n';
@@ -90,7 +90,7 @@ int main(int argc, char** argv) {
     const std::string self(executable, length);
     // Observe permissions while the encoder is still writing, in a directory
     // other accounts can traverse, rather than checking a final chmod.
-    char directory[] = "/tmp/hyprcapture-private-output-XXXXXX";
+    char directory[] = "/tmp/plasmashot-private-output-XXXXXX";
     require(mkdtemp(directory) != nullptr, "output directory");
     require(chmod(directory, 0755) == 0, "traversable output directory");
     for (const mode_t parentMask : {mode_t(0022), mode_t(0000)}) {
@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
             require(posix_spawn_file_actions_init(&actions) == 0, "output actions");
             posix_spawn_file_actions_adddup2(&actions, ready[1], STDOUT_FILENO);
             posix_spawn_file_actions_adddup2(&actions, stop[0], STDIN_FILENO);
-            auto process = hyprcapture::spawnSupervisedProcess(shell, {self, "--private-output-child", path}, environ, actions, grouped);
+            auto process = plasmashot::spawnSupervisedProcess(shell, {self, "--private-output-child", path}, environ, actions, grouped);
             posix_spawn_file_actions_destroy(&actions);
             close(ready[1]);
             close(stop[0]);
@@ -117,7 +117,7 @@ int main(int argc, char** argv) {
             require(write(stop[1], "x", 1) == 1, "release output writer");
             close(ready[0]);
             close(stop[1]);
-            require(hyprcapture::waitSupervisedProcess(process) == 0, "output writer finished");
+            require(plasmashot::waitSupervisedProcess(process) == 0, "output writer finished");
             require(unlink(path.c_str()) == 0, "remove test output");
         }
         umask(originalMask);
@@ -142,7 +142,7 @@ int main(int argc, char** argv) {
         require(run({shell, "-c", "exit 7"}) == 7, "failed exit under SA_NOCLDWAIT");
     }
     require(run({shell, "-c", "kill -TERM $$"}).value_or(0) != 0, "signal death is failure");
-    require(run({"/nonexistent/hyprcapture-encoder"}) == 127, "exec failure is failure");
+    require(run({"/nonexistent/plasmashot-encoder"}) == 127, "exec failure is failure");
     require(!run({shell, "-c", "kill -KILL \"$PPID\""}).has_value(), "missing supervisor report is not success");
     const std::string literal = "a b; $(exit 99) `exit 98` ' \"";
     require(run({shell, "-c", "test \"$1\" = \"$2\"", "test", literal, literal}) == 0, "arguments remain literal");
@@ -156,22 +156,22 @@ int main(int argc, char** argv) {
     require(posix_spawn_file_actions_init(&actions) == 0, "input actions");
     posix_spawn_file_actions_adddup2(&actions, input[0], STDIN_FILENO);
     posix_spawn_file_actions_addclose(&actions, input[0]);
-    auto process = hyprcapture::spawnSupervisedProcess(shell, {shell, "-c", "read line; test \"$line\" = frame"}, environ, actions);
+    auto process = plasmashot::spawnSupervisedProcess(shell, {shell, "-c", "read line; test \"$line\" = frame"}, environ, actions);
     posix_spawn_file_actions_destroy(&actions);
     close(input[0]);
-    require(process.spawnError == 0 && hyprcapture::waitSupervisedProcess(process) == 0, "raw input preserved");
+    require(process.spawnError == 0 && plasmashot::waitSupervisedProcess(process) == 0, "raw input preserved");
 
     // GSR must be signalled as a group without killing the compositor, and the
     // supervisor must still report the child's result under SA_NOCLDWAIT.
     checkGroupStop({shell, "-c", "trap 'exit 0' INT; printf ready; while :; do sleep 1; done"}, SIGINT, 0);
     {
         require(posix_spawn_file_actions_init(&actions) == 0, "deadline actions");
-        auto stuck = hyprcapture::spawnSupervisedProcess(shell, {shell, "-c", "trap '' INT TERM; exec sleep 30"},
+        auto stuck = plasmashot::spawnSupervisedProcess(shell, {shell, "-c", "trap '' INT TERM; exec sleep 30"},
                                                         environ, actions, true);
         posix_spawn_file_actions_destroy(&actions);
         require(stuck.spawnError == 0, "spawn stuck encoder");
         const auto started = std::chrono::steady_clock::now();
-        const auto result = hyprcapture::waitSupervisedProcess(stuck, [&] {
+        const auto result = plasmashot::waitSupervisedProcess(stuck, [&] {
             return std::chrono::steady_clock::now() - started >= std::chrono::milliseconds(100);
         });
         require(!result && stuck.statusFd == -1 && stuck.pid == -1, "deadline kills stuck encoder process group");

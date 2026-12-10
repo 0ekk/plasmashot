@@ -29,7 +29,7 @@ public:
         const auto outputs = effects->screens();
         if (outputs.size() != 1 || outputs.front()->name() != QStringLiteral("Virtual-0") ||
             !outputs.front()->backendOutput() || outputs.front()->backendOutput()->highDynamicRange()) return;
-        const auto mode = qgetenv("HYPRCAPTURE_TEST_COMMIT");
+        const auto mode = qgetenv("PLASMASHOT_TEST_COMMIT");
         if (mode != "copy-first" && mode != "save-first" && mode != "lock-first" && mode != "lock-before-new" && mode != "topology") return;
         auto stale = authority.begin();
         if (!stale.peer || !authority.finishCapture(stale.generation) || authority.finishCapture(stale.generation)) return;
@@ -60,7 +60,7 @@ public:
                 privateHome.ownerId() != geteuid() || !qEnvironmentVariableIsEmpty("DISPLAY") ||
                 qEnvironmentVariable("XDG_RUNTIME_DIR") != home + "/runtime" ||
                 qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS") != "unix:path=" + home + "/no-system-bus" ||
-                waylandServer()->socketName() != QStringLiteral("hc-test")) {
+                waylandServer()->socketName() != QStringLiteral("ps-test")) {
                 qWarning("Hotplug test requires the private virtual fixture"); return;
             }
             auto *backend = kwinApp()->outputBackend();
@@ -85,7 +85,7 @@ public:
             }
             backend->removeVirtualOutput(extra);
             if (effects->screens().size() == 1 && invalidated() && changes == 0 && clipboard->text() == "previous clipboard")
-                qInfo("HC_COMMIT_RESULT: topology");
+                qInfo("PS_COMMIT_RESULT: topology");
             else qWarning() << "Removing output, observed screens and valid lease:" << effects->screens().size() << authority.valid(lease.generation);
             return;
         }
@@ -93,7 +93,7 @@ public:
         if (mode == "save-first") {
             if (authority.publishText(stale.generation, "stale").isEmpty() || authority.publishText(lease.generation, {}).isEmpty() ||
                 authority.publishText(lease.generation, "\xff").isEmpty() ||
-                authority.publishText(lease.generation, QByteArray(hyprcapture::OcrMaxBytes + 1, 'a')).isEmpty() ||
+                authority.publishText(lease.generation, QByteArray(plasmashot::OcrMaxBytes + 1, 'a')).isEmpty() ||
                 changes || clipboard->text() != QStringLiteral("previous clipboard")) return;
             if (!authority.publishText(lease.generation, "first selection").isEmpty() || changes != 1) return;
             QPointer<const QMimeData> firstCopy(clipboard->mimeData());
@@ -140,9 +140,9 @@ public:
                         : clipboard->text() != (saved ? text : QStringLiteral("previous clipboard"))) ||
                 read(QStringLiteral("output.png")) != (saved ? png : QByteArrayLiteral("previous file")) ||
                 QDir(root.path()).entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden) != QStringList{QStringLiteral("output.png")}) return;
-            qInfo().noquote() << "HC_COMMIT_RESULT:" << mode;
+            qInfo().noquote() << "PS_COMMIT_RESULT:" << mode;
         });
-        qInfo("HC_COMMIT_READY");
+        qInfo("PS_COMMIT_READY");
     }
     bool isActive() const override { return false; }
 private:
@@ -157,7 +157,7 @@ private:
         return writePrivate(prefix + "image", heic) && writePrivate(prefix + "companion", png);
     }
     bool verifyPairedPublication() {
-        using hyprcapture::plasma::ResultReceipt;
+        using plasmashot::plasma::ResultReceipt;
         const auto primary = root.filePath("pair.heic"), companion = root.filePath("pair.png");
         if (!writePrivate(primary, "existing primary") || !preparePair("pair.heic") ||
             authority.publishFile(lease.generation).isEmpty() || read("pair.heic") != "existing primary" || QFile::exists(companion)) return false;
@@ -213,7 +213,7 @@ private:
         }
         if (!prepareSet("displays") || unlinkat(stage.get(), "set/02-Right.png", 0) || authority.publishFile(lease.generation).isEmpty() ||
             output.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot) != QStringList{"output.png"}) return false;
-        hyprcapture::plasma::ResultReceipt folder;
+        plasmashot::plasma::ResultReceipt folder;
         if (!prepareSet("displays") || output.exists("displays") || !authority.publishFile(lease.generation, &folder).isEmpty() ||
             folder.path != root.filePath("displays") || folder.canDelete() || authority.undoResult(folder).isEmpty()) return false;
         QDir saved(root.filePath("displays"));
@@ -225,7 +225,7 @@ private:
         return bool(lease.peer);
     }
     bool verifyConfiguredFinish() {
-        using hyprcapture::plasma::ResultReceipt;
+        using plasmashot::plasma::ResultReceipt;
         auto *clipboard = QGuiApplication::clipboard();
         const auto beginNext = [this] {
             lease.peer.reset();
@@ -262,7 +262,7 @@ private:
         return beginNext();
     }
     bool verifyReceipts() {
-        using hyprcapture::plasma::ResultReceipt;
+        using plasmashot::plasma::ResultReceipt;
         auto *clipboard = QGuiApplication::clipboard();
         ResultReceipt saved;
         if (!prepare("feedback.png", false) || !authority.publishFile(lease.generation, &saved).isEmpty() ||
@@ -300,8 +300,8 @@ private:
         QFile f(root.filePath(name));
         return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray{};
     }
-    hyprcapture::plasma::CaptureAuthority authority;
-    hyprcapture::plasma::CaptureLease lease;
+    plasmashot::plasma::CaptureAuthority authority;
+    plasmashot::plasma::CaptureLease lease;
     QTemporaryDir root;
     FileDescriptor dest, stage;
     QByteArray png;
@@ -309,6 +309,6 @@ private:
     bool sawRevocation = false;
 };
 KWIN_EFFECT_FACTORY_SUPPORTED_ENABLED(CaptureCommitProbe, "plasma_commit_probe.json",
-    return QCoreApplication::arguments().contains(QStringLiteral("--virtual")) && !qEnvironmentVariableIsEmpty("HYPRCAPTURE_TEST_COMMIT");, return false;)
+    return QCoreApplication::arguments().contains(QStringLiteral("--virtual")) && !qEnvironmentVariableIsEmpty("PLASMASHOT_TEST_COMMIT");, return false;)
 } // namespace KWin
 #include "plasma_commit_probe.moc"

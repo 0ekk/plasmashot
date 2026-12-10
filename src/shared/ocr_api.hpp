@@ -8,7 +8,7 @@
 #include <functional>
 #include <stop_token>
 
-namespace hyprcapture::detail {
+namespace plasmashot::detail {
 struct OcrProcessOutput { std::string out, error; int exitCode = 0; };
 using OcrApiClock = std::function<std::chrono::system_clock::time_point()>;
 struct OcrApiCacheEntry {

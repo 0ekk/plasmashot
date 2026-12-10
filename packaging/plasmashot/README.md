@@ -3,23 +3,25 @@
 Run these commands from the repository root on Arch Linux with `base-devel` and Git installed. The effect uses private KWin interfaces; build it against a reviewed SDK (6.8.3 or 6.8.4). A binary built for one cannot be loaded by the other.
 
 ```sh
-cd packaging/hyprcapture-plasma
+cd packaging/plasmashot
 bash source-archive.sh
 makepkg --verifysource
 makepkg --cleanbuild -s
 ```
 
-The first command in this directory creates `hyprcapture-0.7.0.tar.gz` from the build inputs in this checkout, including new source files. It normalizes file order, timestamps and ownership. `makepkg` verifies the recorded SHA-256 for the project, the two pinned codec archives and the OpenCV source used for scrolling screenshots before building. Once the archives are cached, the build works offline. A modified checkout produces a different project checksum. Package maintainers should review the code changes before updating that checksum and regenerating `.SRCINFO` with `makepkg --printsrcinfo`.
+The first command in this directory creates `plasmashot-0.7.0.tar.gz` from the build inputs in this checkout, including new source files. It normalizes file order, timestamps and ownership. `makepkg` verifies the recorded SHA-256 for the project, the two pinned codec archives and the OpenCV source used for scrolling screenshots before building. Once the archives are cached, the build works offline. A modified checkout produces a different project checksum. Package maintainers should review the code changes before updating that checksum and regenerating `.SRCINFO` with `makepkg --printsrcinfo`.
 
-Install the resulting `hyprcapture-plasma` package with `pacman -U`. Launch HyprCapture from the applications menu. To bind a key, assign a shortcut to its application entry in KDE System Settings.
+Install the resulting `plasmashot` package with `pacman -U`. Launch PlasmaShot from the applications menu. To bind a key, assign a shortcut to its application entry in KDE System Settings.
 
 ### Rolling KWin upgrades
 
-Starting with `0.7.0-6`, the Arch runtime dependency is `kwin`, without a version pin. To migrate from `0.7.0-5` or earlier, install the new HyprCapture package with `pacman -U` **before** `pacman -Syu`. Finish the full system upgrade normally; do not skip dependencies or hold back KWin. After upgrading KWin itself, start a session using the updated compositor to use the corresponding native effect. Do not unload a working effect from the old session to try to load one built for the new KWin.
+Starting with `0.7.0-6`, the Arch runtime dependency is `kwin`, without a version pin. To migrate from `0.7.0-5` or earlier, install the new PlasmaShot package with `pacman -U` **before** `pacman -Syu`. Finish the full system upgrade normally; do not skip dependencies or hold back KWin. After upgrading KWin itself, start a session using the updated compositor to use the corresponding native effect. Do not unload a working effect from the old session to try to load one built for the new KWin.
 
-If a future KWin version arrives before HyprCapture supports it, the system can still upgrade. KWin checks the exact plugin interface ID before loading the effect. Capture stays unavailable until a matching, reviewed build is installed; the application does not switch to an unguarded screenshot backend. There is no privilege-requiring build hook or automatic change to desktop settings.
+If a future KWin version arrives before PlasmaShot supports it, the system can still upgrade. KWin checks the exact plugin interface ID before loading the effect. Capture stays unavailable until a matching, reviewed build is installed; the application does not switch to an unguarded screenshot backend. There is no privilege-requiring build hook or automatic change to desktop settings.
 
 ### Load an update without signing out
+
+Release `0.7.0-42` renames the project to PlasmaShot. The package, command, KWin effect, D-Bus service, desktop entry, settings files and environment variables all use the new name, and nothing is migrated. Uninstall the earlier package, then install this one; both packages can be installed side by side, but only one effect should be loaded. Unload the earlier effect in KDE System Settings → Desktop Effects (or sign out), and load **PlasmaShot**. Copy any settings into `~/.config/plasmashot.ini` and `~/.config/plasmashot/` yourself, and assign the application shortcut again.
 
 Release `0.7.0-40` stops copying recognized text when a selection ends. Right-click the selected text and choose **Copy**; the same menu offers **Copy text** and **Select all**, and **Ctrl+C** still copies the selection. The KWin effect is unchanged from `-39`: finish or cancel any open capture and install the package.
 
@@ -27,13 +29,13 @@ Release `0.7.0-39` shows the pointer's desktop coordinates beside it while you s
 
 Release `0.7.0-38` shows the editor's toolbar and **More** actions as icons. Hover over one to see its name. **Pin** moves from **More** to the toolbar, next to **Save** and **Copy**. **More** lists **Save As**, **Scroll**, **Record**, **Adjust** and **Finish** before **Clear**, **Fit** and **Reselect**. The KWin effect is unchanged from `-37`: finish or cancel any open capture and install the package. The next capture uses the new toolbar.
 
-Release `0.7.0-24` adds **More → Record** for a selected display, region or window. Choose a format, optional audio and countdown, then choose **Start**. **Stop** saves the finished file. Set `record_save_dir` under `[Capture]` in `~/.config/hyprcapture-plasma.ini` to choose the destination. The package uses FFmpeg for video and animation encoding and libpulse for system and microphone audio. When upgrading from `-23` on the same KWin version, finish any capture and close pins and result cards before reloading the effect.
+Release `0.7.0-24` adds **More → Record** for a selected display, region or window. Choose a format, optional audio and countdown, then choose **Start**. **Stop** saves the finished file. Set `record_save_dir` under `[Capture]` in `~/.config/plasmashot.ini` to choose the destination. The package uses FFmpeg for video and animation encoding and libpulse for system and microphone audio. When upgrading from `-23` on the same KWin version, finish any capture and close pins and result cards before reloading the effect.
 
 Release `0.7.0-23` adds **More → Scroll** for a region or window. Scroll over the application, then choose **Finish** to return the stitched image to the editor. Choose **Cancel** to recover the original selection and its annotations. When upgrading from `-22` on the same KWin version, finish the current capture and close pins and result cards before reloading the effect.
 
 The `0.7.0-22` update adds native HDR preview on supported outputs. In the `[Capture]` section, set `hdr_save_sdr=true` to save a same-name SDR PNG alongside the HEIC. `hdr_clipboard_format` and `hdr_drag_format` each accept `heic` or `sdr`. Set `screenshot_mode=sdr` to default to PNG and `show_hdr_control=false` to hide the format selector. When upgrading from `-21` on the same KWin version, finish the capture and close any pins and result cards before reloading the effect.
 
-Release `0.7.0-21` adds **More → Finish** and the **Enter** shortcut for the configured save and clipboard actions. Set the output folder, filename, notification templates, watermark and cursor in `[Capture]` in `~/.config/hyprcapture-plasma.ini`. After upgrading from `-20` on the same KWin version, close open captures, pins and result cards before reloading the effect.
+Release `0.7.0-21` adds **More → Finish** and the **Enter** shortcut for the configured save and clipboard actions. Set the output folder, filename, notification templates, watermark and cursor in `[Capture]` in `~/.config/plasmashot.ini`. After upgrading from `-20` on the same KWin version, close open captures, pins and result cards before reloading the effect.
 
 Release `0.7.0-20` adds result thumbnails after **Save** and **Copy**, and a notification after a successful save. Right-click a saved thumbnail to show the file in its folder, or drag it into another application. Swipe right to dismiss it. Reload the effect after finishing the current edit and any work with open pins or thumbnails. Reloading closes those windows.
 
@@ -59,11 +61,11 @@ The `0.7.0-10` editor opens with the Select tool active. Drag an unmarked part o
 
 For KWin 6.8.4, releases `0.7.0-6` through `0.7.0-10` contain identical effect binaries. For an upgrade within that range, finish or cancel any open capture and install the package. The next capture opens the updated editor. The same procedure applies to the earlier editor-only upgrade from `0.7.0-4` to `0.7.0-5` on its matching KWin version.
 
-For updates that **do** change the effect: starting with `0.7.0-4`, the package installs each release's effect at a distinct path. After upgrading **HyprCapture only** on the same supported KWin version, finish or cancel any open screenshot first, and close any desktop pins you no longer need. Unloading the effect discards the current edit and closes all pins. Run the following as your desktop user, **not** with `sudo`:
+For updates that **do** change the effect: starting with `0.7.0-4`, the package installs each release's effect at a distinct path. After upgrading **PlasmaShot only** on the same supported KWin version, finish or cancel any open screenshot first, and close any desktop pins you no longer need. Unloading the effect discards the current edit and closes all pins. Run the following as your desktop user, **not** with `sudo`:
 
 ```sh
-qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect hyprcapture_plasma_effect &&
-qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect hyprcapture_plasma_effect
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect plasmashot_effect &&
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect plasmashot_effect
 ```
 
-The load should print `true`. On first installation run just the second command if you want to activate capture immediately. These explicit actions affect only HyprCapture in the current session; they are not package hooks and do not change your saved effects settings. Do not run them for an effect you want to keep disabled. Reinstalling different binaries under the same package version and release does not give them distinct paths: bump `pkgrel` for new builds. If **KWin itself** has changed ABI, use a matching build and a session running the new compositor instead.
+The load should print `true`. On first installation run just the second command if you want to activate capture immediately. These explicit actions affect only PlasmaShot in the current session; they are not package hooks and do not change your saved effects settings. Do not run them for an effect you want to keep disabled. Reinstalling different binaries under the same package version and release does not give them distinct paths: bump `pkgrel` for new builds. If **KWin itself** has changed ABI, use a matching build and a session running the new compositor instead.

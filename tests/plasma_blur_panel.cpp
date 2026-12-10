@@ -30,18 +30,18 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     if (stack) {
         Panel blur(QColor(0, 255, 0, 32)), selected(QColor(0, 0, 255, 32));
-        blur.setWindowTitle(QStringLiteral("HC lower blur"));
+        blur.setWindowTitle(QStringLiteral("PS lower blur"));
         blur.resize(300, 180);
         blur.show();
         KWindowEffects::enableBlurBehind(blur.windowHandle(), true, QRegion(blur.rect()));
-        selected.setWindowTitle(QStringLiteral("HC selected window"));
+        selected.setWindowTitle(QStringLiteral("PS selected window"));
         selected.resize(100, 80);
         selected.show();
         return app.exec();
     }
     if (!panel) {
         QWidget window;
-        window.setWindowTitle(QStringLiteral("HC private blur marker"));
+        window.setWindowTitle(QStringLiteral("PS private blur marker"));
         window.setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
         window.setStyleSheet(QStringLiteral("background: rgb(255,0,0)"));
         window.showMaximized();

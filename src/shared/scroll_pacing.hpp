@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <deque>
 
-namespace hyprcapture {
+namespace plasmashot {
 // Wheel bursts may run ahead of stitching within a conservative overlap
 // budget. Stable acknowledgements retire only input visible to that frame.
 // Released touchpad events bypass this budget on the native input path.

@@ -1,6 +1,6 @@
 # Issue 29: follow-up test failures
 
-Evidence was checked against all discussion in [issue 29](https://github.com/gfhdhytghd/HyprCapture/issues/29)
+Evidence was checked against all discussion in [issue 29](https://github.com/0ekk/plasmashot/issues/29)
 through 2026-10-04, starting from `bb9ab93`.
 
 ## Findings
@@ -59,7 +59,7 @@ was uninitialized, so a separate single-user chroot store was used inside the
 worktree; no system installation or plugin loading was performed.
 
 ```sh
-nix --extra-experimental-features 'nix-command flakes' build .#hyprcapture \
+nix --extra-experimental-features 'nix-command flakes' build .#plasmashot \
   --store "local?root=$PWD/build-issue29/nix-root" \
   --option build-users-group '' --option sandbox true \
   --no-link --no-write-lock-file --print-out-paths --cores 4 --max-jobs 2 -L
@@ -67,7 +67,7 @@ nix --extra-experimental-features 'nix-command flakes' build .#hyprcapture \
 
 The locked toolchain used GCC 16.1.0, Hyprland
 `0.56.0+date=2026-07-25_453d96e`, and Python 3.14.6. All dependencies, including
-TensorFlow Lite and Hyprland, built successfully. HyprCapture completed build,
+TensorFlow Lite and Hyprland, built successfully. PlasmaShot completed build,
 check, install, and fixup phases with exit status 0.
 
 CTest: **24 passed, 1 skipped, 0 failed**. `audio-finalize`,
@@ -76,6 +76,6 @@ The optional Bubblewrap namespace test was skipped in this derivation; it
 passed separately on the host as described above. This verifies the locked Nix
 package, not the reporter's different lock/toolchain or a live NixOS desktop.
 
-Output: `/nix/store/yxsa18qcq7kpnmrg422dx7i4dwpzswpm-hyprcapture-0.2.8`
+Output: `/nix/store/yxsa18qcq7kpnmrg422dx7i4dwpzswpm-plasmashot-0.2.8`
 (physically under `build-issue29/nix-root`). Full local log:
 `build-issue29/nix-build.log`. The store is retained for repeat builds.

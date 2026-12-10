@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "id": "io.github.gfhdhytghd.hyprcapture",
-  "name": "HyprCapture",
+  "id": "io.github.gfhdhytghd.plasmashot",
+  "name": "PlasmaShot",
   "version": "0.7.0",
   "author": "wilf",
   "license": "GPL-3.0-only",

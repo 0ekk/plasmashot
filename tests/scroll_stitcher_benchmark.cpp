@@ -30,7 +30,7 @@ int benchmark4k(bool hdr, bool single) {
   }
   std::vector<double> times;
   for(int repeat=0;repeat<3;++repeat) {
-    hyprcapture::ui::ScrollStitcher s;
+    plasmashot::ui::ScrollStitcher s;
     for(int n=0;n<frames;++n) {
       const auto frame=doc.copy(0,n*step,width,viewport);
       const auto h=hdr?linear.copy(0,n*step,width,viewport):QImage{};
@@ -38,7 +38,7 @@ int benchmark4k(bool hdr, bool single) {
       const auto r=s.append(frame,hdr?frame:QImage{},h);
       const double ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
       if(n)times.push_back(ms);
-      if(r.status!=(n?hyprcapture::ui::ScrollStitcher::Status::Appended:hyprcapture::ui::ScrollStitcher::Status::Started))return 1;
+      if(r.status!=(n?plasmashot::ui::ScrollStitcher::Status::Appended:plasmashot::ui::ScrollStitcher::Status::Started))return 1;
     }
     if(s.image().convertToFormat(doc.format())!=doc)return 2;
     if(hdr && s.hdrImage()!=linear)return 3;
@@ -74,7 +74,7 @@ int main(int argc, char **argv) {
                  QColor((n * 29) % 200, 80, (n * 37) % 200));
     }
   }
-  hyprcapture::ui::ScrollStitcher stitcher;
+  plasmashot::ui::ScrollStitcher stitcher;
   std::vector<double> times;
   const auto start = Clock::now();
   for (int offset = 0;; offset = std::min(offset + step, height - viewport)) {
@@ -100,8 +100,8 @@ int main(int argc, char **argv) {
     times.push_back(ms);
     std::cout << "frame," << offset << "," << ms << "," << int(result.status)
               << "\n";
-    if (result.status != hyprcapture::ui::ScrollStitcher::Status::Started &&
-        result.status != hyprcapture::ui::ScrollStitcher::Status::Appended)
+    if (result.status != plasmashot::ui::ScrollStitcher::Status::Started &&
+        result.status != plasmashot::ui::ScrollStitcher::Status::Appended)
       return 1;
     if (offset == height - viewport)
       break;

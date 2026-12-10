@@ -5,7 +5,7 @@
 #include <QWidget>
 #include <QWindow>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 
 // Bind before show: the layer-shell surface must be created for this output.
 inline void bindCaptureScreen(QWidget &widget, QScreen *screen) {
@@ -15,7 +15,7 @@ inline void bindCaptureScreen(QWidget &widget, QScreen *screen) {
     if (screen) window->setScreen(screen);
     if (auto *layer = LayerShellQt::Window::get(window)) {
         using Layer = LayerShellQt::Window;
-        layer->setScope(QStringLiteral("hyprcapture-ui"));
+        layer->setScope(QStringLiteral("plasmashot-ui"));
         layer->setLayer(Layer::LayerOverlay);
         if (screen) layer->setScreen(screen);
         layer->setAnchors(Layer::Anchors{Layer::AnchorTop} | Layer::AnchorBottom | Layer::AnchorLeft | Layer::AnchorRight);
@@ -27,4 +27,4 @@ inline void bindCaptureScreen(QWidget &widget, QScreen *screen) {
     }
 }
 
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

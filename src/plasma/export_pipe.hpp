@@ -6,7 +6,7 @@
 #include <QRect>
 #include <stop_token>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 namespace fifo {
 // O_PATH pins the object without activating a FIFO or opening a substituted device.
 struct Target {

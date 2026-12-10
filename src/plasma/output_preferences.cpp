@@ -11,10 +11,10 @@
 #include <QUuid>
 #include <algorithm>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 CaptureDefaults plasmaOutputDefaults() {
     const QDir config(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
-    QSettings settings(config.filePath(QStringLiteral("hyprcapture-plasma.ini")), QSettings::IniFormat);
+    QSettings settings(config.filePath(QStringLiteral("plasmashot.ini")), QSettings::IniFormat);
     settings.beginGroup(QStringLiteral("Capture"));
     const auto text = [&settings](const char *key, const std::string &fallback) {
         return settings.value(key, QString::fromStdString(fallback)).toString().toStdString();

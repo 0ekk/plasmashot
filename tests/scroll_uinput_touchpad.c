@@ -14,7 +14,7 @@ int main(int argc,char**argv) {
  ioctl(fd,UI_SET_EVBIT,EV_KEY);int keys[]={BTN_LEFT,BTN_TOUCH,BTN_TOOL_FINGER,BTN_TOOL_DOUBLETAP,BTN_TOOL_TRIPLETAP};for(int i=0;i<5;i++)ioctl(fd,UI_SET_KEYBIT,keys[i]);
  ioctl(fd,UI_SET_EVBIT,EV_ABS);ioctl(fd,UI_SET_PROPBIT,INPUT_PROP_POINTER);ioctl(fd,UI_SET_PROPBIT,INPUT_PROP_BUTTONPAD);
  axis(ABS_X,0,12000,100);axis(ABS_Y,0,7000,100);axis(ABS_MT_SLOT,0,1,0);axis(ABS_MT_TRACKING_ID,0,65535,0);axis(ABS_MT_POSITION_X,0,12000,100);axis(ABS_MT_POSITION_Y,0,7000,100);axis(ABS_PRESSURE,0,255,0);
- struct uinput_setup setup={.id={.bustype=BUS_USB,.vendor=0x1209,.product=0xcafe,.version=1}};strcpy(setup.name,"HyprCapture Audit Touchpad");
+ struct uinput_setup setup={.id={.bustype=BUS_USB,.vendor=0x1209,.product=0xcafe,.version=1}};strcpy(setup.name,"PlasmaShot Audit Touchpad");
  if(ioctl(fd,UI_DEV_SETUP,&setup)||ioctl(fd,UI_DEV_CREATE)){perror("create");return 1;}
  puts("created");fflush(stdout);sleep(3);
  char cmd[128];while(fgets(cmd,sizeof(cmd),stdin)) {

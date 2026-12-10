@@ -64,7 +64,7 @@ def prepare(build, out, original_plugin=None):
     private_dir(out)
     if (out / "state.json").exists():
         raise SystemExit("Prepared state already exists; use a new --out to preserve restoration data")
-    runtime = Path('/dev/shm') / f'hyprcapture-{os.getuid()}'
+    runtime = Path('/dev/shm') / f'plasmashot-{os.getuid()}'
     private_dir(runtime)
     logs = runtime / f'hdr-phase1-{time.time_ns()}'
     private_dir(logs)
@@ -76,53 +76,53 @@ def prepare(build, out, original_plugin=None):
         originals = [chosen]
     if len(originals) != 1:
         raise SystemExit(f'Ambiguous mappings: {originals}. Supply --original-plugin only when its identity is known; mappings can outlive an unloaded module.')
-    active = [p for p in json.loads(ctl('-j', 'plugins', 'list')) if p['name'] == 'HyprCapture']
+    active = [p for p in json.loads(ctl('-j', 'plugins', 'list')) if p['name'] == 'PlasmaShot']
     if len(active) != 1:
-        raise SystemExit('Need exactly one registered HyprCapture plugin')
+        raise SystemExit('Need exactly one registered PlasmaShot plugin')
     old = {}
     for key in ('helper', 'timing', 'timing_file'):
-        old[key] = json.loads(ctl('-j', 'getoption', f'plugin:hyprcapture:{key}'))
-    for name in ('hyprcapture-ui', 'hyprcapture.so'):
+        old[key] = json.loads(ctl('-j', 'getoption', f'plugin:plasmashot:{key}'))
+    for name in ('plasmashot-ui', 'plasmashot.so'):
         source = build / name
-        if name == 'hyprcapture.so' and not source.is_file():
-            source = build / 'libhyprcapture.so'
+        if name == 'plasmashot.so' and not source.is_file():
+            source = build / 'libplasmashot.so'
         if not source.is_file():
             raise SystemExit(f'Missing build artifact: {source}')
         dest = out / name
         shutil.copy2(source, dest)
         dest.chmod(0o700)
     helper = out / 'helper.sh'
-    helper.write_text('#!/bin/sh\nexport HYPRCAPTURE_TIMING_FILE=' + shlex.quote(str(logs / 'ui.log')) + '\nexec ' + shlex.quote(str(out / 'hyprcapture-ui')) + ' "$@" 2>>' + shlex.quote(str(logs / 'helper-stderr.log')) + '\n')
+    helper.write_text('#!/bin/sh\nexport PLASMASHOT_TIMING_FILE=' + shlex.quote(str(logs / 'ui.log')) + '\nexec ' + shlex.quote(str(out / 'plasmashot-ui')) + ' "$@" 2>>' + shlex.quote(str(logs / 'helper-stderr.log')) + '\n')
     helper.chmod(0o700)
     original = Path(originals[0])
     shutil.copy2(original, out / 'original-plugin.so')
     (out / 'original-plugin.so').chmod(0o700)
     state = dict(active_plugin_handle=active[0]['handle'], original_plugin=str(original), original_plugin_sha256=digest(original), old_options=old,
                  logs=str(logs), prepared=time.time(), version=ctl('version'),
-                 new_plugin_sha256=digest(out / 'hyprcapture.so'), new_helper_sha256=digest(out / 'hyprcapture-ui'))
+                 new_plugin_sha256=digest(out / 'plasmashot.so'), new_helper_sha256=digest(out / 'plasmashot-ui'))
     (out / 'state.json').write_text(json.dumps(state, indent=2) + '\n')
-    config = 'hl.config({plugin={hyprcapture={helper=' + lua_string(str(helper)) + ',timing=true,timing_file=' + lua_string(str(logs / 'plugin.log')) + '}}})'
-    restore = 'hl.config({plugin={hyprcapture={helper=' + lua_string(old['helper']['str']) + ',timing=' + str(old['timing']['bool']).lower() + ',timing_file=' + lua_string(old['timing_file']['str']) + '}}})'
+    config = 'hl.config({plugin={plasmashot={helper=' + lua_string(str(helper)) + ',timing=true,timing_file=' + lua_string(str(logs / 'plugin.log')) + '}}})'
+    restore = 'hl.config({plugin={plasmashot={helper=' + lua_string(old['helper']['str']) + ',timing=' + str(old['timing']['bool']).lower() + ',timing_file=' + lua_string(old['timing_file']['str']) + '}}})'
     for name, unload, load, expression in (
-            ('activate.sh', original, out / 'hyprcapture.so', config),
-            ('restore.sh', out / 'hyprcapture.so', original, restore)):
+            ('activate.sh', original, out / 'plasmashot.so', config),
+            ('restore.sh', out / 'plasmashot.so', original, restore)):
         text = '#!/bin/sh\nset -eu\n# Explicit user action: swaps the live plugin and runtime options.\n'
-        text += 'if pgrep -x hyprcapture-ui >/dev/null; then echo "Close capture overlays before swapping the plugin" >&2; exit 1; fi\n'
+        text += 'if pgrep -x plasmashot-ui >/dev/null; then echo "Close capture overlays before swapping the plugin" >&2; exit 1; fi\n'
         if name == 'activate.sh':
-            check = 'import json,sys; p=[p for p in json.load(sys.stdin) if p["name"]=="HyprCapture"]; assert len(p)==1 and p[0]["handle"]==' + repr(state['active_plugin_handle']) + ', "Plugin registration changed; prepare again"'
+            check = 'import json,sys; p=[p for p in json.load(sys.stdin) if p["name"]=="PlasmaShot"]; assert len(p)==1 and p[0]["handle"]==' + repr(state['active_plugin_handle']) + ', "Plugin registration changed; prepare again"'
             text += 'hyprctl -j plugins list | python3 -c ' + shlex.quote(check) + '\n'
             text += 'printf "%s  %s\\n" ' + shlex.quote(state['original_plugin_sha256']) + ' ' + shlex.quote(str(original)) + ' | sha256sum -c -\n'
         if name == 'restore.sh':
             text += 'restore_plugin=' + shlex.quote(str(original)) + '\n'
             text += 'if ! printf "%s  %s\\n" ' + shlex.quote(state['original_plugin_sha256']) + ' ' + shlex.quote(str(original)) + ' | sha256sum -c -; then restore_plugin=' + shlex.quote(str(out / 'original-plugin.so')) + '; fi\n'
         text += 'hyprctl plugin unload ' + shlex.quote(str(unload)) + '\n'
-        empty_check = 'import json,sys; assert not any(p["name"]=="HyprCapture" for p in json.load(sys.stdin)), "Plugin unload failed; no replacement was loaded"'
+        empty_check = 'import json,sys; assert not any(p["name"]=="PlasmaShot" for p in json.load(sys.stdin)), "Plugin unload failed; no replacement was loaded"'
         text += 'hyprctl -j plugins list | python3 -c ' + shlex.quote(empty_check) + '\n'
         text += 'hyprctl plugin load ' + ('"$restore_plugin"' if name == 'restore.sh' else shlex.quote(str(load))) + '\n'
-        loaded_check = 'import json,sys; p=[p for p in json.load(sys.stdin) if p["name"]=="HyprCapture"]; assert len(p)==1, "Plugin load failed; run restore.sh"'
+        loaded_check = 'import json,sys; p=[p for p in json.load(sys.stdin) if p["name"]=="PlasmaShot"]; assert len(p)==1, "Plugin load failed; run restore.sh"'
         text += 'hyprctl -j plugins list | python3 -c ' + shlex.quote(loaded_check) + '\n'
         text += 'hyprctl eval ' + shlex.quote(expression) + '\n'
-        text += 'hyprctl configerrors\nhyprctl getoption plugin:hyprcapture:helper\n'
+        text += 'hyprctl configerrors\nhyprctl getoption plugin:plasmashot:helper\n'
         if name == 'activate.sh':
             text += 'hyprctl -j plugins list > ' + shlex.quote(str(out / 'active-after-activate.json')) + '\n'
         (out / name).write_text(text)
@@ -136,7 +136,7 @@ def record(out, label, seconds):
     start = time.monotonic_ns() // 1000
     manifest = dict(label=label, start_us=start, monitor=json.loads(ctl('-j', 'monitors')),
                     plugin_paths=plugin_paths(), plugin_list=ctl('plugins', 'list'), version=ctl('version'),
-                    helper_option=json.loads(ctl('-j', 'getoption', 'plugin:hyprcapture:helper')), processes=[])
+                    helper_option=json.loads(ctl('-j', 'getoption', 'plugin:plasmashot:helper')), processes=[])
     manifest['plugin_hashes'] = {p: digest(p) for p in manifest['plugin_paths']}
     manifest['registered_plugins'] = json.loads(ctl('-j', 'plugins', 'list'))
     activation = out / 'active-after-activate.json'
@@ -146,7 +146,7 @@ def record(out, label, seconds):
     while time.monotonic_ns() // 1000 < start + seconds * 1000000:
         for comm in Path('/proc').glob('[0-9]*/comm'):
             try:
-                if comm.read_text().strip() != 'hyprcapture-ui':
+                if comm.read_text().strip() != 'plasmashot-ui':
                     continue
                 exe = (comm.parent / 'exe').resolve(strict=True)
                 key = (comm.parent.name, str(exe))
@@ -216,8 +216,8 @@ def summarize(run):
             fields['first_frame_segments_ms'][left + '_to_' + right] = (b - a) / 1000 if a is not None and b is not None else None
         fields['durations'] = [s for _, s in part if 'elapsed_us=' in s or 'elapsed_ms=' in s]
         summaries.append(fields)
-    active_handles = [p['handle'] for p in manifest.get('registered_plugins', []) if p['name'] == 'HyprCapture']
-    activated_handles = [p['handle'] for p in manifest.get('activated_registration', []) if p['name'] == 'HyprCapture']
+    active_handles = [p['handle'] for p in manifest.get('registered_plugins', []) if p['name'] == 'PlasmaShot']
+    activated_handles = [p['handle'] for p in manifest.get('activated_registration', []) if p['name'] == 'PlasmaShot']
     result = dict(label=manifest['label'], endpoint='UI thumbnail Paint event entry; NOT display presentation', trials=summaries,
                   loaded_instrumented_plugin=bool(active_handles) and active_handles == activated_handles and any(v == json.loads((run.parent / 'state.json').read_text())['new_plugin_sha256'] for v in manifest.get('plugin_hashes', {}).values()),
                   loaded_instrumented_helper=any(p['sha256'] == json.loads((run.parent / 'state.json').read_text())['new_helper_sha256'] for p in manifest['processes']))
@@ -231,7 +231,7 @@ def summarize(run):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--out', type=Path, default=Path.home() / '.cache/hyprcapture-hdr-phase1')
+    parser.add_argument('--out', type=Path, default=Path.home() / '.cache/plasmashot-hdr-phase1')
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--prepare', type=Path, metavar='BUILD_DIR')
     group.add_argument('--record', metavar='LABEL')

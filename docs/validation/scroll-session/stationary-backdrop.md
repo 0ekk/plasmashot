@@ -57,16 +57,16 @@ Evidence: `stationary-backdrop-scale2.json`, `stationary-backdrop-opaque-scale2.
 ## Reproduction
 
 Use the isolated compositor and fixture prerequisites in [README.md](README.md).
-Build `hyprcapture-scroll-live-test`, then run with the isolated instance's
+Build `plasmashot-scroll-live-test`, then run with the isolated instance's
 `WAYLAND_DISPLAY` and `HYPRLAND_INSTANCE_SIGNATURE`:
 
 ```sh
-HYPRCAPTURE_SCROLL_LIVE_TEST=1 QT_QPA_PLATFORM=wayland \
-HYPRCAPTURE_SCROLL_PARTIAL_REGION=1 HYPRCAPTURE_SCROLL_CONTINUOUS=1 \
-HYPRCAPTURE_SCROLL_FIXTURE_BACKDROP=1 \
-  build-scroll/test-ui/hyprcapture-scroll-live-test /tmp/scroll-backdrop-result
+PLASMASHOT_SCROLL_LIVE_TEST=1 QT_QPA_PLATFORM=wayland \
+PLASMASHOT_SCROLL_PARTIAL_REGION=1 PLASMASHOT_SCROLL_CONTINUOUS=1 \
+PLASMASHOT_SCROLL_FIXTURE_BACKDROP=1 \
+  build-scroll/test-ui/plasmashot-scroll-live-test /tmp/scroll-backdrop-result
 ```
 
-Omit `HYPRCAPTURE_SCROLL_FIXTURE_BACKDROP` for the opaque regression. For GTK,
+Omit `PLASMASHOT_SCROLL_FIXTURE_BACKDROP` for the opaque regression. For GTK,
 use the corrected native driver and FINGER environment from
 [gtk-touchpad.md](gtk-touchpad.md), without the continuous-input flag.

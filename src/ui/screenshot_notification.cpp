@@ -9,7 +9,7 @@
 
 #include <algorithm>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 namespace {
 
 constexpr int kNotificationTimeoutMs = 5000;
@@ -55,7 +55,7 @@ bool showHyprlandNotification(const QString& title, const QString& body, int del
 
 bool showSystemNotification(const QString& title, const QString& body, const QString& imagePath, int deliveryTimeoutMs) {
     QStringList arguments{
-        QStringLiteral("--app-name=HyprCapture"),
+        QStringLiteral("--app-name=PlasmaShot"),
         QStringLiteral("--urgency=low"),
         QStringLiteral("--expire-time=%1").arg(kNotificationTimeoutMs),
     };
@@ -65,7 +65,7 @@ bool showSystemNotification(const QString& title, const QString& body, const QSt
     } else {
         arguments << QStringLiteral("--icon=camera-photo");
     }
-    arguments << (title.isEmpty() ? QStringLiteral("HyprCapture") : title) << body;
+    arguments << (title.isEmpty() ? QStringLiteral("PlasmaShot") : title) << body;
     // notify-send returns after the notification daemon replies to Notify;
     // without --wait it does not wait for the popup to expire or be dismissed.
     return launchNotification(trustedSystemProgram(QStringLiteral("notify-send")), arguments, deliveryTimeoutMs);
@@ -103,4 +103,4 @@ bool showScreenshotNotification(const CaptureDefaults& defaults,
     return showNotification(defaults.notificationBackend, title, body, savedPath);
 }
 
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

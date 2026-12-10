@@ -28,7 +28,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace hyprcapture::audio {
+namespace plasmashot::audio {
 namespace {
 QFile diagnosticLog;
 void logEvent(QJsonObject event) {
@@ -361,7 +361,7 @@ struct Recorder {
         if (listOnly) {
             QJsonArray outputs, inputs;
             for (const auto& d : sinks) outputs.append(QJsonObject{{"name", d.name}, {"description", d.description}});
-            for (const auto& d : sources) if (d.monitor.isEmpty() && !d.name.startsWith("hyprcapture-aec-")) inputs.append(QJsonObject{{"name", d.name}, {"description", d.description}});
+            for (const auto& d : sources) if (d.monitor.isEmpty() && !d.name.startsWith("plasmashot-aec-")) inputs.append(QJsonObject{{"name", d.name}, {"description", d.description}});
             auto bytes = QJsonDocument(QJsonObject{{"outputs", outputs}, {"inputs", inputs}, {"windows", windows}}).toJson(QJsonDocument::Compact) + '\n';
             (void)!write(STDOUT_FILENO, bytes.constData(), bytes.size());
             QCoreApplication::quit();
@@ -462,7 +462,7 @@ struct Recorder {
                     t.next = position + bytes / frameBytes;
                     pa_stream_drop(s); continue;
                 }
-                if (qEnvironmentVariableIsSet("HYPRCAPTURE_TIMING") && monotonicUs() - t.lastTrace > 500000) {
+                if (qEnvironmentVariableIsSet("PLASMASHOT_TIMING") && monotonicUs() - t.lastTrace > 500000) {
                     std::fprintf(stderr, "sound %s elapsed=%lld latency=%llu negative=%d timed=%d next=%lld position=%lld bytes=%zu\n",
                                  qPrintable(t.role), static_cast<long long>(monotonicUs() - t.owner->origin),
                                  static_cast<unsigned long long>(latency), negative, timed, static_cast<long long>(t.next), static_cast<long long>(position), bytes);
@@ -495,7 +495,7 @@ struct Recorder {
     }
     void start() {
         loop = pa_mainloop_new();
-        context = pa_context_new(pa_mainloop_get_api(loop), "HyprCapture Sound");
+        context = pa_context_new(pa_mainloop_get_api(loop), "PlasmaShot Sound");
         pa_context_set_state_callback(context, [](pa_context* c, void* data) {
             auto& r = *static_cast<Recorder*>(data);
             if (pa_context_get_state(c) == PA_CONTEXT_FAILED || pa_context_get_state(c) == PA_CONTEXT_TERMINATED) { r.serverError(); return; }

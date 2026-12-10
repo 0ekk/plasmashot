@@ -3,7 +3,7 @@
 #include <QVector>
 #include <cmath>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 // One device owns a gesture until all fingers lift. In particular, 2 -> 1
 // cannot accidentally start a stroke, and cancellation never commits a draft.
 class TouchGesture {
@@ -99,4 +99,4 @@ private:
   int m_id = 0, m_first = 0, m_second = 0;
   QPointF m_last, m_anchor;
 };
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

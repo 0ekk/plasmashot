@@ -78,8 +78,8 @@ def available(fd):
 def run(app, binary, config, pictures, bus, kwin_pid, log, button, until, clipboard, remove_output):
     from gi.repository import Atspi
     runtime = Path(app["XDG_RUNTIME_DIR"])
-    settings = config / "hyprcapture-plasma.ini"
-    root = Path("/tmp") / f"hyprcapture-{os.geteuid()}"
+    settings = config / "plasmashot.ini"
+    root = Path("/tmp") / f"plasmashot-{os.geteuid()}"
     root.mkdir(mode=0o700, exist_ok=True)
     info = root.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
@@ -134,13 +134,13 @@ def run(app, binary, config, pictures, bus, kwin_pid, log, button, until, clipbo
         widget = until(lambda: button(name), f'mapped consent button: {name}')
         bounds = widget.get_extents(Atspi.CoordType.WINDOW)
         x, y = bounds.x + bounds.width//2, bounds.y + bounds.height//2
-        cmd = runtime / 'hc-fifo-input'
+        cmd = runtime / 'ps-fifo-input'
         for op in ('press', 'release'):
             sequence += 1
             tmp = cmd.with_suffix('.tmp')
             tmp.write_text(f'{sequence} {widget.get_process_id()} {op} {x} {y}\n')
             tmp.rename(cmd)
-            until(lambda: f'HC_FIFO_INPUT={sequence}\n' in log.read_text(), f'private KWin {op} on {name}')
+            until(lambda: f'PS_FIFO_INPUT={sequence}\n' in log.read_text(), f'private KWin {op} on {name}')
             if op == 'press':
                 no_bytes(read, 'on press before release')
 
@@ -174,7 +174,7 @@ def run(app, binary, config, pictures, bus, kwin_pid, log, button, until, clipbo
         with request() as (p, read, dest):
             consent(p, read, dest)
             (runtime / 'unplug-portrait').touch()
-            until(lambda: 'HC_GEOMETRY_PORTRAIT_REMOVED' in log.read_text(), 'fixture output removal')
+            until(lambda: 'PS_GEOMETRY_PORTRAIT_REMOVED' in log.read_text(), 'fixture output removal')
             finish(p, 1)
             no_bytes(read, 'when an advertised monitor disappeared before consent')
         print('PASS: removing a disclosed display revoked the unaccepted all-display export')

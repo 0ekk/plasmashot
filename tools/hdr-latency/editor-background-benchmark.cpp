@@ -19,7 +19,7 @@ int main() {
     puts("trial,redundant_background_sdr_to_hdr_ms");
     for (int trial = 0; trial < 5; ++trial) {
         QElapsedTimer clock; clock.start();
-        const auto image = hyprcapture::ui::sdrToHdr(background);
+        const auto image = plasmashot::ui::sdrToHdr(background);
         const auto ms = clock.nsecsElapsed()/1e6;
         if (image.isNull()) return 1;
         printf("%d,%.3f\n", trial, ms);

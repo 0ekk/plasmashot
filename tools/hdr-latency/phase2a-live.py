@@ -33,36 +33,36 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--prepare',type=Path,required=True,metavar='BUILD_DIR')
     p.add_argument('--baseline',type=Path,required=True)
-    p.add_argument('--out',type=Path,default=Path.home()/'.cache/hyprcapture-hdr-phase2a-20261013')
+    p.add_argument('--out',type=Path,default=Path.home()/'.cache/plasmashot-hdr-phase2a-20261013')
     a=p.parse_args();out=a.out.resolve()
-    if 'hyprcapture-hdr-phase1' in str(out):
+    if 'plasmashot-hdr-phase1' in str(out):
         p.error('Phase-1 paths are reserved; choose a distinct directory')
     private(out)
     if (out/'state.json').exists():
         p.error('State already prepared; use a fresh directory')
-    original=json.loads(ctl('-j','getoption','plugin:hyprcapture:helper'))['str']
-    for source,name in ((a.prepare.resolve()/'hyprcapture-ui','after'),(a.baseline.resolve(),'before')):
+    original=json.loads(ctl('-j','getoption','plugin:plasmashot:helper'))['str']
+    for source,name in ((a.prepare.resolve()/'plasmashot-ui','after'),(a.baseline.resolve(),'before')):
         if not source.is_file():
             p.error(f'Missing binary: {source}')
         private(out/name)
-        shutil.copy2(source,out/name/'hyprcapture-ui');(out/name/'hyprcapture-ui').chmod(0o700)
-    logs=Path('/dev/shm')/f'hyprcapture-{os.getuid()}'
+        shutil.copy2(source,out/name/'plasmashot-ui');(out/name/'plasmashot-ui').chmod(0o700)
+    logs=Path('/dev/shm')/f'plasmashot-{os.getuid()}'
     private(logs);logs=logs/f'phase2a-{time.time_ns()}';private(logs)
-    state=dict(original_helper=original,before_sha256=sha(out/'before'/'hyprcapture-ui'),after_sha256=sha(out/'after'/'hyprcapture-ui'),
+    state=dict(original_helper=original,before_sha256=sha(out/'before'/'plasmashot-ui'),after_sha256=sha(out/'after'/'plasmashot-ui'),
                logs=str(logs),version=ctl('version'),monitors=json.loads(ctl('-j','monitors')),
                plugin_list=json.loads(ctl('-j','plugins','list')))
     (out/'state.json').write_text(json.dumps(state,indent=2)+'\n')
     for mode,binary,enabled in (('before','before','0'),('cpu','after','0'),('after','after','1')):
         wrapper=out/(mode+'.sh')
-        wrapper.write_text('#!/bin/sh\nexport HYPRCAPTURE_HDR_DMABUF='+enabled+'\nexport HYPRCAPTURE_TIMING_FILE='+shlex.quote(str(logs/(mode+'.log')))+'\nexec '+shlex.quote(str(out/binary/'hyprcapture-ui'))+' "$@" 2>>'+shlex.quote(str(logs/(mode+'-stderr.log')))+'\n')
+        wrapper.write_text('#!/bin/sh\nexport PLASMASHOT_HDR_DMABUF='+enabled+'\nexport PLASMASHOT_TIMING_FILE='+shlex.quote(str(logs/(mode+'.log')))+'\nexec '+shlex.quote(str(out/binary/'plasmashot-ui'))+' "$@" 2>>'+shlex.quote(str(logs/(mode+'-stderr.log')))+'\n')
         wrapper.chmod(0o700)
         script=out/('activate-'+mode+'.sh')
-        expression='hl.config({plugin={hyprcapture={helper='+json.dumps(str(wrapper))+'}}})'
-        script.write_text('#!/bin/sh\nset -eu\n# User-operated helper selection only. The live plugin is never swapped.\nif pgrep -x hyprcapture-ui >/dev/null; then echo "Close overlays before switching helpers" >&2; exit 1; fi\nprintf "%s  %s\\n" '+shlex.quote(state[binary+'_sha256'])+' '+shlex.quote(str(out/binary/'hyprcapture-ui'))+' | sha256sum -c -\nhyprctl eval '+shlex.quote(expression)+'\nhyprctl getoption plugin:hyprcapture:helper\n')
+        expression='hl.config({plugin={plasmashot={helper='+json.dumps(str(wrapper))+'}}})'
+        script.write_text('#!/bin/sh\nset -eu\n# User-operated helper selection only. The live plugin is never swapped.\nif pgrep -x plasmashot-ui >/dev/null; then echo "Close overlays before switching helpers" >&2; exit 1; fi\nprintf "%s  %s\\n" '+shlex.quote(state[binary+'_sha256'])+' '+shlex.quote(str(out/binary/'plasmashot-ui'))+' | sha256sum -c -\nhyprctl eval '+shlex.quote(expression)+'\nhyprctl getoption plugin:plasmashot:helper\n')
         script.chmod(0o700)
-    expression='hl.config({plugin={hyprcapture={helper='+json.dumps(original)+'}}})'
+    expression='hl.config({plugin={plasmashot={helper='+json.dumps(original)+'}}})'
     restore=out/'restore.sh'
-    restore.write_text('#!/bin/sh\nset -eu\nif pgrep -x hyprcapture-ui >/dev/null; then echo "Close overlays before restoring" >&2; exit 1; fi\nhyprctl eval '+shlex.quote(expression)+'\nhyprctl getoption plugin:hyprcapture:helper\n')
+    restore.write_text('#!/bin/sh\nset -eu\nif pgrep -x plasmashot-ui >/dev/null; then echo "Close overlays before restoring" >&2; exit 1; fi\nhyprctl eval '+shlex.quote(expression)+'\nhyprctl getoption plugin:plasmashot:helper\n')
     restore.chmod(0o700)
     print(out)
     print('Review state.json and activate-before/cpu/after.sh and restore.sh; no settings were applied.')

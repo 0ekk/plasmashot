@@ -11,7 +11,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-using namespace hyprcapture;
+using namespace plasmashot;
 namespace {
 struct Failure : std::runtime_error {
     int code;
@@ -77,7 +77,7 @@ struct Sample {
         const auto base = runtime && std::filesystem::path(runtime).is_absolute() ? std::filesystem::path(runtime) :
             std::filesystem::temp_directory_path(ec);
         if (ec || base.empty()) throw Failure(1, "could not find a probe temporary directory");
-        auto pattern = (base / "hyprcapture-ocr-probe-XXXXXX").string();
+        auto pattern = (base / "plasmashot-ocr-probe-XXXXXX").string();
         const int fd = mkstemp(pattern.data());
         if (fd < 0) throw Failure(1, "could not create probe image");
         path = pattern;
@@ -93,8 +93,8 @@ struct Sample {
 };
 int execute(const Options& opts) {
     if (opts.help) {
-        std::cout << "Usage:\n  hyprcapture-ocr cache show [--url URL]\n  hyprcapture-ocr cache clear [--url URL]\n"
-                     "  hyprcapture-ocr probe [--url URL] [--key-file FILE]\n"
+        std::cout << "Usage:\n  plasmashot-ocr cache show [--url URL]\n  plasmashot-ocr cache clear [--url URL]\n"
+                     "  plasmashot-ocr probe [--url URL] [--key-file FILE]\n"
                      "Without --url, probe reads the OCR options from hyprctl. Key files must be owned 0600 files.\n"
                      "Probe ignores the cache; rejected word-box parameters expire after 24 hours.\n";
         return 0;
@@ -121,9 +121,9 @@ int execute(const Options& opts) {
     config.mode = "capture"; config.engine = "paddleocr"; config.apiUrl = opts.url;
     if (opts.url.empty()) {
         try {
-            config.apiUrl = option("plugin:hyprcapture:ocr_api_url").at("str").get<std::string>();
-            config.apiKey = option("plugin:hyprcapture:ocr_api_key").at("str").get<std::string>();
-            config.timeout = option("plugin:hyprcapture:ocr_timeout").at("int").get<int>();
+            config.apiUrl = option("plugin:plasmashot:ocr_api_url").at("str").get<std::string>();
+            config.apiKey = option("plugin:plasmashot:ocr_api_key").at("str").get<std::string>();
+            config.timeout = option("plugin:plasmashot:ocr_timeout").at("int").get<int>();
         } catch (const Failure&) { throw; }
         catch (...) { throw Failure(1, "Hyprland returned invalid OCR configuration"); }
     }
@@ -143,6 +143,6 @@ int execute(const Options& opts) {
 }
 int main(int argc, char** argv) {
     try { return execute(options(argc, argv)); }
-    catch (const Failure& e) { std::cerr << "hyprcapture-ocr: " << e.what() << '\n'; return e.code; }
-    catch (...) { std::cerr << "hyprcapture-ocr: operation failed\n"; return 1; }
+    catch (const Failure& e) { std::cerr << "plasmashot-ocr: " << e.what() << '\n'; return e.code; }
+    catch (...) { std::cerr << "plasmashot-ocr: operation failed\n"; return 1; }
 }

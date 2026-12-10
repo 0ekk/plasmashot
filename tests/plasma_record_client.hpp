@@ -115,7 +115,7 @@ static void exerciseRecordClient(QApplication &app, int wire, const QTemporaryDi
     QImage image(crop.size(), QImage::Format_RGBA8888);
     image.fill(Qt::green);
     const auto frame = [&] {
-        require(ipc::sendFrame(wire, {QStringLiteral("Wide"), crop, image}, hyprcapture::audio::monotonicUs()), "Send a timestamped native frame");
+        require(ipc::sendFrame(wire, {QStringLiteral("Wide"), crop, image}, plasmashot::audio::monotonicUs()), "Send a timestamped native frame");
     };
     started();
     click("plasmaRecordCancel");
@@ -136,7 +136,7 @@ static void exerciseRecordClient(QApplication &app, int wire, const QTemporaryDi
         click("plasmaRecordStop");
         frame();
         next("record-stop");
-        const auto end = qint64(hyprcapture::audio::monotonicUs());
+        const auto end = qint64(plasmashot::audio::monotonicUs());
         require(ipc::send(wire, {{"kind", "record-stopped"}, {"timestampUs", end}}), "Acknowledge capture stop");
         next("record-publish");
         int stageHandles = 0;

@@ -14,11 +14,11 @@
 #include <QColorSpace>
 #include <QContextMenuEvent>
 #include <QtCore/qfloat16.h>
-using namespace hyprcapture;
-using namespace hyprcapture::ui;
+using namespace plasmashot;
+using namespace plasmashot::ui;
 int main(int argc, char** argv) {
     // Keep clipboard checks on Qt's offscreen clipboard, away from the session.
-    qputenv("WAYLAND_DISPLAY", "/hyprcapture-save-action-no-display");
+    qputenv("WAYLAND_DISPLAY", "/plasmashot-save-action-no-display");
     QApplication app(argc, argv);
     QTemporaryDir dir;
     assert(dir.isValid());
@@ -223,7 +223,7 @@ int main(int argc, char** argv) {
     assert(save && save->isEnabled());
     for (auto* button : thumbnail.findChildren<QPushButton*>())
         if (button->text() == "Show in folder" || button->text() == "Open") assert(!button->isEnabled());
-    const auto review = qEnvironmentVariable("HYPRCAPTURE_SAVE_UI_REVIEW");
+    const auto review = qEnvironmentVariable("PLASMASHOT_SAVE_UI_REVIEW");
     if (!review.isEmpty()) {
         thumbnail.show();
         app.processEvents();

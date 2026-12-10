@@ -44,10 +44,10 @@ class AnnotationEditor final : public QWidget {
                                                                   float inkWhiteNits = 203.0F) const;
     bool needsHdrAnnotationComposition() const;
     void setHdrEnabled(bool enabled);
-    void setOcrConfig(const hyprcapture::OcrConfig& config, hyprcapture::NotificationBackend backend, bool allowed = true);
+    void setOcrConfig(const plasmashot::OcrConfig& config, plasmashot::NotificationBackend backend, bool allowed = true);
     // Compact host only. Opt in after setOcrConfig; a different config requires fresh consent.
     void setOcrPreviewSelectionEnabled(bool enabled);
-    void setTextPublisher(hyprcapture::ui::TextPublisher publisher);
+    void setTextPublisher(plasmashot::ui::TextPublisher publisher);
     // Save is redundant when confirming already writes the capture.
     void setSaveActionVisible(bool visible);
     void setPinActionAvailable(bool available);
@@ -70,14 +70,14 @@ class AnnotationEditor final : public QWidget {
     std::shared_ptr<const AnnotationSnapshot> snapshot() const;
     void restore(const std::shared_ptr<const AnnotationSnapshot>& snapshot);
     // Original object coordinates and history remain immutable as the canvas grows.
-    void setScrollImage(const QImage& image, const hyprcapture::ui::ScrollLayout& layout, bool live);
+    void setScrollImage(const QImage& image, const plasmashot::ui::ScrollLayout& layout, bool live);
     void setScrollEnabled(bool enabled);
     void setLiveScrollPresentation(bool live);
     void setExternalImagePresentation(bool enabled, bool includesAnnotations = false);
     bool externalImagePresentation() const;
     bool externalAnnotationPresentation() const;
     void setAnnotationPresentation(bool ready, qreal opacity = 1, qreal offset = 0);
-    QImage annotatedPreview(const QImage& preview, const hyprcapture::ui::ScrollLayout& layout) const;
+    QImage annotatedPreview(const QImage& preview, const plasmashot::ui::ScrollLayout& layout) const;
     QRect canvasGeometry() const;
     QWidget* toolbarWidget() const;
     QRect toolbarGeometry() const;

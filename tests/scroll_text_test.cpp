@@ -8,7 +8,7 @@
 #include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
 #include <string_view>
-using namespace hyprcapture;
+using namespace plasmashot;
 using ui::ScrollStitcher;
 using Status = ScrollStitcher::Status;
 void require(bool ok, const char *message) {

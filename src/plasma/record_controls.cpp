@@ -21,7 +21,7 @@
 #include <QVBoxLayout>
 #include <algorithm>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 RecordControls::RecordControls(const CaptureDefaults &defaults, const FilenameMetadata &metadata, bool transparent, QWidget *parent)
     : QWidget(parent) {
     setObjectName(QStringLiteral("plasmaRecordControls"));
@@ -219,4 +219,4 @@ void RecordControls::keyPressEvent(QKeyEvent *event) {
     if (event->key() == Qt::Key_Escape) m_cancel->click();
     else QWidget::keyPressEvent(event);
 }
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

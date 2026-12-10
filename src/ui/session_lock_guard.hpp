@@ -5,7 +5,7 @@
 
 class QSocketNotifier;
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 
 class SessionLockParticipant {
   public:
@@ -45,4 +45,4 @@ class SessionLockGuard : public QObject {
     std::unique_ptr<QSocketNotifier> m_notifier;
 };
 
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

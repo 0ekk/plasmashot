@@ -28,7 +28,7 @@
 #include <unistd.h>
 #include <utility>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 namespace {
 using namespace std::chrono_literals;
 QString cancelled() { return QObject::tr("Recording cancelled."); }
@@ -294,7 +294,7 @@ QString MediaEncoder::start() {
         return QObject::tr("This format cannot keep transparency.");
     s.ffmpeg = ui::trustedSystemProgram("ffmpeg");
     if (s.ffmpeg.isEmpty()) return QObject::tr("Could not find FFmpeg.");
-    s.work = std::make_unique<QTemporaryDir>(QDir::temp().filePath(".hyprcapture-media-XXXXXX"));
+    s.work = std::make_unique<QTemporaryDir>(QDir::temp().filePath(".plasmashot-media-XXXXXX"));
     if (!s.work->isValid()) return QObject::tr("Could not create the private recording directory.");
     s.videoPath = s.work->filePath("video." + s.format);
     QFile output(s.videoPath);
@@ -388,4 +388,4 @@ int runMediaAudioHelper(int argc, char **argv) {
     if (stat(parentExe.constData(), &parent) || stat("/proc/self/exe", &self) || parent.st_dev != self.st_dev || parent.st_ino != self.st_ino) return 2;
     return audio::runHelper(argc - 1, argv + 1);
 }
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

@@ -30,7 +30,7 @@ def probe(path):
 def rms(xs):
     return math.sqrt(sum(x*x for x in xs) / max(1, len(xs)))
 
-with tempfile.TemporaryDirectory(prefix='hyprcapture-recording-pts-') as folder:
+with tempfile.TemporaryDirectory(prefix='plasmashot-recording-pts-') as folder:
     root = Path(folder)
     for fmt, codec, pixfmt in [('mp4', 'libx264', 'yuv420p'), ('mov', 'libx264', 'yuv420p'),
                                 ('mkv', 'ffv1', 'rgba'), ('webm', 'libvpx-vp9', 'yuva420p')]:
@@ -84,7 +84,7 @@ with tempfile.TemporaryDirectory(prefix='hyprcapture-recording-pts-') as folder:
         assert rms(sound[55000:65000]) < .01
 
 # Verify the production SDR filter's actual encoded metadata and pixel conversion.
-with tempfile.TemporaryDirectory(prefix="hyprcapture-sdr-color-") as directory:
+with tempfile.TemporaryDirectory(prefix="plasmashot-sdr-color-") as directory:
     output = str(Path(directory) / "color.mp4")
     raw = bytes([128, 64, 32, 255]) * 64 * 64
     subprocess.run([fixture, '--blocked-pipe'], check=True, timeout=2)

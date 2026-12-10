@@ -5,18 +5,18 @@ scriptdir=$(cd -- "$(dirname -- "$0")" && pwd)
 manifest="$scriptdir/../nix/aec-sources.json"
 preparer="$scriptdir/prepare-aec-sources.cmake"
 if [[ ! -f $manifest ]]; then
-    manifest="$scriptdir/hyprcapture-aec-sources.json"
-    preparer="$scriptdir/hyprcapture-prepare-aec-sources.cmake"
+    manifest="$scriptdir/plasmashot-aec-sources.json"
+    preparer="$scriptdir/plasmashot-prepare-aec-sources.cmake"
 fi
-cache=${HYPRCAPTURE_AEC_BUILD_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/hyprcapture/aec-build-2.14.0}
-destination=${1:-${XDG_DATA_HOME:-$HOME/.local/share}/hyprcapture/aec/runtime}
+cache=${PLASMASHOT_AEC_BUILD_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/plasmashot/aec-build-2.14.0}
+destination=${1:-${XDG_DATA_HOME:-$HOME/.local/share}/plasmashot/aec/runtime}
 mkdir -p "$cache" "$destination"
 exec 9>"$cache/build.lock"
 flock 9
 fetch() {
     local url=$1 file=$2 digest=$3
     if ! printf '%s  %s\n' "$digest" "$file" | sha256sum --check --status 2>/dev/null; then
-        if [[ ${HYPRCAPTURE_AEC_OFFLINE:-0} == 1 ]]; then
+        if [[ ${PLASMASHOT_AEC_OFFLINE:-0} == 1 ]]; then
             echo "Missing checksum-verified archive: $file" >&2; return 1
         fi
         curl --fail --location --retry 2 --connect-timeout 15 --max-time 600 "$url" -o "$file.part"
@@ -34,7 +34,7 @@ fetch "https://github.com/Kitware/CMake/releases/download/v3.31.6/$cmake_name.ta
 fetch 'https://codeload.github.com/tensorflow/tensorflow/tar.gz/refs/tags/v2.14.0' "$cache/tensorflow.tar.gz" ce357fd0728f0d1b0831d1653f475591662ec5bca736a94ff789e6b1944df19f
 [[ -d "$cache/$cmake_name" ]] || tar -xzf "$cache/cmake.tar.gz" -C "$cache"
 export PATH="$cache/$cmake_name/bin:$PATH"
-cmake -DCACHE="$cache" -DMANIFEST="$manifest" -DOFFLINE="${HYPRCAPTURE_AEC_OFFLINE:-0}" -P "$preparer"
+cmake -DCACHE="$cache" -DMANIFEST="$manifest" -DOFFLINE="${PLASMASHOT_AEC_OFFLINE:-0}" -P "$preparer"
 tensorflow="$cache/pinned-tensorflow"
 if [[ ! -f $tensorflow/.verified ]]; then
     rm -rf "$tensorflow.part" "$tensorflow"
@@ -59,8 +59,8 @@ cmake -S "$tensorflow/tensorflow/lite/c" -B "$cache/build-pinned" -G Ninja \
     -DFP16_BUILD_TESTS=OFF -DFP16_BUILD_BENCHMARKS=OFF \
     -DFXDIV_BUILD_TESTS=OFF -DFXDIV_BUILD_BENCHMARKS=OFF \
     -DPTHREADPOOL_BUILD_TESTS=OFF -DPTHREADPOOL_BUILD_BENCHMARKS=OFF
-[[ ${HYPRCAPTURE_AEC_CONFIGURE_ONLY:-0} != 1 ]] || exit 0
-cmake --build "$cache/build-pinned" --target tensorflowlite_c --parallel "${HYPRCAPTURE_AEC_BUILD_JOBS:-4}"
+[[ ${PLASMASHOT_AEC_CONFIGURE_ONLY:-0} != 1 ]] || exit 0
+cmake --build "$cache/build-pinned" --target tensorflowlite_c --parallel "${PLASMASHOT_AEC_BUILD_JOBS:-4}"
 install -m755 "$cache/build-pinned/libtensorflowlite_c.so" "$destination/libtensorflowlite_c.so.part"
 mv "$destination/libtensorflowlite_c.so.part" "$destination/libtensorflowlite_c.so"
 install -m644 "$tensorflow/LICENSE" "$destination/TensorFlow-LICENSE.txt"

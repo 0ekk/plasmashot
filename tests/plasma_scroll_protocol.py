@@ -56,7 +56,7 @@ def peer(control, guard):
         recording(channel, guard, send, receive, source, scenario)
     else:
         scrolling(channel, guard, send, receive, source, scenario)
-    print('HC_LIVE_PROTOCOL_PASS', file=sys.stderr, flush=True)
+    print('PS_LIVE_PROTOCOL_PASS', file=sys.stderr, flush=True)
 
 
 def scrolling(channel, guard, send, receive, source, scenario):
@@ -85,7 +85,7 @@ def scrolling(channel, guard, send, receive, source, scenario):
 
 def recording_state():
     """Read the v1 status-bar JSON the effect serves at the documented runtime path."""
-    path = Path(os.environ['XDG_RUNTIME_DIR']) / 'hyprcapture' / 'recording.sock'
+    path = Path(os.environ['XDG_RUNTIME_DIR']) / 'plasmashot' / 'recording.sock'
     assert stat.S_IMODE(path.parent.lstat().st_mode) == 0o700 and stat.S_IMODE(path.lstat().st_mode) == 0o600
     with socket.socket(socket.AF_UNIX) as client:
         client.settimeout(3)
@@ -105,15 +105,15 @@ def recording_state():
 
 def launch_again():
     """Run the launcher's Start call; during a recording it must return at once without opening a second session."""
-    return subprocess.run(['qdbus6', 'org.kde.KWin', '/org/hyprcapture/Plasma', 'org.hyprcapture.Plasma1.Start'],
+    return subprocess.run(['qdbus6', 'org.kde.KWin', '/org/plasmashot/Plasma', 'org.plasmashot.Plasma1.Start'],
                           capture_output=True, text=True, check=True, timeout=6).stdout.strip()
 
 
 def revoke(channel, guard, send, next_request, scenario):
-    assert os.environ['WAYLAND_DISPLAY'] == 'hc-test'
+    assert os.environ['WAYLAND_DISPLAY'] == 'ps-test'
     assert os.environ['XDG_RUNTIME_DIR'] == str(Path.home() / 'runtime')
     if scenario == 'topology':
-        command = ['qdbus6', 'org.kde.KWin', '/Effects', 'org.kde.kwin.Effects.loadEffect', 'hyprcapture_commit_probe']
+        command = ['qdbus6', 'org.kde.KWin', '/Effects', 'org.kde.kwin.Effects.loadEffect', 'plasmashot_commit_probe']
     else:
         command = ['qdbus6', 'org.freedesktop.ScreenSaver', '/ScreenSaver', 'org.freedesktop.ScreenSaver.Lock']
     subprocess.run(command, check=True, timeout=6)
@@ -144,7 +144,7 @@ def recording(channel, guard, send, receive, source, scenario):
         assert stat.S_ISREG(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o600
         assert info.st_uid == os.getuid() and info.st_size == 0 and info.st_nlink == 1
         assert os.lseek(fd, 0, os.SEEK_CUR) == 0 and fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE == os.O_RDWR
-        assert len(list(dest.glob('.hyprcapture-*'))) == 1 and not output.exists()
+        assert len(list(dest.glob('.plasmashot-*'))) == 1 and not output.exists()
         return os.fdopen(fd, 'r+b', buffering=0)
 
     def pull():
@@ -260,7 +260,7 @@ def recording(channel, guard, send, receive, source, scenario):
         if situation == 'unprotected-parent':
             dest.chmod(0o777)
         if situation == 'changed-file':
-            staged, = dest.glob('.hyprcapture-*/image')
+            staged, = dest.glob('.plasmashot-*/image')
             staged.unlink()
             staged.write_bytes(b'substitution')
             staged.chmod(0o600)
@@ -284,13 +284,13 @@ def recording(channel, guard, send, receive, source, scenario):
 
 
 def run(mode, revocation, plugins):
-    prefix = os.environ.get('HC_PLASMA_TEST_PREFIX')
+    prefix = os.environ.get('PS_PLASMA_TEST_PREFIX')
     needed = ('bwrap', 'dbus-run-session', 'kwin_wayland', 'qdbus6')
     if not prefix or not all(shutil.which(cmd, path=os.defpath) for cmd in needed):
         print('SKIP: private capture protocol requires staged KWin and bubblewrap')
         return 77
     script = str(Path(__file__).resolve(strict=True))
-    editor = str((Path(prefix) / 'bin/hyprcapture-plasma').resolve(strict=True))
+    editor = str((Path(prefix) / 'bin/plasmashot').resolve(strict=True))
     with tempfile.TemporaryDirectory(prefix='kwin-capture-test-') as directory:
         home = Path(directory)
         (home / 'scenario').write_text(f'{mode} {revocation}')
@@ -304,18 +304,18 @@ def run(mode, revocation, plugins):
                    'LANG': 'C.UTF-8', 'LIBGL_ALWAYS_SOFTWARE': '1', 'XDG_CURRENT_DESKTOP': 'KDE',
                    'QT_FORCE_STDERR_LOGGING': '1', 'QT_MESSAGE_PATTERN': '%{message}',
                    'QT_PLUGIN_PATH': plugins + ':' + str(Path(prefix) / 'lib/qt6/plugins'),
-                   'HYPRCAPTURE_TEST_COMMIT': revocation, 'DBUS_SYSTEM_BUS_ADDRESS': 'unix:path=' + str(home / 'no-system-bus')}
+                   'PLASMASHOT_TEST_COMMIT': revocation, 'DBUS_SYSTEM_BUS_ADDRESS': 'unix:path=' + str(home / 'no-system-bus')}
         sandbox = ['bwrap', '--die-with-parent', '--bind', '/', '/', '--dev-bind', '/dev', '/dev', '--ro-bind', str(launcher), editor, '--']
         if subprocess.run(sandbox + ['true'], env=env, capture_output=True, check=False).returncode:
             print('SKIP: private read-only editor bind is unavailable')
             return 77
         # The driver keeps KWin running until the peer has observed revocation and closed.
         driver = shlex.join([sys.executable, '-I', script, '--start'])
-        command = [*sandbox, 'dbus-run-session', '--', 'kwin_wayland', '--virtual', '--socket', 'hc-test',
+        command = [*sandbox, 'dbus-run-session', '--', 'kwin_wayland', '--virtual', '--socket', 'ps-test',
                    '--width', '640', '--height', '480', '--no-global-shortcuts', '--no-kactivities', '--exit-with-session', driver]
         result = subprocess.run(command, env=env, cwd=home, capture_output=True, text=True, timeout=30, check=False)
-        if (result.returncode or 'HC_LIVE_PROTOCOL_PASS' not in result.stderr or
-                (revocation == 'topology' and 'HC_COMMIT_RESULT: topology' not in result.stderr)):
+        if (result.returncode or 'PS_LIVE_PROTOCOL_PASS' not in result.stderr or
+                (revocation == 'topology' and 'PS_COMMIT_RESULT: topology' not in result.stderr)):
             raise RuntimeError(result.stdout + result.stderr)
         print(f'Passed private {mode} protocol, {revocation}')
     return 0
@@ -328,7 +328,7 @@ if __name__ == '__main__':
         finally:
             (Path.home() / 'peer-done').touch()
     elif sys.argv[1:] == ['--start']:
-        subprocess.run(['qdbus6', 'org.kde.KWin', '/org/hyprcapture/Plasma', 'org.hyprcapture.Plasma1.Start'], check=True, timeout=12)
+        subprocess.run(['qdbus6', 'org.kde.KWin', '/org/plasmashot/Plasma', 'org.plasmashot.Plasma1.Start'], check=True, timeout=12)
         for _ in range(240):
             if (Path.home() / 'peer-done').exists():
                 break

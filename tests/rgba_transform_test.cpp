@@ -16,8 +16,8 @@ void require(bool condition, const std::string& message) {
     }
 }
 
-hyprcapture::RgbaFrame numberedFrame() {
-    hyprcapture::RgbaFrame frame;
+plasmashot::RgbaFrame numberedFrame() {
+    plasmashot::RgbaFrame frame;
     frame.width = 3;
     frame.height = 2;
     frame.pixels.resize(3 * 2 * 4);
@@ -28,7 +28,7 @@ hyprcapture::RgbaFrame numberedFrame() {
     return frame;
 }
 
-std::vector<int> pixelNumbers(const hyprcapture::RgbaFrame& frame) {
+std::vector<int> pixelNumbers(const plasmashot::RgbaFrame& frame) {
     std::vector<int> values;
     for (std::size_t i = 0; i < frame.pixels.size(); i += 4)
         values.push_back(frame.pixels[i]);
@@ -36,7 +36,7 @@ std::vector<int> pixelNumbers(const hyprcapture::RgbaFrame& frame) {
 }
 
 void requireTransform(int transform, int width, int height, const std::vector<int>& expected) {
-    const auto result = hyprcapture::normalizeRgbaFrameToLogicalOrientation(numberedFrame(), transform);
+    const auto result = plasmashot::normalizeRgbaFrameToLogicalOrientation(numberedFrame(), transform);
     require(result.width == width, "transform " + std::to_string(transform) + " width");
     require(result.height == height, "transform " + std::to_string(transform) + " height");
     require(pixelNumbers(result) == expected, "transform " + std::to_string(transform) + " pixels");
@@ -60,7 +60,7 @@ void unpremultiplyLutMatchesLegacyFormulaForEveryBytePair() {
                 static_cast<unsigned char>(channel),
                 static_cast<unsigned char>(alpha),
             };
-            hyprcapture::unpremultiplyRgbaPixels(pixels);
+            plasmashot::unpremultiplyRgbaPixels(pixels);
             const auto expected = legacyUnpremultiply(static_cast<unsigned char>(channel), static_cast<unsigned char>(alpha));
             require(pixels[0] == expected && pixels[1] == expected && pixels[2] == expected && pixels[3] == alpha,
                     "unpremultiply LUT must match the legacy formula for every channel/alpha pair");
@@ -69,8 +69,8 @@ void unpremultiplyLutMatchesLegacyFormulaForEveryBytePair() {
 }
 
 void fractionalRecordingCropsShareTheirEdges() {
-    using hyprcapture::Rect;
-    using hyprcapture::roundedRgbaCrop;
+    using plasmashot::Rect;
+    using plasmashot::roundedRgbaCrop;
     const Rect desktop{-1366, -768, 2902, 864};
     const auto left = roundedRgbaCrop({-1366, -768, 1366, 768}, desktop, 1.25);
     const auto right = roundedRgbaCrop({0, -768, 1536, 864}, desktop, 1.25);
@@ -84,18 +84,18 @@ void fractionalRecordingCropsShareTheirEdges() {
 void logicalOffscreenReadbackPreservesPhysicalArtifacts() {
     const std::vector<int> inverses{0, 3, 2, 1, 4, 5, 6, 7};
     for (int pixelBytes : {4, 8}) {
-        hyprcapture::RgbaFrame physical{.width = 7, .height = 5, .bytesPerPixel = pixelBytes};
+        plasmashot::RgbaFrame physical{.width = 7, .height = 5, .bytesPerPixel = pixelBytes};
         physical.pixels.resize(7 * 5 * pixelBytes);
         for (std::size_t i = 0; i < physical.pixels.size(); ++i)
             physical.pixels[i] = static_cast<unsigned char>(i);
         for (int transform = 0; transform < 8; ++transform) {
-            const int inverse = hyprcapture::inverseRgbaTransform(transform);
+            const int inverse = plasmashot::inverseRgbaTransform(transform);
             require(inverse == inverses[transform], "inverse output transform");
             // Model 0.57's correctly sized logical-axis FULL_FAKE framebuffer.
-            const auto logical = hyprcapture::normalizeRgbaFrameToLogicalOrientation(physical, transform);
-            for (const auto crop : {hyprcapture::RgbaCrop{0, 0, 7, 5}, {1, 1, 3, 2}, {-1, 3, 4, 3}}) {
-                const auto source = hyprcapture::logicalRgbaCropToFramebuffer(crop, logical.width, logical.height, inverse);
-                hyprcapture::RgbaFrame readback{.width = source.width, .height = source.height, .bytesPerPixel = pixelBytes};
+            const auto logical = plasmashot::normalizeRgbaFrameToLogicalOrientation(physical, transform);
+            for (const auto crop : {plasmashot::RgbaCrop{0, 0, 7, 5}, {1, 1, 3, 2}, {-1, 3, 4, 3}}) {
+                const auto source = plasmashot::logicalRgbaCropToFramebuffer(crop, logical.width, logical.height, inverse);
+                plasmashot::RgbaFrame readback{.width = source.width, .height = source.height, .bytesPerPixel = pixelBytes};
                 readback.pixels.resize(source.width * source.height * pixelBytes);
                 for (int y = 0; y < source.height; ++y) {
                     for (int x = 0; x < source.width; ++x) {
@@ -105,7 +105,7 @@ void logicalOffscreenReadbackPreservesPhysicalArtifacts() {
                                         readback.pixels.data() + (y * source.width + x) * pixelBytes);
                     }
                 }
-                const auto artifact = hyprcapture::normalizeRgbaFrameToLogicalOrientation(std::move(readback), inverse);
+                const auto artifact = plasmashot::normalizeRgbaFrameToLogicalOrientation(std::move(readback), inverse);
                 require(artifact.width == crop.width && artifact.height == crop.height, "physical artifact crop dimensions");
                 for (int y = 0; y < crop.height; ++y) {
                     for (int x = 0; x < crop.width; ++x) {
@@ -138,23 +138,23 @@ int main() {
     // Reading just the transformed physical crop must match normalizing the
     // whole monitor first. Use an off-center, non-square region for all eight
     // transforms so a swapped origin or extent cannot pass accidentally.
-    hyprcapture::RgbaFrame monitor;
+    plasmashot::RgbaFrame monitor;
     monitor.width = 7;
     monitor.height = 5;
     monitor.pixels.resize(7 * 5 * 4);
     for (int i = 0; i < 35; ++i)
         monitor.pixels[i * 4] = i + 1;
     for (int transform = 0; transform < 8; ++transform) {
-        const auto full = hyprcapture::normalizeRgbaFrameToLogicalOrientation(monitor, transform);
-        const auto crop = hyprcapture::logicalRgbaCropToFramebuffer({1, 1, 2, 3}, 7, 5, transform);
-        hyprcapture::RgbaFrame physical;
+        const auto full = plasmashot::normalizeRgbaFrameToLogicalOrientation(monitor, transform);
+        const auto crop = plasmashot::logicalRgbaCropToFramebuffer({1, 1, 2, 3}, 7, 5, transform);
+        plasmashot::RgbaFrame physical;
         physical.width = crop.width;
         physical.height = crop.height;
         for (int y = 0; y < crop.height; ++y)
             for (int x = 0; x < crop.width; ++x)
                 for (int channel = 0; channel < 4; ++channel)
                     physical.pixels.push_back(monitor.pixels[((crop.y + y) * 7 + crop.x + x) * 4 + channel]);
-        const auto logical = hyprcapture::normalizeRgbaFrameToLogicalOrientation(std::move(physical), transform);
+        const auto logical = plasmashot::normalizeRgbaFrameToLogicalOrientation(std::move(physical), transform);
         require(logical.width == 2 && logical.height == 3, "normalized crop extent");
         for (int y = 0; y < 3; ++y)
             for (int x = 0; x < 2; ++x)
@@ -163,17 +163,17 @@ int main() {
 
     auto malformed = numberedFrame();
     malformed.pixels.pop_back();
-    require(hyprcapture::normalizeRgbaFrameToLogicalOrientation(std::move(malformed), 1).pixels.empty(), "reject malformed frame");
+    require(plasmashot::normalizeRgbaFrameToLogicalOrientation(std::move(malformed), 1).pixels.empty(), "reject malformed frame");
 
     auto bytes = numberedFrame();
-    hyprcapture::RgbaFrame halves{.width=bytes.width, .height=bytes.height, .bytesPerPixel=8};
+    plasmashot::RgbaFrame halves{.width=bytes.width, .height=bytes.height, .bytesPerPixel=8};
     for (size_t i=0;i<bytes.pixels.size();i+=4) {
         halves.pixels.insert(halves.pixels.end(),bytes.pixels.begin()+i,bytes.pixels.begin()+i+4);
         halves.pixels.insert(halves.pixels.end(),bytes.pixels.begin()+i,bytes.pixels.begin()+i+4);
     }
     for (int transform=0;transform<8;++transform) {
-        const auto a=hyprcapture::normalizeRgbaFrameToLogicalOrientation(bytes,transform);
-        const auto b=hyprcapture::normalizeRgbaFrameToLogicalOrientation(halves,transform);
+        const auto a=plasmashot::normalizeRgbaFrameToLogicalOrientation(bytes,transform);
+        const auto b=plasmashot::normalizeRgbaFrameToLogicalOrientation(halves,transform);
         require(a.width==b.width && a.height==b.height && b.bytesPerPixel==8, "float transform dimensions");
         for (size_t i=0;i<a.pixels.size();i+=4)
             for(size_t c=0;c<4;++c)

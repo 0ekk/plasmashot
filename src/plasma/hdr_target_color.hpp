@@ -4,7 +4,7 @@
 #include <core/colorspace.h>
 #include <memory>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 inline std::shared_ptr<KWin::ColorDescription> captureTargetColor(double referenceWhiteNits) {
     using namespace KWin;
     // A per-display peak here would cause KWin's perceptual shader to compress
@@ -13,4 +13,4 @@ inline std::shared_ptr<KWin::ColorDescription> captureTargetColor(double referen
     return std::make_shared<ColorDescription>(Colorimetry::BT2020,
         TransferFunction(TransferFunction::linear, 0, color::scRgbNits), referenceWhiteNits, 0, headroom, headroom);
 }
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

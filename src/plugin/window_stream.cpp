@@ -6,7 +6,7 @@
 #include <unistd.h>
 #include <utility>
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 
 constexpr std::array<unsigned char, 4> MAGIC{'H', 'C', 'S', 'F'};
@@ -268,4 +268,4 @@ std::uint64_t LatestWindowStreamSlot::droppedFrames() const {
     return m_droppedFrames;
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

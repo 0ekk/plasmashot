@@ -38,12 +38,12 @@
 #include <string_view>
 #include <typeinfo>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 namespace {
 using namespace KWin;
 
 // Never compile private scene access against headers from a different SDK than CMake reviewed.
-static_assert(std::string_view(KWIN_PLUGIN_VERSION_STRING) == HYPRCAPTURE_KWIN_SDK);
+static_assert(std::string_view(KWIN_PLUGIN_VERSION_STRING) == PLASMASHOT_KWIN_SDK);
 
 HdrCaptureResult fail(const QString &message) { return {{}, 0, message}; }
 
@@ -594,4 +594,4 @@ HdrCaptureResult captureHdrOutput(KWin::LogicalOutput *output, const FrozenCurso
 HdrCaptureResult captureSdrOutput(KWin::LogicalOutput *output, const FrozenCursor &cursor) {
     return capture(output, Rendition::SRgb, cursor);
 }
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

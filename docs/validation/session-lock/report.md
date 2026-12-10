@@ -60,14 +60,14 @@ Additional event-loop registrations were audited:
 Configured and built successfully against installed Hyprland **0.56.2**, with HDR/HEIC enabled and cached pinned dependency sources:
 
 ```sh
-cmake -S . -B /tmp/hyprcapture-lock-build -G Ninja -DBUILD_TESTING=ON \
-  -DFETCHCONTENT_SOURCE_DIR_ULTRAHDR=/tmp/hyprcapture-review/libultrahdr-e5f5a022fe96fc4dc2ee35c19f733a50df807abe \
-  -DHYPRCAPTURE_LIBHEIF_URL=/tmp/hyprcapture-heif-source.tar.gz
-cmake --build /tmp/hyprcapture-lock-build -j 4
+cmake -S . -B /tmp/plasmashot-lock-build -G Ninja -DBUILD_TESTING=ON \
+  -DFETCHCONTENT_SOURCE_DIR_ULTRAHDR=/tmp/plasmashot-review/libultrahdr-e5f5a022fe96fc4dc2ee35c19f733a50df807abe \
+  -DPLASMASHOT_LIBHEIF_URL=/tmp/plasmashot-heif-source.tar.gz
+cmake --build /tmp/plasmashot-lock-build -j 4
 env -u QT_IM_MODULE -u QT_QPA_PLATFORMTHEME -u QT_LINUX_ACCESSIBILITY_ALWAYS_ON \
   LANG=C.UTF-8 LC_ALL=C.UTF-8 QT_QPA_PLATFORM=offscreen \
-  DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/hyprcapture-tests-no-bus \
-  ctest --test-dir /tmp/hyprcapture-lock-build --output-on-failure -j 4
+  DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/plasmashot-tests-no-bus \
+  ctest --test-dir /tmp/plasmashot-lock-build --output-on-failure -j 4
 ```
 
 - Final suite: **35 passed, 10 failed, 2 skipped** (47 registered). `git diff --check` passed.
@@ -76,4 +76,4 @@ env -u QT_IM_MODULE -u QT_QPA_PLATFORMTHEME -u QT_LINUX_ACCESSIBILITY_ALWAYS_ON 
 - Audio-finalize and recording-timestamps tests reject FFmpeg/ffprobe as untrusted: `/usr`, `/usr/bin` and their executables are owned by unmapped `nobody` in this sandbox. In-place-editor exits before its test runner; its fixture requires a temporary trusted HOME outside the writable roots. These remain failed, not reported as passed.
 - `scroll-live` and `sdr-resolve-gpu` skipped. Live lock-screen delivery, layer focus and scroll gesture acceptance remain **PENDING**.
 
-Logs: `/tmp/hyprcapture-lock-configure.log`, `/tmp/hyprcapture-lock-build.log`, `/tmp/hyprcapture-lock-focused-tests.log`, `/tmp/hyprcapture-lock-tests-final.log`.
+Logs: `/tmp/plasmashot-lock-configure.log`, `/tmp/plasmashot-lock-build.log`, `/tmp/plasmashot-lock-focused-tests.log`, `/tmp/plasmashot-lock-tests-final.log`.

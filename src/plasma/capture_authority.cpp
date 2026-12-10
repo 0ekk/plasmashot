@@ -35,7 +35,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 namespace {
 bool hasLocker() {
     using namespace KWin;
@@ -201,7 +201,7 @@ KWin::FileDescriptor CaptureAuthority::stageFile(quint64 generation, int destina
         error = effectText("Select a destination directory where other users cannot rename your staging folder");
         return {};
     }
-    const auto staging = ".hyprcapture-" + QUuid::createUuid().toByteArray(QUuid::Id128);
+    const auto staging = ".plasmashot-" + QUuid::createUuid().toByteArray(QUuid::Id128);
     if (!save->destination || mkdirat(save->destination.get(), staging.constData(), 0700)) {
         error = QString::fromLocal8Bit(std::strerror(errno));
         return {};
@@ -365,4 +365,4 @@ QString CaptureAuthority::copyResult(ResultReceipt &result, QByteArray image, bo
 QString CaptureAuthority::undoResult(ResultReceipt &result) {
     return unlocked() ? result.undo() : effectText("Result is no longer available.");
 }
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

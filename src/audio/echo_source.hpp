@@ -2,7 +2,7 @@
 #include <QString>
 #include <memory>
 
-namespace hyprcapture::audio {
+namespace plasmashot::audio {
 // Owns the isolated DTLN worker. PipeWire monitor mode observes playback without
 // moving applications; a worker failure returns capture to the raw microphone.
 class EchoSource {

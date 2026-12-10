@@ -51,7 +51,7 @@ class PanelInput:
     def __init__(self, log, pid):
         self.log = log
         self.pid = pid
-        self.request = Path(os.environ["XDG_RUNTIME_DIR"]) / "hc-test-input"
+        self.request = Path(os.environ["XDG_RUNTIME_DIR"]) / "ps-test-input"
         self.sequence = 0
 
     def send(self, op, x=0, y=0):
@@ -60,7 +60,7 @@ class PanelInput:
         pending.write_text(f"{self.sequence} {op} {x} {y}\n")
         pending.rename(self.request)
         reply = re.compile(
-            rf"^HC_APP_INPUT={self.pid} {self.sequence} (-?\d+) (-?\d+) (\d+) (\d+) (\S+)$",
+            rf"^PS_APP_INPUT={self.pid} {self.sequence} (-?\d+) (-?\d+) (\d+) (\d+) (\S+)$",
             re.MULTILINE,
         )
         match = until(lambda: reply.search(self.log.read_text()), f"KWin {op} reply", 3)
@@ -111,7 +111,7 @@ def session(
     # This models a user-assigned shortcut, not a product default. Only a
     # newly-created HOME and registry are used by this KWin instance.
     (config / "kglobalshortcutsrc").write_text(
-        "[services][org.hyprcapture.Plasma.desktop]\n_launch=Meta+Shift+F8\n"
+        "[services][org.plasmashot.Plasma.desktop]\n_launch=Meta+Shift+F8\n"
     )
     (config / "xdg-desktop-portal").mkdir()
     (config / "xdg-desktop-portal/portals.conf").write_text(
@@ -122,13 +122,13 @@ def session(
     pics.mkdir()
     shots = pics / "Screenshots"
     prefix = Path(prefix)
-    desktop = prefix / "share/applications/org.hyprcapture.Plasma.desktop"
-    editor = (prefix / "bin/hyprcapture-plasma").resolve(strict=True)
+    desktop = prefix / "share/applications/org.plasmashot.Plasma.desktop"
+    editor = (prefix / "bin/plasmashot").resolve(strict=True)
     filelog = home / "kwin.log"
-    socket = "hc-geometry-test" if geometry else "hc-app-test"
+    socket = "ps-geometry-test" if geometry else "ps-app-test"
     app = dict(
         os.environ,
-        WAYLAND_DISPLAY="hc-test" if fixture else socket,
+        WAYLAND_DISPLAY="ps-test" if fixture else socket,
         QT_QPA_PLATFORM="wayland",
         PATH=str(prefix / "bin") + ":" + os.defpath,
         XDG_DATA_DIRS=str(prefix / "share") + ":/usr/share",
@@ -147,33 +147,33 @@ def session(
             sys.exit(77)
     kwenv = dict(
         os.environ,
-        HC_INSTALLED_APP=str(editor),
+        PS_INSTALLED_APP=str(editor),
         PATH=app["PATH"],
         XDG_DATA_DIRS=app["XDG_DATA_DIRS"],
         QT_PLUGIN_PATH=f"{plugins}:{prefix}/lib/qt6/plugins",
     )
     native_preview_test = fixture is not None and not limit_client and not hdr_export
     if native_preview_test:
-        kwenv["HC_NATIVE_PREVIEW_TEST"] = "1"
+        kwenv["PS_NATIVE_PREVIEW_TEST"] = "1"
     if windows or cli or recording:
-        kwenv["HC_WINDOW_PATTERN"] = source
+        kwenv["PS_WINDOW_PATTERN"] = source
         # Keep blur, without framebuffer-anchored grain. Window comparisons also need
         # stable geometry on the first frame after each synthetic window opens or closes.
         animation = "scaleEnabled=false\n" if windows or cli else ""
         (config / "kwinrc").write_text(f"[Plugins]\n{animation}blurEnabled=true\n[Effect-blur]\nNoiseStrength=0\n")
     if feedback or hdr_export or cli == "actions" or (preferences and not geometry):
-        kwenv["HC_RESULT_TEST"] = "1"
+        kwenv["PS_RESULT_TEST"] = "1"
     if pins:
-        kwenv["HC_PIN_TEST"] = "1"
+        kwenv["PS_PIN_TEST"] = "1"
     if scrolling:
-        kwenv["HC_SCROLL_TEST"] = "1"
+        kwenv["PS_SCROLL_TEST"] = "1"
     if geometry:
         # The editor inherits KWin's startup environment. The reference client uses the native output grid.
         if fifo:
-            kwenv["HC_FIFO_TEST"] = "1"
+            kwenv["PS_FIFO_TEST"] = "1"
         else:
             kwenv["QT_SCALE_FACTOR"] = "2"
-        kwenv["HC_GEOMETRY_PATTERN"] = source
+        kwenv["PS_GEOMETRY_PATTERN"] = source
     bus = dbus.SessionBus()
     prop = dbus.Interface(
         bus.get_object("org.a11y.Bus", "/org/a11y/bus"),
@@ -255,20 +255,20 @@ def session(
     def panel_button(name):
         pid = until(lambda: button(name), f"accessible {name}").get_process_id()
         until(
-            lambda: f"HC_APP_PANEL={pid} " in filelog.read_text(),
+            lambda: f"PS_APP_PANEL={pid} " in filelog.read_text(),
             f"KWin to map the compact editor and sample its reference patches for {name} in process {pid}",
         )
         log = filelog.read_text()
         expected = (
-            f"HC_APP_ALPHA={pid} outside=0 inside=255 opaqueGutter=0 outline=255 "
+            f"PS_APP_ALPHA={pid} outside=0 inside=255 opaqueGutter=0 outline=255 "
         )
         if native_preview_test:
-            expected = f"HC_APP_NATIVE={pid} editor "
+            expected = f"PS_APP_NATIVE={pid} editor "
         if expected not in log:
             raise RuntimeError(
                 "Expected a single opaque outline with transparent margins"
             )
-        if log.count(f"HC_APP_DRAG={pid} ") != 1:
+        if log.count(f"PS_APP_DRAG={pid} ") != 1:
             raise RuntimeError("Expected one full-output picker drag for this editor")
         hit = until(lambda: button(name), f"accessible {name} after resize")
         parent_id = hit.get_parent().get_accessible_id()
@@ -423,7 +423,7 @@ def session(
             until(lambda: bus.name_has_owner("org.kde.KWin"), "private KWin startup")
             src_log = home / "patches.log"
             if recording or windows or cli:
-                effect("load", "hyprcapture_app_input")
+                effect("load", "plasmashot_app_input")
             if cli:
                 gate = runpy.run_path(str(Path(__file__).with_name("plasma_action_gate.py" if cli == "actions" else "plasma_cli_gate.py")))
                 pattern = stack.enter_context(program([source, "middle"], app, src_log))
@@ -439,14 +439,14 @@ def session(
                             launch, button, click, alive, until, PanelInput, filelog, config, shots, bus)
                 return
             if geometry:
-                effect("load", "hyprcapture_geometry_input")
+                effect("load", "plasmashot_geometry_input")
                 if scrolling:
                     gate = runpy.run_path(str(Path(__file__).with_name("plasma_scroll_gate.py")))
                     gate["run"](app, home, config, shots, filelog, bus, source, program, launch, button, click, until, alive, clipboard)
                     return
                 stack.enter_context(program([source], app, src_log))
                 until(
-                    lambda: "HC_GEOMETRY_PATTERN_READY" in filelog.read_text(),
+                    lambda: "PS_GEOMETRY_PATTERN_READY" in filelog.read_text(),
                     "both full-output coordinate patterns",
                 )
                 if fifo:
@@ -478,7 +478,7 @@ def session(
                             raise RuntimeError(f"Fullscreen action failed on {monitor}")
                     else:
                         until(
-                            lambda monitor=monitor: f"HC_GEOMETRY_HELD {monitor} " in filelog.read_text(),
+                            lambda monitor=monitor: f"PS_GEOMETRY_HELD {monitor} " in filelog.read_text(),
                             f"{monitor} picker highlight and dimmed peer while dragging",
                         )
                     click("Save")
@@ -492,8 +492,8 @@ def session(
                         timeout=5,
                     )
                 # fullscreen_scope drives Display (F); remember_settings keeps the scope chosen in Options.
-                ini = config / "hyprcapture-plasma.ini"
-                remembered = config / "hyprcapture" / "last-settings.ini"
+                ini = config / "plasmashot.ini"
+                remembered = config / "plasmashot" / "last-settings.ini"
 
                 def saved_capture(choose, phase):
                     before = set(shots.iterdir())
@@ -559,7 +559,7 @@ def session(
                     return found
 
                 def thumbnails(expected, **settings):
-                    line = re.compile(r"^HC_GEOMETRY_RESULT=(\d+) (\S+) (-?\d+),(-?\d+) (\d+)x(\d+)$", re.MULTILINE)
+                    line = re.compile(r"^PS_GEOMETRY_RESULT=(\d+) (\S+) (-?\d+),(-?\d+) (\d+)x(\d+)$", re.MULTILINE)
                     # Earlier thumbnails commit buffers until their timeout; start each case without one.
                     until(lambda: not result_helpers(), "earlier result thumbnails to time out")
                     earlier = {m[1] for m in line.finditer(filelog.read_text())}
@@ -572,7 +572,7 @@ def session(
                     time.sleep(0.4)  # Keep the last committed buffer of each card.
                     result = {}
                     for name, m in seen().items():
-                        pixbuf = GdkPixbuf.Pixbuf.new_from_file(str(Path(app["XDG_RUNTIME_DIR"]) / f"hc-result-{m[1]}-{name}.png"))
+                        pixbuf = GdkPixbuf.Pixbuf.new_from_file(str(Path(app["XDG_RUNTIME_DIR"]) / f"ps-result-{m[1]}-{name}.png"))
                         result[name] = (tuple(map(int, m.groups()[2:])), pixbuf.add_alpha(False, 0, 0, 0))
                     return result
 
@@ -646,12 +646,12 @@ def session(
                 select_scope("Each display", "plasmaScreen-Virtual-0")
                 until(lambda: button("Save"), "editable display set before hot-unplug")
                 (Path(app["XDG_RUNTIME_DIR"]) / "unplug-portrait").touch()
-                until(lambda: "HC_GEOMETRY_PORTRAIT_REMOVED" in filelog.read_text(), "private portrait output removal")
+                until(lambda: "PS_GEOMETRY_PORTRAIT_REMOVED" in filelog.read_text(), "private portrait output removal")
                 until(lambda: not alive(), "display removal to close the editor")
                 if set(shots.iterdir()) != before | {folder} or clipboard() != copied.read_bytes():
                     raise RuntimeError("Removing a display during editing changed the files or clipboard")
                 for line in filelog.read_text().splitlines():
-                    if line.startswith("HC_GEOMETRY_"):
+                    if line.startswith("PS_GEOMETRY_"):
                         print(line)
                 return
             source_args = [source, "--live-reference-patches"]
@@ -673,14 +673,14 @@ def session(
                 # Measure the display first, before any input device exists.
                 until(
                     lambda: (
-                        Path(os.environ["XDG_RUNTIME_DIR"]) / "hc-hdr-display-ok"
+                        Path(os.environ["XDG_RUNTIME_DIR"]) / "ps-hdr-display-ok"
                     ).is_file(),
                     "measured 600-nit display",
                 )
             if language:
                 language_gate()["check"](language, config, launch, button, until, bus)
                 return
-            effect("load", "hyprcapture_app_input")
+            effect("load", "plasmashot_app_input")
 
             if preferences:
                 gate = runpy.run_path(str(Path(__file__).with_name("plasma_output_gate.py")))
@@ -731,7 +731,7 @@ def session(
                 pointer = open_preview()
                 check_sentinel()
                 mime = "text/plain;charset=utf-8"
-                crop = re.search(rf"HC_APP_ALPHA={pointer.pid} .*cropX=(\d+)\.\.\d+ cropTop=(\d+)", filelog.read_text())
+                crop = re.search(rf"PS_APP_ALPHA={pointer.pid} .*cropX=(\d+)\.\.\d+ cropTop=(\d+)", filelog.read_text())
                 crop_x, crop_y = map(int, crop.groups())
 
                 menu_size = []
@@ -805,8 +805,8 @@ def session(
                 print(f"PASS: preview selection copied OCR only from the {menu_size[0]}x{menu_size[1]} context menu, Live text copied OCR 123, Save retained text after editor exit, saved pixels match fresh PNG Copy")
 
                 cancel = runpy.run_path(str(Path(__file__).with_name("plasma_ocr_cancel.py")))
-                cancel["run_cancel"](config / "hyprcapture-plasma.ini", open_preview, activate_ocr,
-                                     lambda: effect("unload", "hyprcapture_plasma_effect"))
+                cancel["run_cancel"](config / "plasmashot.ini", open_preview, activate_ocr,
+                                     lambda: effect("unload", "plasmashot_effect"))
                 return
             if hdr_export == 'hdr-recording':
                 gate = runpy.run_path(str(Path(__file__).with_name('plasma_record_gate.py')))
@@ -818,7 +818,7 @@ def session(
                             screenshot, clipboard, app, inspector, program, PanelInput, set_sentinel, check_sentinel)
                 return
             if limit_client:
-                (config / 'hyprcapture-plasma.ini').write_text(
+                (config / 'plasmashot.ini').write_text(
                     '[Capture]\nscreenshot_mode=hdr\nhdr_clipboard_format=heic\nhdr_drag_format=heic\nhdr_save_sdr=true\n')
                 client_log = home / "hdr-limit-client.log"
                 stack.enter_context(
@@ -829,7 +829,7 @@ def session(
                     )
                 )
                 until(
-                    lambda: "HC_TRANSPORT_LIMIT_READY" in client_log.read_text(),
+                    lambda: "PS_TRANSPORT_LIMIT_READY" in client_log.read_text(),
                     "mapped wide-gamut transport-limit pixel",
                 )
                 reason = (
@@ -953,7 +953,7 @@ def session(
                 if (report["width"], report["height"]) != (383, 127):
                     raise RuntimeError("incorrect HDR crop dimensions")
                 print(r.stdout.strip())
-                print("\n".join(line for line in filelog.read_text().splitlines() if line.startswith("HC_APP_NATIVE=")))
+                print("\n".join(line for line in filelog.read_text().splitlines() if line.startswith("PS_APP_NATIVE=")))
                 check_sentinel()
                 print(
                     "PASS: installed desktop entry, measured 600-nit display, 383x127 drag, compact editor moved by (12,5) on the picker surface, default HEIC verified and clipboard unchanged"
@@ -994,7 +994,7 @@ def session(
                     i = next(i for i, value in enumerate(row) if value != expected[i])
                     raise RuntimeError(f"Adjusted crop mismatch at {i // channels},{y} channel {i % channels}: {row[i]} vs {expected[i]}")
             set_sentinel()
-            (Path(os.environ["XDG_RUNTIME_DIR"]) / "hc-test-shortcut").touch()
+            (Path(os.environ["XDG_RUNTIME_DIR"]) / "ps-test-shortcut").touch()
             click("Save", panel=True)
             saved = until(lambda: list(shots.glob("*.png")), "unique Save output")
             until(lambda: not alive(), "second editor exit")
@@ -1168,13 +1168,13 @@ def session(
             abandoned = pics / "abandoned.png"
             if not field.get_editable_text_iface().set_text_contents(str(abandoned)):
                 raise RuntimeError("chooser rejected path before service unload")
-            effect("unload", "hyprcapture_plasma_effect")
+            effect("unload", "plasmashot_effect")
             until(lambda: not alive(), "editor exit on effect unload")
             launch()
             click("OK", "effect is unavailable")
             until(lambda: not alive(), "unavailable effect dialog exit")
             check_sentinel()
-            effect("load", "hyprcapture_plasma_effect")
+            effect("load", "plasmashot_effect")
             launch()
             pointer = PanelInput(filelog, panel_button("Copy").get_process_id())
             if pointer.pid == cancelled_pid or abandoned.exists():
@@ -1211,16 +1211,16 @@ def session(
                 if area[j : j + row_bytes] != original[i : i + row_bytes]:
                     raise RuntimeError(f"Reselect changed frozen pixels in row {y}")
             until(lambda: not alive(), "reselected editor exit")
-            effect("unload", "hyprcapture_plasma_effect")
+            effect("unload", "plasmashot_effect")
             if clipboard() != copied_png:
                 raise RuntimeError("Unloading the effect changed the accepted clipboard PNG")
             if (
                 abandoned.exists()
                 or sorted(shots.iterdir()) != saved
-                or filelog.read_text().count("HC_APP_DRAG=") != 8
+                or filelog.read_text().count("PS_APP_DRAG=") != 8
             ):
                 raise RuntimeError("unexpected extra capture or output")
-            if "HC_APP_SHORTCUT=Meta+Shift+F8" not in filelog.read_text():
+            if "PS_APP_SHORTCUT=Meta+Shift+F8" not in filelog.read_text():
                 raise RuntimeError("Missing test keyboard event")
             print(
                 "PASS: menu and shortcut, preview drag, PNG-only Copy, two unique private Saves, Escape cancellation. "
@@ -1243,7 +1243,7 @@ def language_gate():
 
 
 def run_private(mode, paths, case=None, overrides=None):
-    with tempfile.TemporaryDirectory(prefix="hc-installed-app-") as root:
+    with tempfile.TemporaryDirectory(prefix="ps-installed-app-") as root:
         runtime = Path(root) / "runtime"
         runtime.mkdir(mode=0o700)
         # No standard service directories. In particular, the documents portal
@@ -1339,15 +1339,15 @@ if __name__ == "__main__":
         or (mode.removeprefix("--") in export_modes | {"hdr-fallback"} and len(sys.argv) != 4)
     ):
         sys.exit("Usage: plasma_app_gate.py [" + " | ".join(sorted(modes)) + "] TEST_PLUGIN_ROOT CLIENT [HDR_INSPECTOR | HDR_LIMIT_CLIENT]")
-    prefix = os.environ.get("HC_PLASMA_TEST_PREFIX")
+    prefix = os.environ.get("PS_PLASMA_TEST_PREFIX")
     if not prefix:
-        print("SKIP: set HC_PLASMA_TEST_PREFIX to a staged Plasma installation")
+        print("SKIP: set PS_PLASMA_TEST_PREFIX to a staged Plasma installation")
         sys.exit(77)
     args = [prefix, *sys.argv[1:3]]
     if len(sys.argv) == 4:
-        fixture = os.environ.get("HC_KWIN_HDR_FIXTURE")
+        fixture = os.environ.get("PS_KWIN_HDR_FIXTURE")
         if not fixture:
-            print("SKIP: set HC_KWIN_HDR_FIXTURE to the isolated HDR compositor")
+            print("SKIP: set PS_KWIN_HDR_FIXTURE to the isolated HDR compositor")
             sys.exit(77)
         args.extend([fixture, sys.argv[3]])
     paths = [str(Path(p).resolve(strict=True)) for p in args]

@@ -10,7 +10,7 @@
 #include <unistd.h>
 #include <utility>
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 struct Fd {
     int value;
@@ -166,4 +166,4 @@ void WindowGpuSender::run(std::stop_token stop) {
         notify();
     }
 }
-} // namespace hyprcapture
+} // namespace plasmashot

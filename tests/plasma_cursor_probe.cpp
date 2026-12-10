@@ -13,15 +13,15 @@ namespace KWin {
 namespace {
 bool privateCursorFixture() {
     const auto home = qEnvironmentVariable("HOME");
-    return QCoreApplication::arguments().contains("--virtual") && home.startsWith("/tmp/hc-cursor-") &&
+    return QCoreApplication::arguments().contains("--virtual") && home.startsWith("/tmp/ps-cursor-") &&
         qEnvironmentVariable("XDG_RUNTIME_DIR") == home + "/runtime" && qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS") == "unix:path=" + home + "/no-system" &&
-        !qEnvironmentVariableIsSet("DISPLAY") && waylandServer()->socketName() == "hc-cursor" && effects->screens().size() == 2;
+        !qEnvironmentVariableIsSet("DISPLAY") && waylandServer()->socketName() == "ps-cursor" && effects->screens().size() == 2;
 }
 }
 class CursorProbe final : public Effect {
 public:
     CursorProbe() {
-        using namespace hyprcapture::plasma;
+        using namespace plasmashot::plasma;
         LogicalOutput *wide = nullptr, *portrait = nullptr;
         for (auto *output : effects->screens()) {
             if (output->name() == "Virtual-0") wide = output;
@@ -92,7 +92,7 @@ public:
                 }
             }
         }
-        qInfo("HC_CURSOR_GRID_OK: hidden and visible, captured hotspot, moved pointer, native 1x and rotated 1.5x, clipped seam");
+        qInfo("PS_CURSOR_GRID_OK: hidden and visible, captured hotspot, moved pointer, native 1x and rotated 1.5x, clipped seam");
     }
     bool isActive() const override { return false; }
 };

@@ -48,7 +48,7 @@ def check_colors(samples, expected, tolerance=40):
         assert max(abs(a - b) for a, b in zip(rgb[:3], color)) < tolerance, (rgb[:3], color)
 
 
-with tempfile.TemporaryDirectory(prefix='hc-media-test-') as temp:
+with tempfile.TemporaryDirectory(prefix='ps-media-test-') as temp:
     root = Path(temp)
     work = root / 'private'
     work.mkdir(mode=0o700)
@@ -57,9 +57,9 @@ with tempfile.TemporaryDirectory(prefix='hc-media-test-') as temp:
 
     def record(fmt, scenario, codec=None, alpha=False, check=True):
         path = root / f'{scenario}-{codec or "default"}{"-alpha" if alpha else ""}.{fmt}'
-        extra = {'HC_RECORD_CODEC': codec} if codec else {}
+        extra = {'PS_RECORD_CODEC': codec} if codec else {}
         subprocess.run([fixture, fmt, path, scenario, 'off'], check=check, timeout=20, stderr=subprocess.DEVNULL if not check else None,
-                       env=dict(env, **extra, **({'HC_RECORD_ALPHA': '1'} if alpha else {})))
+                       env=dict(env, **extra, **({'PS_RECORD_ALPHA': '1'} if alpha else {})))
         assert not list(work.iterdir()), 'Private encoder intermediates survived worker destruction'
         assert path.stat().st_mode & 0o077 == 0
         return path
@@ -90,8 +90,8 @@ with tempfile.TemporaryDirectory(prefix='hc-media-test-') as temp:
         check_colors([s[:3] for s in samples], colors + [colors[-1]], tolerance)
 
     paths = {}
-    # HC_EXPECT_HARDWARE=1 marks a host run where NVENC or VA-API must work.
-    expect_hardware = os.environ.get('HC_EXPECT_HARDWARE') == '1'
+    # PS_EXPECT_HARDWARE=1 marks a host run where NVENC or VA-API must work.
+    expect_hardware = os.environ.get('PS_EXPECT_HARDWARE') == '1'
     def hardware_h264(size):
         source = ['-f', 'lavfi', '-i', f'color=s={size[0]}x{size[1]}:r=1,format=rgba', '-frames:v', '1']
         attempts = [source + ['-pix_fmt', 'yuv420p', '-c:v', 'h264_nvenc']]

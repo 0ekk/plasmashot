@@ -3,7 +3,7 @@
 ## Design references
 
 - [ScrollShot's engine description](https://scrollshot.work/blog/ios-stitching-engine-v2/): independent template offsets, consensus voting, rejection of uninformative templates, and a changing video thumbnail as an outlier. This is the author's implementation description, not an independently reproduced benchmark.
-- [Snapzy's scrolling capture design](https://github.com/duongductrong/Snapzy/blob/master/docs/SCROLLING_CAPTURE.md): static chrome exclusion, bounded recovery, and output built from accepted slices. HyprCapture retains its own bidirectional coordinate system.
+- [Snapzy's scrolling capture design](https://github.com/duongductrong/Snapzy/blob/master/docs/SCROLLING_CAPTURE.md): static chrome exclusion, bounded recovery, and output built from accepted slices. PlasmaShot retains its own bidirectional coordinate system.
 - [Eden, Uyttendaele and Szeliski, CVPR 2006](https://www.microsoft.com/en-us/research/wp-content/uploads/2006/06/Eden-CVPR06.pdf): separate registration from source/seam selection to avoid mixing moving objects. Here a horizontal agreeing band suffices; no graph-cut dependency or panorama warp is introduced.
 
 ## Implementation
@@ -35,7 +35,7 @@ The new animated-document regression failed on the original stitcher before the 
 
 ## Local validation, 2026-10-11
 
-- `cmake --build build-scroll --target hyprcapture-scroll-stitcher-test hyprcapture-scroll-capture-test hyprcapture-scroll-benchmark -j 4`: passed.
+- `cmake --build build-scroll --target plasmashot-scroll-stitcher-test plasmashot-scroll-capture-test plasmashot-scroll-benchmark -j 4`: passed.
 - `ctest --test-dir build-scroll -R '^scroll-stitcher$' --output-on-failure`: passed, 9.25 s.
 - `ctest --test-dir build-scroll -R '^scroll-capture$' --output-on-failure`: passed, 0.43 s.
 - Standalone stitcher regression binary built with AddressSanitizer and UndefinedBehaviorSanitizer: passed (`ASAN_OPTIONS=detect_leaks=0`, `UBSAN_OPTIONS=halt_on_error=1`). This checks address/undefined behavior, not leak freedom.
@@ -48,7 +48,7 @@ One sequential benchmark pass per case, pinned to CPU 0, with one OpenCV thread 
 | Updated stitcher, ordinary page | 26.76 / 28.76 ms | Entire output exact |
 | Updated stitcher, changing 640×400 panel | 68.05 / 79.11 ms | Dimensions and unobscured 800-pixel-wide document strip exact |
 
-Run the last case with `QT_QPA_PLATFORM=offscreen build-scroll/hyprcapture-scroll-benchmark --dynamic`. The original and updated ordinary cases use the benchmark without that argument. Local benchmark logs and the standalone sanitizer binary are in `/tmp/hyprcapture-scroll-motion-audit/` (temporary artifacts).
+Run the last case with `QT_QPA_PLATFORM=offscreen build-scroll/plasmashot-scroll-benchmark --dynamic`. The original and updated ordinary cases use the benchmark without that argument. Local benchmark logs and the standalone sanitizer binary are in `/tmp/plasmashot-scroll-motion-audit/` (temporary artifacts).
 
 ## Boundaries
 

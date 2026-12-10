@@ -8,7 +8,7 @@
 #include <opencv2/core.hpp>
 #include <qfloat16.h>
 
-using hyprcapture::ui::ScrollStitcher;
+using plasmashot::ui::ScrollStitcher;
 using Status = ScrollStitcher::Status;
 namespace {
 void require(bool ok, const char *message) {

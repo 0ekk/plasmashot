@@ -23,21 +23,21 @@ def run(plugins, locker_flags, expected, commit_case=None):
                "QT_MESSAGE_PATTERN": "%{message}",
                "DBUS_SYSTEM_BUS_ADDRESS": "unix:path=" + str(home / "no-system-bus")}
         env["TMPDIR"] = directory
-        module = "hyprcapture_commit_probe" if commit_case else "hyprcapture_negative_probe"
+        module = "plasmashot_commit_probe" if commit_case else "plasmashot_negative_probe"
         client = shlex.join(["qdbus6", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.loadEffect", module])
         if commit_case:
-            env["HYPRCAPTURE_TEST_COMMIT"] = commit_case
+            env["PLASMASHOT_TEST_COMMIT"] = commit_case
             if commit_case != "topology":
                 # Both commands target the private KWin. The topology fixture
                 # exercises output add/remove while the session stays unlocked.
                 lock = "qdbus6 org.freedesktop.ScreenSaver /ScreenSaver org.freedesktop.ScreenSaver.Lock"
                 client = shlex.join(["/bin/sh", "-ec", client + " && " + lock])
         cmd = ["dbus-run-session", "--", "timeout", "-k", "2s", "20s", "kwin_wayland", "--virtual",
-               "--socket", "hc-test", "--width", "640", "--height", "480", "--no-global-shortcuts",
+               "--socket", "ps-test", "--width", "640", "--height", "480", "--no-global-shortcuts",
                "--no-kactivities", *locker_flags,
                "--exit-with-session", client]
         result = subprocess.run(cmd, cwd=home, env=env, capture_output=True, text=True, timeout=30)
-        marker = "HC_COMMIT_RESULT: " + commit_case if commit_case else "HC_NEGATIVE_RESULT: " + expected
+        marker = "PS_COMMIT_RESULT: " + commit_case if commit_case else "PS_NEGATIVE_RESULT: " + expected
         if result.returncode or result.stdout.strip() != "true" or marker not in result.stderr.splitlines():
             raise SystemExit(f"Virtual KWin did not confirm {expected!r}: status={result.returncode}\n"
                              f"{result.stdout}\n{result.stderr}")

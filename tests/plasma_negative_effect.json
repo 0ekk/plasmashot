@@ -1,7 +1,7 @@
 {
     "KPlugin": {
-        "Id": "hyprcapture_negative_probe",
-        "Name": "HyprCapture private virtual-output test",
+        "Id": "plasmashot_negative_probe",
+        "Name": "PlasmaShot private virtual-output test",
         "EnabledByDefault": false
     }
 }

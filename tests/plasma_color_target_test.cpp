@@ -51,7 +51,7 @@ int main(int argc, char **argv) {
 
     const TransferFunction linear(TransferFunction::linear, 0, 80);
     const auto source = std::make_shared<ColorDescription>(Colorimetry::DisplayP3, linear, 203, 0, 1000, 1000);
-    const auto capture = hyprcapture::plasma::captureTargetColor(203);
+    const auto capture = plasmashot::plasma::captureTargetColor(203);
     const auto monitor = std::make_shared<ColorDescription>(Colorimetry::BT2020, linear, 203, 0, 600, 600);
     const auto draw = [&](const std::shared_ptr<ColorDescription> &target, const QVector3D &nits) {
         shader->setColorspaceUniforms(source, target, RenderingIntent::Perceptual);

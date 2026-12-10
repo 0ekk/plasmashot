@@ -49,14 +49,14 @@ def run(start_client, launch, button, click, alive, until, panel_input, log, con
 
     def place(role):
         process = start_client(role)
-        ready = re.compile(rf"^HC_WINDOW_READY {process.pid} {role} ([\d, -]+)$", re.MULTILINE)
+        ready = re.compile(rf"^PS_WINDOW_READY {process.pid} {role} ([\d, -]+)$", re.MULTILINE)
         match = until(lambda: ready.search(log.read_text()), f"mapped synthetic {role} window")
         client, frame, visible = (tuple(map(int, rect.split(","))) for rect in match[1].split())
         regions[role] = client, frame, visible
         return process
 
     def open_picker(background="transparent", border="remove", shadow="remove"):
-        (config / "hyprcapture-plasma.ini").write_text(
+        (config / "plasmashot.ini").write_text(
             f"[Capture]\nwindow_background={background}\nwindow_border={border}\nwindow_shadow={shadow}\n"
         )
         launch()
@@ -169,7 +169,7 @@ def run(start_client, launch, button, click, alive, until, panel_input, log, con
     def close_middle():
         middle.terminate()
         middle.wait(timeout=3)
-        until(lambda: f"HC_WINDOW_CLOSED {middle.pid}\n" in log.read_text(), "compositor removal of middle window")
+        until(lambda: f"PS_WINDOW_CLOSED {middle.pid}\n" in log.read_text(), "compositor removal of middle window")
         effects = bus.get_object("org.kde.KWin", "/Effects")
         until(lambda: "scale" not in effects.Get("org.kde.kwin.Effects", "activeEffects",
                                                  dbus_interface="org.freedesktop.DBus.Properties"),

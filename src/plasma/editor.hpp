@@ -9,9 +9,9 @@
 #include <QString>
 #include <memory>
 
-namespace hyprcapture::ui { struct ScrollLayout; }
+namespace plasmashot::ui { struct ScrollLayout; }
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 
 // Pixels are already oriented for presentation. An HDR image is linear scRGB
 // (1.0 = 80 nits). An SDR-only fallback on an HDR output carries its reason.
@@ -106,4 +106,4 @@ private:
     std::unique_ptr<Impl> d;
 };
 
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

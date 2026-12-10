@@ -23,7 +23,7 @@ static bool fixtureHost() {
     const auto screens = effects->screens();
     if (!QCoreApplication::instance()->property("hcIsolatedHdrFixture").toBool() || screens.size() != 1) return false;
     auto *out = screens.front();
-    if (!out || out->name() != "HC-HDR-0" || out->pixelSize() != QSize(384,128) || out->scale() != 1) return false;
+    if (!out || out->name() != "PS-HDR-0" || out->pixelSize() != QSize(384,128) || out->scale() != 1) return false;
     auto *backend = out->backendOutput();
     if (!backend || !backend->highDynamicRange()) return false;
     const auto &description = backend->colorDescription();
@@ -35,8 +35,8 @@ class HdrProbe final : public Effect {
     QTimer poll;
     enum Phase { LocateMarkers, MeasureMarkers, VerifyExclusion } phase = LocateMarkers;
     QPointer<Window> parentMarker, childMarker;
-    hyprcapture::plasma::CaptureAuthority authority;
-    hyprcapture::plasma::CaptureLease lease;
+    plasmashot::plasma::CaptureAuthority authority;
+    plasmashot::plasma::CaptureLease lease;
     QString diagnostic;
     const QRect scrollRegion{45, 47, 269, 37}; // Includes both markers and three distinct reference bands.
     QImage scrollWithoutEditor;
@@ -55,8 +55,8 @@ class HdrProbe final : public Effect {
         return matches(56,false,true,false) && matches(72,false,true,true) &&
                matches(184,false,false,true) && matches(200,true,false,true);
     }
-    bool checkCursor(LogicalOutput *output, Window *window, const hyprcapture::plasma::HdrCaptureResult &plain) {
-        using namespace hyprcapture::plasma;
+    bool checkCursor(LogicalOutput *output, Window *window, const plasmashot::plasma::HdrCaptureResult &plain) {
+        using namespace plasmashot::plasma;
         const QPoint origin = window->frameGeometry().topLeft().toPoint() + QPoint(4, 5);
         // Sample the fixed reference image outside the two animated marker windows.
         const QPoint desktopOrigin(12, 10);
@@ -102,7 +102,7 @@ class HdrProbe final : public Effect {
         return matches(plain.image, withCursor.image, desktopOrigin) && matches(baseline.hdr, selected.hdr, origin - selected.logicalGeometry.topLeft());
     }
     bool checkScroll(LogicalOutput *output) {
-        using namespace hyprcapture::plasma;
+        using namespace plasmashot::plasma;
         const qint64 fixturePid = QCoreApplication::applicationPid();
         const auto withMarkers = captureScrollRegion(output, scrollRegion, true, fixturePid);
         const auto withoutMarkers = captureScrollRegion(output, scrollRegion, true, parentMarker->pid());
@@ -127,7 +127,7 @@ class HdrProbe final : public Effect {
             captureScrollRegion(output, scrollRegion, true, 0).image.isNull() &&
             captureScrollRegion(output, scrollRegion.translated(-46, 0), true, fixturePid).image.isNull();
     }
-    bool checkExport(const hyprcapture::plasma::HdrCaptureResult &result) {
+    bool checkExport(const plasmashot::plasma::HdrCaptureResult &result) {
         // Keep the editor/codec out of KWin. Only this verified synthetic host
         // can send a fixed-size frame to the fixed, build-local test executable.
         // The invoking session receives verdicts and numbers, never pixel data.
@@ -136,7 +136,7 @@ class HdrProbe final : public Effect {
             im.colorSpace() != QColorSpace(QColorSpace::SRgbLinear) || !(std::abs(result.referenceWhiteNits-203) < .1)) return false;
         QProcess child;
         child.setProcessChannelMode(QProcess::ForwardedErrorChannel);
-        child.start(QString::fromLocal8Bit(HC_TEST_VERIFIER), {QStringLiteral("--verify-private-frame")});
+        child.start(QString::fromLocal8Bit(PS_TEST_VERIFIER), {QStringLiteral("--verify-private-frame")});
         if (!child.waitForStarted(1500) || child.write(reinterpret_cast<const char *>(im.constBits()), im.sizeInBytes()) != im.sizeInBytes()) return false;
         child.closeWriteChannel();
         if (!child.waitForFinished(8000) || child.exitStatus() != QProcess::NormalExit || child.exitCode() != 0) return false;
@@ -145,13 +145,13 @@ class HdrProbe final : public Effect {
         const QByteArray png = child.readAllStandardOutput();
         const QString error = authority.publishImage(lease.generation, png);
         if (!error.isEmpty()) { qWarning().noquote() << "Clipboard commit:" << error; return false; }
-        qInfo().noquote() << "HC_HDR_PNG_SHA256=" + QCryptographicHash::hash(png, QCryptographicHash::Sha256).toHex();
+        qInfo().noquote() << "PS_HDR_PNG_SHA256=" + QCryptographicHash::hash(png, QCryptographicHash::Sha256).toHex();
         return true;
     }
     void finish(bool ok, const QString &message) {
         poll.stop();
-        if (ok) qInfo("HC_HDR_ROUNDTRIP_OK");
-        else qWarning().noquote() << "HC_HDR_ROUNDTRIP_FAIL:" << message;
+        if (ok) qInfo("PS_HDR_ROUNDTRIP_OK");
+        else qWarning().noquote() << "PS_HDR_ROUNDTRIP_FAIL:" << message;
     }
     void step() {
         if (!fixtureHost()) { finish(false,"lost isolated HDR output"); return; }
@@ -159,8 +159,8 @@ class HdrProbe final : public Effect {
         if (phase == LocateMarkers) {
             for (auto *window : workspace()->windows()) {
                 if (window->isDeleted()) continue;
-                if (window->captionNormal() == "HC exclusion parent") parentMarker = window;
-                if (window->captionNormal() == "HC exclusion transient") childMarker = window;
+                if (window->captionNormal() == "PS exclusion parent") parentMarker = window;
+                if (window->captionNormal() == "PS exclusion transient") childMarker = window;
             }
             diagnostic = "waiting for both mapped xdg markers";
             if (!parentMarker || !childMarker) return;
@@ -186,13 +186,13 @@ class HdrProbe final : public Effect {
             diagnostic = QStringLiteral("stock translucency not active during HDR capture");
             return;
         }
-        const auto result = hyprcapture::plasma::captureHdrOutput(effects->screens().front());
+        const auto result = plasmashot::plasma::captureHdrOutput(effects->screens().front());
         if (phase == MeasureMarkers) {
             diagnostic = result.error.isEmpty() ? QStringLiteral("unexcluded controls missing from reference ROIs") : result.error;
             if (!visiblePattern(result.image)) return;
             if (!checkCursor(effects->screens().front(), childMarker, result)) { finish(false, "cursor white or source-over in native scRGB"); return; }
-            qInfo("HC_HDR_CURSOR_OK frozen output and selected window, 203-nit white and half-alpha red");
-            qInfo("HC_HDR_BOTH_MARKERS_VISIBLE");
+            qInfo("PS_HDR_CURSOR_OK frozen output and selected window, 203-nit white and half-alpha red");
+            qInfo("PS_HDR_BOTH_MARKERS_VISIBLE");
             if (!checkScroll(effects->screens().front())) { finish(false, "native scroll region, selected window or editor exclusion"); return; }
             parentMarker->setExcludeFromCapture(true);
             // Explicitly exercise ancestor exclusion as well as KWin's normal
@@ -204,11 +204,11 @@ class HdrProbe final : public Effect {
         if (!parentMarker->excludeFromCapture() || childMarker->excludeFromCapture() || !result.error.isEmpty()) {
             finish(false,"filtered capture: " + result.error); return;
         }
-        const auto fresh = hyprcapture::plasma::captureScrollRegion(effects->screens().front(), scrollRegion, true, QCoreApplication::applicationPid());
+        const auto fresh = plasmashot::plasma::captureScrollRegion(effects->screens().front(), scrollRegion, true, QCoreApplication::applicationPid());
         if (fresh.image != scrollWithoutEditor || fresh.image != result.image.copy(scrollRegion)) {
             finish(false, "successive scroll frame includes the protected parent or transient"); return;
         }
-        qInfo("HC_HDR_SCROLL_OK source-local window, 203-nit scRGB, editor and transient excluded, fresh protected frame");
+        qInfo("PS_HDR_SCROLL_OK source-local window, 203-nit scRGB, editor and transient excluded, fresh protected frame");
         finish(checkExport(result), "annotated filtered frame did not round trip");
     }
 public:

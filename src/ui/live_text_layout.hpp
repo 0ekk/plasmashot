@@ -7,7 +7,7 @@
 #include <QTransform>
 #include <vector>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 
 // All offsets are UTF-16 grapheme boundaries in text, including row separators.
 class LiveTextLayout {
@@ -35,4 +35,4 @@ class LiveTextLayout {
     std::vector<CopyRow> m_copyRows;
 };
 
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

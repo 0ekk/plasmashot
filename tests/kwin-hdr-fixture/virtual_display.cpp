@@ -20,7 +20,7 @@ const QSize resolution{384, 128};
 class VirtualHdrOutput final : public BackendOutput {
 public:
     VirtualHdrOutput() {
-        setInformation({.name = QStringLiteral("HC-HDR-0"), .physicalSize = {192, 64},
+        setInformation({.name = QStringLiteral("PS-HDR-0"), .physicalSize = {192, 64},
             .capabilities = Capability::HighDynamicRange | Capability::WideColorGamut,
             .maxPeakBrightness = 600, .maxAverageBrightness = 600});
         const auto mode = std::make_shared<OutputMode>(OutputModeline(resolution, 60000, OutputModeline::Flag::Preferred));
@@ -63,7 +63,7 @@ public:
             glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_FRAMEBUFFER_ATTACHMENT_RED_SIZE, &bits);
             context->popFramebuffer();
             if (type != GL_FLOAT || bits != 16 || glGetError() != GL_NO_ERROR) qFatal("HDR display requires native half-float storage");
-            qInfo("HC_HDR_TARGET=RGBA16F BT.2020 linear, 80 nits/unit, reference 203 nits, peak 600 nits");
+            qInfo("PS_HDR_TARGET=RGBA16F BT.2020 linear, 80 nits/unit, reference 203 nits, peak 600 nits");
         }
         return OutputLayerBeginFrameInfo{RenderTarget(framebuffer.get(), m_output->colorDescription()), Region::infinite()};
     }
@@ -110,11 +110,11 @@ private:
               red[1] >= 41 && red[1] <= 45 && std::abs(x - 0.68) <= 0.005 && std::abs(y - 0.32) <= 0.005)) return;
         displayMeasured = true;
         const auto result = QString::asprintf("white=%.2f highlight=%.2f red=%.2f xy=(%.5f,%.5f)\n", white, high, red[1], x, y).toLatin1();
-        QFile marker(qEnvironmentVariable("XDG_RUNTIME_DIR") + "/hc-hdr-display-ok");
+        QFile marker(qEnvironmentVariable("XDG_RUNTIME_DIR") + "/ps-hdr-display-ok");
         if (!marker.open(QIODevice::WriteOnly | QIODevice::NewOnly) || marker.write(result) != result.size() || !marker.flush()) qFatal("Could not save display measurement");
         marker.close();
         qInfo().noquote() << result.trimmed();
-        qInfo("HC_HDR_DISPLAY_OK");
+        qInfo("PS_HDR_DISPLAY_OK");
     }
     EglContext *const context;
     GLuint id = 0;
@@ -129,7 +129,7 @@ public:
     ~DisplayEglBackend() override { layer.reset(); cleanup(); }
     bool init() override {
         if (!renderDevice()->isSoftwareDevice() || !initClientExtensions() || !createContext()) return false;
-        qInfo("HC_HDR_RENDERER=%s", reinterpret_cast<const char *>(glGetString(GL_RENDERER)));
+        qInfo("PS_HDR_RENDERER=%s", reinterpret_cast<const char *>(glGetString(GL_RENDERER)));
         initWayland();
         layer = std::make_unique<DisplayLayer>(output, openglContext());
         return true;

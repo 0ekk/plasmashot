@@ -7,8 +7,8 @@
 #include <functional>
 #include <memory>
 
-namespace hyprcapture::ui { class SessionLockGuard; }
-namespace hyprcapture::plasma {
+namespace plasmashot::ui { class SessionLockGuard; }
+namespace plasmashot::plasma {
 
 // Pull one live frame only after the previous match has completed.
 class EditorScroll final : public QObject {
@@ -39,4 +39,4 @@ private:
     Stop m_stop = Stop::None;
     QString m_error;
 };
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

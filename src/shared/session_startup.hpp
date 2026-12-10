@@ -10,7 +10,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 // One bounded metadata filename, never the pixel payload. The compositor must
 // not block on a helper that is still initializing Qt or has already exited.
@@ -83,4 +83,4 @@ inline std::optional<std::string> receiveStartupPath(int fd, int timeoutMs = 100
     }
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

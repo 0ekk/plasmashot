@@ -20,7 +20,7 @@ namespace KWin {
 // Called only after the private mixed-scale KWin fixture and its lock state are checked.
 inline void pinCommands(FixtureMouse &mouse) {
     const QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
-    QFile request(runtime + "/hc-pin-input");
+    QFile request(runtime + "/ps-pin-input");
     if (!request.open(QIODevice::ReadOnly)) return;
     int id, x, y;
     QString op;
@@ -73,6 +73,6 @@ inline void pinCommands(FixtureMouse &mouse) {
         else if (op != "move") Q_EMIT mouse.pointerButtonChanged(BTN_LEFT, op == "press" ? PointerButtonState::Pressed : PointerButtonState::Released, now(), &mouse);
         Q_EMIT mouse.pointerFrame(&mouse);
     }
-    qInfo().noquote() << "HC_PIN_REPLY" << id << QJsonDocument(pins).toJson(QJsonDocument::Compact).constData();
+    qInfo().noquote() << "PS_PIN_REPLY" << id << QJsonDocument(pins).toJson(QJsonDocument::Compact).constData();
 }
 }

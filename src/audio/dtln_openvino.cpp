@@ -4,7 +4,7 @@
 #include <cstring>
 #include <stdexcept>
 
-namespace hyprcapture::audio::dtln {
+namespace plasmashot::audio::dtln {
 class Npu final : public Network {
     ov::Core core;
     std::array<ov::CompiledModel, 2> models;
@@ -58,8 +58,8 @@ public:
     }
 };
 }
-extern "C" __attribute__((visibility("default"))) hyprcapture::audio::dtln::Network*
-hyprcapture_create_npu(const char* directory, int size, char* error, size_t length) {
-    try { return new hyprcapture::audio::dtln::Npu(directory, size); }
+extern "C" __attribute__((visibility("default"))) plasmashot::audio::dtln::Network*
+plasmashot_create_npu(const char* directory, int size, char* error, size_t length) {
+    try { return new plasmashot::audio::dtln::Npu(directory, size); }
     catch (const std::exception& e) { if (length) { std::strncpy(error, e.what(), length-1); error[length-1] = 0; } return nullptr; }
 }

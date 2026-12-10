@@ -17,8 +17,8 @@ static bool privateOutput() {
     const auto outputs = effects->screens();
     return QCoreApplication::arguments().contains(QStringLiteral("--virtual")) && outputs.size() == 1 &&
         outputs.front()->name() == QStringLiteral("Virtual-0") && outputs.front()->pixelSize() == QSize(640, 480) &&
-        waylandServer()->socketName() == QStringLiteral("hc-installed-lock") && waylandServer()->isScreenLocked() &&
-        QFileInfo(home).canonicalFilePath() == home && home.startsWith(QDir::tempPath() + QStringLiteral("/hc-installed-lock-")) &&
+        waylandServer()->socketName() == QStringLiteral("ps-installed-lock") && waylandServer()->isScreenLocked() &&
+        QFileInfo(home).canonicalFilePath() == home && home.startsWith(QDir::tempPath() + QStringLiteral("/ps-installed-lock-")) &&
         qEnvironmentVariable("XDG_RUNTIME_DIR") == home + QStringLiteral("/runtime") &&
         qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS") == QStringLiteral("unix:path=") + home + QStringLiteral("/no-system-bus") &&
         qEnvironmentVariableIsEmpty("DISPLAY");

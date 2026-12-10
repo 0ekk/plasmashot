@@ -10,7 +10,7 @@
 #include <thread>
 #include <unistd.h>
 #include <vector>
-#ifdef HYPRCAPTURE_HDR_DMABUF
+#ifdef PLASMASHOT_HDR_DMABUF
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 // clang-format off
@@ -26,17 +26,17 @@
 #include <wayland-client.h>
 #include <xf86drm.h>
 #endif
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 namespace {
 std::atomic<uint64_t> mainDevice{0};
-#ifdef HYPRCAPTURE_HDR_TESTING
+#ifdef PLASMASHOT_HDR_TESTING
 std::atomic_bool rendererStarted{false}, forceNonLinear{false};
 std::atomic_uint nonLinearFallbacks{0};
 #endif
 } // namespace
 void HdrUpload::setMainDevice(uint64_t device) { mainDevice.store(device); }
 int HdrUpload::openRenderNode() {
-#ifdef HYPRCAPTURE_HDR_DMABUF
+#ifdef PLASMASHOT_HDR_DMABUF
   if (!mainDevice.load()) {
     // Query on a private connection: renderer initialization runs off the UI
     // thread and does not create Qt's HDR globals or an event-drain timer.
@@ -153,18 +153,18 @@ bool HdrUpload::waitUntil(
   return m->changed.wait_until(l, deadline,
                                [&] { return m->state != State::Pending; });
 }
-#ifdef HYPRCAPTURE_HDR_DMABUF
+#ifdef PLASMASHOT_HDR_DMABUF
 namespace {
 gbm_bo *allocateFp16(gbm_device *device, int w, int h,
                      decltype(&gbm_bo_create) create = gbm_bo_create) {
   gbm_bo *bo = nullptr;
-#ifdef HYPRCAPTURE_HDR_TESTING
+#ifdef PLASMASHOT_HDR_TESTING
   if (!forceNonLinear.load())
 #endif
     bo = create(device, w, h, DRM_FORMAT_ABGR16161616F,
                 GBM_BO_USE_RENDERING | GBM_BO_USE_LINEAR);
   if (!bo) {
-#ifdef HYPRCAPTURE_HDR_TESTING
+#ifdef PLASMASHOT_HDR_TESTING
     ++nonLinearFallbacks;
 #endif
     bo = create(device, w, h, DRM_FORMAT_ABGR16161616F, GBM_BO_USE_RENDERING);
@@ -466,7 +466,7 @@ class Renderer {
 
 public:
   Renderer() {
-#ifdef HYPRCAPTURE_HDR_TESTING
+#ifdef PLASMASHOT_HDR_TESTING
     rendererStarted = true;
 #endif
     std::thread([this] {
@@ -521,8 +521,8 @@ Renderer &renderer() {
 } // namespace
 #endif
 void HdrUpload::prewarm() {
-#ifdef HYPRCAPTURE_HDR_DMABUF
-  if (qEnvironmentVariable("HYPRCAPTURE_HDR_DMABUF") != "0")
+#ifdef PLASMASHOT_HDR_DMABUF
+  if (qEnvironmentVariable("PLASMASHOT_HDR_DMABUF") != "0")
     (void)renderer();
 #endif
 }
@@ -533,9 +533,9 @@ std::shared_ptr<HdrUpload> HdrUpload::request(const QImage &image,
   state->image = image;
   state->reference =
       std::isfinite(reference) && reference > 0 ? reference : 203;
-#ifdef HYPRCAPTURE_HDR_DMABUF
+#ifdef PLASMASHOT_HDR_DMABUF
   if (isHdrImage(image) &&
-      qEnvironmentVariable("HYPRCAPTURE_HDR_DMABUF") != "0") {
+      qEnvironmentVariable("PLASMASHOT_HDR_DMABUF") != "0") {
     renderer().submit(state);
     return result;
   }
@@ -544,7 +544,7 @@ std::shared_ptr<HdrUpload> HdrUpload::request(const QImage &image,
   state->state = State::Failed;
   return result;
 }
-#ifdef HYPRCAPTURE_HDR_TESTING
+#ifdef PLASMASHOT_HDR_TESTING
 std::shared_ptr<HdrUpload> HdrUpload::pendingForTest(const QImage &image) {
   auto s = std::make_shared<Impl>();
   s->image = image;
@@ -552,7 +552,7 @@ std::shared_ptr<HdrUpload> HdrUpload::pendingForTest(const QImage &image) {
 }
 bool HdrUpload::rendererStartedForTest() { return rendererStarted.load(); }
 bool HdrUpload::gpuSupportedForTest() {
-#ifdef HYPRCAPTURE_HDR_DMABUF
+#ifdef PLASMASHOT_HDR_DMABUF
   return true;
 #else
   return false;
@@ -563,7 +563,7 @@ void HdrUpload::forceNonLinearForTest() {
   forceNonLinear = true;
 }
 bool HdrUpload::allocationFallbackForTest() {
-#ifdef HYPRCAPTURE_HDR_DMABUF
+#ifdef PLASMASHOT_HDR_DMABUF
   struct Driver {
     int calls = 0;
     bool valid = true;
@@ -599,4 +599,4 @@ void HdrUpload::failForTest() {
 }
 #endif
 
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

@@ -10,7 +10,7 @@
 class Pattern final : public QWidget {
 public:
     explicit Pattern(const QString &role) : cover(role == "cover"), glass(role.startsWith("glass")) {
-        setWindowTitle(QStringLiteral("HC pattern ") + role);
+        setWindowTitle(QStringLiteral("PS pattern ") + role);
         // glass-decor keeps the server-side decoration and its shadow.
         if (role != "glass-decor") setWindowFlag(Qt::FramelessWindowHint);
         if (glass) setAttribute(Qt::WA_TranslucentBackground);

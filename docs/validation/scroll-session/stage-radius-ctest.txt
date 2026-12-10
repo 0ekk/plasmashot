@@ -1,4 +1,4 @@
-Test project /home/wilf/data/hyprland_plugins/hymission/build-cmake
+Test project /home/user/data/hyprland_plugins/hymission/build-cmake
     Start 1: hymission-stage-edge-render-test
 1/5 Test #1: hymission-stage-edge-render-test ......   Passed    0.40 sec
     Start 2: hymission-stage-logic-test

@@ -2,7 +2,7 @@
 
 #include "shared/config.hpp"
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 // Only interactive preferences are persisted; launch/output/security settings stay configured.
 bool restoreSettings(CaptureDefaults& defaults);
 bool saveSettings(const CaptureDefaults& defaults);

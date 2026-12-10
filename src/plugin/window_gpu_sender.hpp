@@ -8,7 +8,7 @@
 #include <string>
 #include <thread>
 
-namespace hyprcapture {
+namespace plasmashot {
 struct WindowGpuPacket {
     std::array<unsigned char, 232> header{};
     std::optional<std::array<unsigned char, 88>> inputGeometry;
@@ -55,4 +55,4 @@ class WindowGpuSender {
     int m_notificationFd = -1;
     std::jthread m_worker;
 };
-} // namespace hyprcapture
+} // namespace plasmashot

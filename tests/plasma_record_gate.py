@@ -12,17 +12,17 @@ from pathlib import Path
 def configure(config, videos, *, fmt='mp4', sound='off', duration=2, countdown=0, hdr=False, **overrides):
     keys = {'screenshot_mode': 'hdr' if hdr else 'sdr', 'include_cursor': 'false', 'show_thumbnail': 'false',
             'screenshot_notification': 'false', 'hdr_clipboard_format': 'sdr', 'window_border': 'remove', 'window_shadow': 'remove',
-            'record_save_dir': videos, 'record_format': fmt, 'record_audio': sound, 'record_audio_output': 'hc_system',
-            'record_audio_input': 'hc_microphone', 'record_fps': 10, 'record_max_seconds': duration,
+            'record_save_dir': videos, 'record_format': fmt, 'record_audio': sound, 'record_audio_output': 'ps_system',
+            'record_audio_input': 'ps_microphone', 'record_fps': 10, 'record_max_seconds': duration,
             'record_countdown_seconds': countdown, **overrides}
-    (config / 'hyprcapture-plasma.ini').write_text('[Capture]\n' + ''.join(f'{k}={v}\n' for k, v in keys.items()))
+    (config / 'plasmashot.ini').write_text('[Capture]\n' + ''.join(f'{k}={v}\n' for k, v in keys.items()))
 
 
 def recording_state():
     """Read the v1 JSON that status bars receive from the effect's recording state socket."""
     with socket.socket(socket.AF_UNIX) as client:
         client.settimeout(3)
-        client.connect(str(Path(os.environ['XDG_RUNTIME_DIR']) / 'hyprcapture' / 'recording.sock'))
+        client.connect(str(Path(os.environ['XDG_RUNTIME_DIR']) / 'plasmashot' / 'recording.sock'))
         data = b''
         while chunk := client.recv(4096):
             data += chunk
@@ -115,7 +115,7 @@ def hdr(home, config, shots, log, inspector, launch, button, click, until, alive
     def open_editor():
         launch()
         pid = until(lambda: button('Save'), 'installed HDR editor').get_process_id()
-        until(lambda: f'HC_APP_PANEL={pid} ' in log.read_text(), 'mapped HDR editor on the private output')
+        until(lambda: f'PS_APP_PANEL={pid} ' in log.read_text(), 'mapped HDR editor on the private output')
     open_editor()
     click('Save')
     until(lambda: not alive(), 'independent HDR still')
@@ -161,7 +161,7 @@ def run(app, home, config, log, shots, bus, source, program, launch, button, cli
     configure(config, videos)
     def place(role, every=False):
         process = stack.enter_context(program([source, role], app, home / (role + '.log')))
-        ready = re.compile(rf'^HC_WINDOW_READY {process.pid} {role} ([\d, -]+)$', re.MULTILINE)
+        ready = re.compile(rf'^PS_WINDOW_READY {process.pid} {role} ([\d, -]+)$', re.MULTILINE)
         match = until(lambda: ready.search(log.read_text()), f'mapped moving-source fixture {role}')
         # Client, frame and visible (shadow) rectangles.
         rects = [tuple(map(int, r.split(','))) for r in match[1].split()]
@@ -350,7 +350,7 @@ def run(app, home, config, log, shots, bus, source, program, launch, button, cli
 
         configure(config, videos, remember_settings='true')
         session('Black background', 'MKV')
-        saved = (config / 'hyprcapture' / 'last-settings.ini').read_text()
+        saved = (config / 'plasmashot' / 'last-settings.ini').read_text()
         if 'windowBackground=black' not in saved or 'recordFormat=mkv' not in saved:
             raise RuntimeError(f'Cancelled capture did not remember its choices: {saved}')
         if (observed := session()) != ['Black background', 'MKV']:
@@ -360,7 +360,7 @@ def run(app, home, config, log, shots, bus, source, program, launch, button, cli
             raise RuntimeError(f'With remember_settings=false the panels showed {observed}, expected the configured defaults')
         # The GIF duration is remembered under its own key; the legacy key older versions wrote no longer caps recordings.
         configure(config, videos, remember_settings='true')
-        ini = config / 'hyprcapture' / 'last-settings.ini'
+        ini = config / 'plasmashot' / 'last-settings.ini'
         ini.write_text('[General]\nversion=1\nrecordMaxSeconds=5\n')
         session(None, 'GIF', 12)
         saved = ini.read_text()

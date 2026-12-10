@@ -28,7 +28,7 @@ and software fallback, is unchanged.
 
 ## Verification
 
-`hyprcapture-recording-timestamps-test` exercises the real NUT writer and FFmpeg
+`plasmashot-recording-timestamps-test` exercises the real NUT writer and FFmpeg
 for MP4, MOV, MKV/FFV1 and WebM/VP9. Five differently colored samples at 0, 0.033333,
 0.2, 0.75 and 1.5 seconds, followed by a terminal sample, remain six encoded
 frames with the correct pixels and a 2-second duration. A real sound-finalize

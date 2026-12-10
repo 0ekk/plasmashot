@@ -14,7 +14,7 @@
 #include <cstdio>
 #include <limits>
 
-using namespace hyprcapture;
+using namespace plasmashot;
 static float pqNits(unsigned code) {
   constexpr double m1 = 2610.0 / 16384, m2 = 2523.0 / 32, c1 = 3424.0 / 4096,
                    c2 = 2413.0 / 128, c3 = 2392.0 / 128;
@@ -60,7 +60,7 @@ public:
     resize(referencePatches ? QSize(384, 128) : QSize(512, 256));
     winId();
     auto *layer = LayerShellQt::Window::get(windowHandle());
-    layer->setScope("hyprcapture-hdr-live-test");
+    layer->setScope("plasmashot-hdr-live-test");
     // The screened-out test toplevel and its transient must be visible on top
     // of the reference patches before the fixture enables capture exclusion.
     layer->setLayer(referencePatches ? LayerShellQt::Window::LayerBackground : LayerShellQt::Window::LayerOverlay);
@@ -105,7 +105,7 @@ class ExclusionMarker final : public QWidget {
 public:
   explicit ExclusionMarker(bool child) : childMarker(child) {
     setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
-    setWindowTitle(child ? "HC exclusion transient" : "HC exclusion parent");
+    setWindowTitle(child ? "PS exclusion transient" : "PS exclusion parent");
     setFixedSize(32, 32);
   }
   void paintEvent(QPaintEvent *) override {
@@ -237,7 +237,7 @@ int main(int argc, char **argv) {
   // Unsupported HDR must leave no repeating timer, even if the consumer keeps
   // its failed backdrop alive alongside the SDR fallback.
   if (auto unavailable = ui::HdrBackdrop::unavailableForTest(&parent)) {
-    const auto timers = app.findChildren<QTimer *>("hyprcaptureHdrDrain");
+    const auto timers = app.findChildren<QTimer *>("plasmashotHdrDrain");
     assert(timers.size() == 1);
     QPointer<QTimer> timer = timers.front();
     assert(timer->isActive());
@@ -247,7 +247,7 @@ int main(int argc, char **argv) {
     assert(!timer || !timer->isActive());
   }
   if (auto abandoned = ui::HdrBackdrop::unavailableForTest(&parent)) {
-    const auto timers = app.findChildren<QTimer *>("hyprcaptureHdrDrain");
+    const auto timers = app.findChildren<QTimer *>("plasmashotHdrDrain");
     QPointer<QTimer> timer = timers.back();
     assert(timer->isActive());
     abandoned.reset();

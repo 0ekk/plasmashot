@@ -7,7 +7,7 @@ extern "C" {
 #include <lua.h>
 }
 
-namespace hyprcapture {
+namespace plasmashot {
 struct CaptureOptions {
     std::optional<bool> save;
     std::optional<bool> clipboard;
@@ -32,7 +32,7 @@ inline bool parseCaptureArguments(const std::string& args, CaptureMode& mode, Ca
         const auto key = token.substr(0, split);
         const auto value = split == std::string::npos ? std::string{} : token.substr(split + 1);
         if ((key != "save" && key != "clipboard") || (value != "true" && value != "false" && value != "1" && value != "0")) {
-            error = "hyprcapture options must be save=true|false or clipboard=true|false";
+            error = "plasmashot options must be save=true|false or clipboard=true|false";
             return false;
         }
         (key == "save" ? options.save : options.clipboard) = value == "true" || value == "1";
@@ -44,14 +44,14 @@ inline bool parseCaptureArguments(const std::string& args, CaptureMode& mode, Ca
 inline bool parseLuaCaptureOptions(lua_State* L, int index, CaptureOptions& options, std::string& error) {
     if (lua_gettop(L) < index || lua_isnil(L, index)) return true;
     if (!lua_istable(L, index)) {
-        error = "hyprcapture capture options must be a table";
+        error = "plasmashot capture options must be a table";
         return false;
     }
     index = lua_absindex(L, index);
     lua_pushnil(L);
     while (lua_next(L, index)) {
         if (lua_type(L, -2) != LUA_TSTRING) {
-            error = "hyprcapture capture option keys must be strings";
+            error = "plasmashot capture option keys must be strings";
             lua_pop(L, 2);
             return false;
         }
@@ -59,12 +59,12 @@ inline bool parseLuaCaptureOptions(lua_State* L, int index, CaptureOptions& opti
         const char* keyData = lua_tolstring(L, -2, &keyLength);
         const std::string key(keyData, keyLength);
         if (key != "save" && key != "clipboard") {
-            error = "unknown hyprcapture capture option: " + key;
+            error = "unknown plasmashot capture option: " + key;
             lua_pop(L, 2);
             return false;
         }
         if (!lua_isboolean(L, -1)) {
-            error = "hyprcapture option '" + key + "' must be a boolean";
+            error = "plasmashot option '" + key + "' must be a boolean";
             lua_pop(L, 2);
             return false;
         }
@@ -73,4 +73,4 @@ inline bool parseLuaCaptureOptions(lua_State* L, int index, CaptureOptions& opti
     }
     return true;
 }
-} // namespace hyprcapture
+} // namespace plasmashot

@@ -12,7 +12,7 @@ def run(launch, button, click, until, log, bus, source, shots, editor):
     import dbus
     from gi.repository import Atspi, GdkPixbuf
 
-    request = Path(os.environ["XDG_RUNTIME_DIR"]) / "hc-pin-input"
+    request = Path(os.environ["XDG_RUNTIME_DIR"]) / "ps-pin-input"
     sequence = 0
 
     def command(op, x=0, y=0):
@@ -21,7 +21,7 @@ def run(launch, button, click, until, log, bus, source, shots, editor):
         tmp = request.with_suffix(".tmp")
         tmp.write_text(f"{sequence} {op} {x} {y}\n")
         tmp.rename(request)
-        reply = re.compile(rf"^HC_PIN_REPLY {sequence} (.+)$", re.MULTILINE)
+        reply = re.compile(rf"^PS_PIN_REPLY {sequence} (.+)$", re.MULTILINE)
         return json.loads(until(lambda: reply.search(log.read_text()), f"private KWin pin {op} reply", 3)[1])
 
     def snapshot(count):
@@ -87,7 +87,7 @@ def run(launch, button, click, until, log, bus, source, shots, editor):
             if not hit.get_action_iface().do_action(0):
                 raise RuntimeError('Could not select the wide display')
         else:
-            until(lambda: f"HC_GEOMETRY_HELD {monitor} " in log.read_text(), f"{monitor} native crop")
+            until(lambda: f"PS_GEOMETRY_HELD {monitor} " in log.read_text(), f"{monitor} native crop")
         action = until(lambda: button("Pin"), "Pin on the installed editor's toolbar", 3)
         pid = action.get_process_id()
         if not action.get_state_set().contains(Atspi.StateType.ENABLED) or not action.get_action_iface().do_action(0):
@@ -168,7 +168,7 @@ def run(launch, button, click, until, log, bus, source, shots, editor):
     pixel = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, 1, 1)
     pixel.fill(0x00000080)
     pixel.savev(str(stamp), 'png', [], [])
-    (config / 'hyprcapture-plasma.ini').write_text(
+    (config / 'plasmashot.ini').write_text(
         f'[Capture]\nwatermark={stamp}\nwatermark_position=up-left\nwatermark_width=8px\nwatermark_offset=82 86\n')
     publish('full')
     three = until(lambda: snapshot(3), 'temporary third pin')

@@ -4,7 +4,7 @@
 #include <array>
 #include <memory>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 // UI-thread owned. A Wayland buffer retains this mapping until release, even
 // after its surface/pool is destroyed. Busy storage must never be overwritten.
 struct HdrShmBuffer {
@@ -38,4 +38,4 @@ private:
   QRegion m_pendingDamage;
   unsigned m_allocations = 0;
 };
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

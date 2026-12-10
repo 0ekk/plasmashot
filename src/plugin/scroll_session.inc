@@ -54,7 +54,7 @@ public:
       std::erase_if(layers, [owner](const auto &ref) {
         const auto layer = ref.lock();
         return layer && layer->getPID() == owner &&
-               layer->m_namespace.starts_with("hyprcapture-");
+               layer->m_namespace.starts_with("plasmashot-");
       });
     m_monitor->m_layerSurfaceLayers.swap(m_layers);
   }

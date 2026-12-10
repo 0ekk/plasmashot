@@ -83,11 +83,11 @@ int main(int argc, char **argv) {
     app.setSession(KWin::Session::create(KWin::Session::Type::Noop));
     app.setOutputBackend(makeVirtualHdrDisplay());
     auto *server = KWin::WaylandServer::create();
-    if (!server->display()->addSocketName(QStringLiteral("hc-test")) || !server->init()) return 1;
+    if (!server->display()->addSocketName(QStringLiteral("ps-test")) || !server->init()) return 1;
     QObject::connect(&app, &KWin::Application::workspaceCreated, server, &KWin::WaylandServer::initWorkspace);
     auto environment = QProcessEnvironment::systemEnvironment();
     environment.remove("QT_QPA_PLATFORM");
-    environment.insert("WAYLAND_DISPLAY", "hc-test");
+    environment.insert("WAYLAND_DISPLAY", "ps-test");
     app.setProcessStartupEnvironment(environment);
     app.start();
     return app.exec();

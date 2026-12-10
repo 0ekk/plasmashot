@@ -8,7 +8,7 @@
 #include <iostream>
 #include <opencv2/core.hpp>
 
-using hyprcapture::ui::ScrollStitcher;
+using plasmashot::ui::ScrollStitcher;
 using Status = ScrollStitcher::Status;
 void require(bool ok, const char* message) {
     if (!ok) { std::cerr << message << '\n'; std::exit(1); }

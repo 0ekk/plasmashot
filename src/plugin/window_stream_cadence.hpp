@@ -4,7 +4,7 @@
 #include <chrono>
 #include <cstdint>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 // Pure absolute-deadline scheduler for the compositor stream timer. It never
 // asks a late tick to catch up: elapsed slots are skipped and the next wakeup
@@ -40,4 +40,4 @@ inline std::chrono::microseconds scheduleNextWindowStreamTick(WindowStreamCadenc
     return std::chrono::microseconds{std::max<std::int64_t>(1'000, cadence.nextDueUs - completedUs)};
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

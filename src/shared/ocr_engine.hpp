@@ -6,7 +6,7 @@
 #include <filesystem>
 #include <stop_token>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 struct OcrCommand {
     std::vector<std::string> argv;
@@ -28,4 +28,4 @@ OcrResponse runPreviewOcrEngine(const std::filesystem::path& png, const OcrConfi
 // mode=off is an error. Never call from the compositor/UI event thread.
 OcrResponse runOcrEngine(const std::filesystem::path& png, const OcrConfig& config, std::stop_token stop = {}, bool ignoreApiCache = false);
 
-} // namespace hyprcapture
+} // namespace plasmashot

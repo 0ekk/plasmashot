@@ -3,7 +3,7 @@
 #include <optional>
 #include <tuple>
 
-namespace hyprcapture {
+namespace plasmashot {
 // Evaluate only at config load/reload, never on capture dispatch.
 class OcrFallbackWarning {
   public:

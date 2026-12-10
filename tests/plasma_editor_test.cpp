@@ -31,7 +31,7 @@
 #include <QTest>
 #include <algorithm>
 
-using namespace hyprcapture::plasma;
+using namespace plasmashot::plasma;
 
 namespace {
 QList<EditorFrame> frames(bool haveHdr = true) {
@@ -99,7 +99,7 @@ private slots:
         QFETCH(QString, target);
         QFETCH(bool, edit);
         EditorSession session;
-        session.setScriptShot(hyprcapture::parseCaptureMode(target.toStdString()), edit);
+        session.setScriptShot(plasmashot::parseCaptureMode(target.toStdString()), edit);
         auto input = frames();
         const auto &display = *std::ranges::find(input, QStringLiteral("Portrait"), &EditorFrame::name);
         session.setWindowTargets({{1, display.logicalGeometry, "Test window", true}});
@@ -190,7 +190,7 @@ private slots:
         const auto config = qgetenv("XDG_CONFIG_HOME");
         qputenv("XDG_CONFIG_HOME", QFile::encodeName(home.path()));
         {
-            QSettings settings(home.filePath("hyprcapture-plasma.ini"), QSettings::IniFormat);
+            QSettings settings(home.filePath("plasmashot.ini"), QSettings::IniFormat);
             settings.setValue("Capture/dynamic_window_metadata", dynamic);
             settings.setValue("Capture/save_dir", home.path());
             settings.setValue("Capture/filename_template", "{window_class}_{window_title}.png");
@@ -231,7 +231,7 @@ private slots:
         QTest::newRow("legacy-effect") << QString("hdr") << true << false << QString("heic");
     }
     void hdrOutputChoice() {
-        const bool encoder = hyprcapture::ui::hdrHeicAvailable();
+        const bool encoder = plasmashot::ui::hdrHeicAvailable();
         QFETCH(QString, mode);
         QFETCH(bool, visible);
         QFETCH(bool, negotiated);
@@ -241,7 +241,7 @@ private slots:
         const auto config = qgetenv("XDG_CONFIG_HOME");
         qputenv("XDG_CONFIG_HOME", QFile::encodeName(home.path()));
         {
-            QSettings settings(home.filePath("hyprcapture-plasma.ini"), QSettings::IniFormat);
+            QSettings settings(home.filePath("plasmashot.ini"), QSettings::IniFormat);
             settings.beginGroup("Capture");
             settings.setValue("screenshot_mode", mode);
             settings.setValue("show_hdr_control", visible);
@@ -296,11 +296,11 @@ private slots:
         QImage stamp(2, 1, QImage::Format_RGBA8888);
         stamp.setPixelColor(0, 0, QColor(255, 255, 255));
         stamp.setPixelColor(1, 0, QColor(255, 0, 0, 128));
-        hyprcapture::CaptureDefaults defaults;
+        plasmashot::CaptureDefaults defaults;
         defaults.watermark = directory.filePath("stamp.png").toStdString();
         QVERIFY(stamp.save(QString::fromStdString(defaults.watermark)));
         defaults.watermarkWidth = "2px";
-        defaults.watermarkPosition = hyprcapture::WatermarkPosition::UpLeft;
+        defaults.watermarkPosition = plasmashot::WatermarkPosition::UpLeft;
         defaults.watermarkOffset = "1 0";
         QImage hdr(4, 1, QImage::Format_RGBA16FPx4);
         hdr.setColorSpace(QColorSpace::SRgbLinear);
@@ -394,7 +394,7 @@ private slots:
         const auto config = qgetenv("XDG_CONFIG_HOME");
         qputenv("XDG_CONFIG_HOME", QFile::encodeName(home.path()));
         {
-            QSettings settings(home.filePath("hyprcapture-plasma.ini"), QSettings::IniFormat);
+            QSettings settings(home.filePath("plasmashot.ini"), QSettings::IniFormat);
             settings.setValue("Capture/save", save);
             settings.setValue("Capture/clipboard", copy);
             settings.setValue("Capture/save_dir", home.filePath("Output folder"));
@@ -437,7 +437,7 @@ private slots:
         request = qvariant_cast<EditorExport>(exports.back().front());
         QCOMPARE(request.action, save ? EditorAction::Save : copy ? EditorAction::Copy : EditorAction::Preview);
         QCOMPARE(request.copyOnSave, save && copy);
-        QVERIFY(request.defaults.mode == hyprcapture::CaptureMode::Window);
+        QVERIFY(request.defaults.mode == plasmashot::CaptureMode::Window);
         QCOMPARE(request.metadata.windowTitle, std::string("Notes"));
         QCOMPARE(request.metadata.windowClass, std::string("Editor"));
         QTest::keyClick(picker, Qt::Key_Return);
@@ -495,7 +495,7 @@ private slots:
         QTest::mouseRelease(canvas, Qt::LeftButton, Qt::NoModifier, p + QPoint(10, 8));
         auto marked = editor->resultImage();
         QVERIFY(marked != requests.back().sdr);
-        const bool haveHeic = hyprcapture::ui::hdrHeicAvailable();
+        const bool haveHeic = plasmashot::ui::hdrHeicAvailable();
         if (!haveHeic) {
             QVERIFY(!save->isEnabled() && !saveAs->isEnabled());
             w->findChild<QPushButton *>("plasmaContinueSdr")->click();
@@ -527,7 +527,7 @@ private slots:
             // A changed ink white invalidates cached PQ strokes even for the same display and frame.
             for (const float white : {203.0F, 220.0F}) {
                 const auto preview = editor->pqPreviewFrameRendererOn(base, 220, false, white)();
-                QCOMPARE(preview.pixels, hyprcapture::ui::hdrToPq10(editor->resultImageOn(base, white), nullptr, 220));
+                QCOMPARE(preview.pixels, plasmashot::ui::hdrToPq10(editor->resultImageOn(base, white), nullptr, 220));
             }
             const auto adjustment = editor->cropAdjustmentRenderer(source->hdr, base, {10, 14}, 220);
             QVERIFY(adjustment);
@@ -742,7 +742,7 @@ private slots:
         QFETCH(QString, background);
         QFETCH(bool, border);
         QFETCH(bool, shadow);
-        const QString path = QDir(qEnvironmentVariable("XDG_CONFIG_HOME")).filePath("hyprcapture-plasma.ini");
+        const QString path = QDir(qEnvironmentVariable("XDG_CONFIG_HOME")).filePath("plasmashot.ini");
         {
             QSettings settings(path, QSettings::IniFormat);
             settings.beginGroup("Capture");
@@ -861,7 +861,7 @@ private slots:
         auto *save = editor->findChild<QPushButton *>("plasmaSave");
         auto *live = editor->findChild<QAbstractButton *>("annotationLiveText");
         QCOMPARE(live->isHidden(), !haveHdr);
-        if (!haveHdr || !hyprcapture::ui::hdrHeicAvailable()) {
+        if (!haveHdr || !plasmashot::ui::hdrHeicAvailable()) {
             auto *allow = picker->findChild<QPushButton *>("plasmaContinueSdr");
             QVERIFY(allow && !save->isEnabled());
             QTest::mouseClick(allow, Qt::LeftButton);
@@ -893,12 +893,12 @@ private slots:
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         const auto path = dir.filePath("window-ocr.png");
-        hyprcapture::OcrConfig config;
+        plasmashot::OcrConfig config;
         config.mode = "text_layer"; config.output = "json"; config.engine = "command";
         config.command = QStringLiteral(R"(sh -c 'cp "$1" "$2" && printf "%s" "$3"' ocr {image} '%1' '{"text":"window","poly":[[2,2],[24,2],[24,12],[2,12]]}')").arg(path).toStdString();
-        editor->setOcrConfig(config, hyprcapture::NotificationBackend::System);
-        auto *layer = editor->findChild<hyprcapture::ui::LiveTextLayer *>();
-        QSignalSpy recognized(layer, &hyprcapture::ui::LiveTextLayer::recognized);
+        editor->setOcrConfig(config, plasmashot::NotificationBackend::System);
+        auto *layer = editor->findChild<plasmashot::ui::LiveTextLayer *>();
+        QSignalSpy recognized(layer, &plasmashot::ui::LiveTextLayer::recognized);
         live->click();
         QTRY_COMPARE(recognized.count(), 1);
         QCOMPARE(QImage(path).convertToFormat(sdr.format()), sdr.copy(cropped));
@@ -907,7 +907,7 @@ private slots:
         QCOMPARE(exports.count(), 1);
         const auto saved = qvariant_cast<EditorExport>(exports.front().front());
         QCOMPARE(saved.sdr, marked.copy(cropped));
-        if (haveHdr && hyprcapture::ui::hdrHeicAvailable()) QCOMPARE(saved.hdr, hdrMark.copy(cropped));
+        if (haveHdr && plasmashot::ui::hdrHeicAvailable()) QCOMPARE(saved.hdr, hdrMark.copy(cropped));
         else QVERIFY(saved.hdr.isNull());
         session.complete("Retry");
         adjustEdge(19, -40);
@@ -973,7 +973,7 @@ private slots:
         QCOMPARE(image.pixel(1202, 47), portrait.sdr.pixel(0, 0));
         QCOMPARE(image.pixel(2101, 1396), portrait.sdr.pixel(899, 1349));
         QCOMPARE(image.pixel(500, 1100), QRgb(0));
-        if (hyprcapture::ui::hdrHeicAvailable()) {
+        if (plasmashot::ui::hdrHeicAvailable()) {
             picker->findChild<QPushButton *>("plasmaSave")->click();
             QCOMPARE(exports.count(), 1);
             const auto request = qvariant_cast<EditorExport>(exports.back().front());
@@ -981,7 +981,7 @@ private slots:
             QCOMPARE(request.hdr.colorSpace(), QColorSpace(QColorSpace::SRgbLinear));
             QCOMPARE(request.hdr.pixelColor(1202, 47), portrait.hdr.pixelColor(0, 0));
             QCOMPARE(request.hdr.pixelColor(1201, 47).alpha(), 0);
-            const auto expected = hyprcapture::ui::sdrToHdr(wide.sdr.copy(799, 599, 1, 1), wide.referenceWhiteNits);
+            const auto expected = plasmashot::ui::sdrToHdr(wide.sdr.copy(799, 599, 1, 1), wide.referenceWhiteNits);
             QCOMPARE(request.hdr.pixelColor(1199, 899), expected.pixelColor(0, 0));
             session.complete("Retry");
         }
@@ -1032,7 +1032,7 @@ private slots:
         QCOMPARE(request.sdr, marked);
         QVERIFY(request.displays.isEmpty() && request.hdr.isNull());
         session.complete("Clipboard busy");
-        const bool heic = hyprcapture::ui::hdrHeicAvailable();
+        const bool heic = plasmashot::ui::hdrHeicAvailable();
         if (!heic) picker->findChild<QPushButton *>("plasmaContinueSdr")->click();
         auto *save = picker->findChild<QPushButton *>("plasmaSave");
         QTest::mouseClick(save, Qt::LeftButton);
@@ -1073,7 +1073,7 @@ private slots:
         QFETCH(bool, activeHdr);
         QTemporaryDir ocr;
         const auto marker = ocr.filePath("started");
-        const auto config = QDir(qEnvironmentVariable("XDG_CONFIG_HOME")).filePath("hyprcapture-plasma.ini");
+        const auto config = QDir(qEnvironmentVariable("XDG_CONFIG_HOME")).filePath("plasmashot.ini");
         {
             QSettings settings(config, QSettings::IniFormat);
             settings.beginGroup("OCR");
@@ -1089,7 +1089,7 @@ private slots:
         auto &wide = *std::ranges::find_if(input, [](const auto &f) { return f.name == "Wide"; });
         if (activeHdr) {
             wide.hdrOutput = true;
-            wide.hdr = hyprcapture::ui::sdrToHdr(wide.sdr, wide.referenceWhiteNits);
+            wide.hdr = plasmashot::ui::sdrToHdr(wide.sdr, wide.referenceWhiteNits);
         }
         QVERIFY(session.open(input));
         auto *picker = overlay("Wide");
@@ -1111,7 +1111,7 @@ private slots:
         QCOMPARE(exports.size(), 1);
         const auto request = qvariant_cast<EditorExport>(exports.back().front());
         QCOMPARE(request.displays.size(), set ? 2 : 0);
-        const bool keepHdr = set && activeHdr && hyprcapture::ui::hdrHeicAvailable();
+        const bool keepHdr = set && activeHdr && plasmashot::ui::hdrHeicAvailable();
         QCOMPARE(!request.hdr.isNull(), keepHdr);
         for (const auto &display : request.displays) {
             if (display.name == "Wide" && keepHdr) QCOMPARE(display.hdr, wide.hdr.convertToFormat(display.hdr.format()));
@@ -1222,13 +1222,13 @@ private slots:
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         const QString ocrPng = dir.filePath("ocr.png");
-        hyprcapture::OcrConfig config;
+        plasmashot::OcrConfig config;
         config.mode = "text_layer"; config.output = "json"; config.engine = "command";
         config.command = QStringLiteral(R"(sh -c 'cp "$1" "$2" && printf "%s" "$3"' crop {image} '%1' '{"text":"crop","poly":[[1,1],[12,1],[12,9],[1,9]]}')").arg(ocrPng).toStdString();
-        editor->setOcrConfig(config, hyprcapture::NotificationBackend::System);
+        editor->setOcrConfig(config, plasmashot::NotificationBackend::System);
         auto *ocr = editor->findChild<QAbstractButton *>("annotationLiveText");
-        auto *layer = editor->findChild<hyprcapture::ui::LiveTextLayer *>();
-        QSignalSpy recognized(layer, &hyprcapture::ui::LiveTextLayer::recognized);
+        auto *layer = editor->findChild<plasmashot::ui::LiveTextLayer *>();
+        QSignalSpy recognized(layer, &plasmashot::ui::LiveTextLayer::recognized);
         auto checkOcr = [&](QRect crop) {
             const auto previous = recognized.count();
             QTest::mouseClick(ocr, Qt::LeftButton);
@@ -1259,12 +1259,12 @@ private slots:
         const QImage smaller = marked.copy(relative);
         QCOMPARE(editor->resultImage(), smaller);
         checkOcr(contracted);
-        if (source->hdrOutput && !hyprcapture::ui::hdrHeicAvailable()) window->findChild<QPushButton *>("plasmaContinueSdr")->click();
+        if (source->hdrOutput && !plasmashot::ui::hdrHeicAvailable()) window->findChild<QPushButton *>("plasmaContinueSdr")->click();
         window->findChild<QPushButton *>("plasmaSave")->click();
         QCOMPARE(exports.count(), 1);
         const auto saved = qvariant_cast<EditorExport>(exports.back().front());
         QCOMPARE(saved.sdr, smaller);
-        if (!hdrMark.isNull() && hyprcapture::ui::hdrHeicAvailable()) QCOMPARE(saved.hdr, hdrMark.copy(relative));
+        if (!hdrMark.isNull() && plasmashot::ui::hdrHeicAvailable()) QCOMPARE(saved.hdr, hdrMark.copy(relative));
         session.complete("Retry");
         QTest::mouseClick(editor->findChild<QAbstractButton *>("annotationUndo"), Qt::LeftButton);
         QCOMPARE(editor->resultImage().convertToFormat(source->sdr.format()), source->sdr.copy(pixels(contracted)));
@@ -1286,7 +1286,7 @@ private slots:
     }
     void selectionGuides() {
         QFETCH(bool, enabled);
-        const QString config = QDir(qEnvironmentVariable("XDG_CONFIG_HOME")).filePath("hyprcapture-plasma.ini");
+        const QString config = QDir(qEnvironmentVariable("XDG_CONFIG_HOME")).filePath("plasmashot.ini");
         if (!enabled) {
             QVERIFY(QDir().mkpath(QFileInfo(config).absolutePath()));
             QFile file(config);
@@ -1323,7 +1323,7 @@ private slots:
         QCOMPARE(editor->resultImage().convertToFormat(wide->sdr.format()), wide->sdr.copy(QRect(first, QSize(70, 60))));
     }
     void ocrAvailability() {
-        const auto settingsPath = QDir(qEnvironmentVariable("XDG_CONFIG_HOME")).filePath("hyprcapture-plasma.ini");
+        const auto settingsPath = QDir(qEnvironmentVariable("XDG_CONFIG_HOME")).filePath("plasmashot.ini");
         QVERIFY(QDir().mkpath(QFileInfo(settingsPath).absolutePath()));
         const auto check = [&](const QByteArray &options, bool available, bool invalid) {
             if (!options.isEmpty()) {
@@ -1361,17 +1361,17 @@ private slots:
         QVERIFY(window);
         drag(window, {30, 20}, {330, 120});
         auto *editor = window->findChild<AnnotationEditor *>();
-        auto *layer = window->findChild<hyprcapture::ui::LiveTextLayer *>();
+        auto *layer = window->findChild<plasmashot::ui::LiveTextLayer *>();
         auto *ocr = window->findChild<QAbstractButton *>("annotationLiveText");
         QVERIFY(editor && layer && ocr);
-        hyprcapture::OcrConfig config;
+        plasmashot::OcrConfig config;
         config.mode = automatic ? "capture" : "text_layer";
         config.engine = "command";
         config.output = "json";
         config.command = R"(printf '%s%.0s' '{"text":"Guarded text","poly":[[1,1],[90,1],[90,20],[1,20]]}' {image})";
-        editor->setOcrConfig(config, hyprcapture::NotificationBackend::System);
-        QSignalSpy recognized(layer, &hyprcapture::ui::LiveTextLayer::recognized);
-        QSignalSpy feedback(layer, &hyprcapture::ui::LiveTextLayer::feedback);
+        editor->setOcrConfig(config, plasmashot::NotificationBackend::System);
+        QSignalSpy recognized(layer, &plasmashot::ui::LiveTextLayer::recognized);
+        QSignalSpy feedback(layer, &plasmashot::ui::LiveTextLayer::feedback);
         QSignalSpy copies(&session, &EditorSession::textCopyRequested);
         QSignalSpy exports(&session, &EditorSession::exportRequested);
         QSignalSpy finished(&session, &EditorSession::finished);
@@ -1407,15 +1407,15 @@ private slots:
         auto *window = overlay("Wide");
         drag(window, {30, 20}, {330, 120});
         auto *editor = window->findChild<AnnotationEditor *>();
-        auto *layer = editor->findChild<hyprcapture::ui::LiveTextLayer *>();
+        auto *layer = editor->findChild<plasmashot::ui::LiveTextLayer *>();
         auto *canvas = editor->findChild<QWidget *>("annotationCanvas");
         auto *ocr = editor->findChild<QAbstractButton *>("annotationLiveText");
         auto *save = editor->findChild<QPushButton *>("plasmaSave");
         QVERIFY(layer && canvas && ocr && save);
-        hyprcapture::OcrConfig config;
+        plasmashot::OcrConfig config;
         config.mode = "text_layer"; config.engine = "command"; config.output = "json";
         config.command = R"(unshare --user --map-current-user --net -- printf '%s%.0s' '{"text":"COPY NEXT","poly":[[10,10],[250,10],[250,38],[10,38]],"words":[{"text":"COPY","box":[10,10,110,38]},{"text":"NEXT","box":[180,10,250,38]}]}' {image})";
-        editor->setOcrConfig(config, hyprcapture::NotificationBackend::System);
+        editor->setOcrConfig(config, plasmashot::NotificationBackend::System);
         QImage blank(300, 100, QImage::Format_RGB32); blank.fill(Qt::white);
         editor->setImage(blank);
         const auto image = editor->resultImage();
@@ -1423,8 +1423,8 @@ private slots:
         save->setFocus();
         const auto preview = editor->canvasGeometry();
         const auto idle = canvas->grab(preview).toImage();
-        QSignalSpy recognized(layer, &hyprcapture::ui::LiveTextLayer::recognized);
-        QSignalSpy feedback(layer, &hyprcapture::ui::LiveTextLayer::feedback);
+        QSignalSpy recognized(layer, &plasmashot::ui::LiveTextLayer::recognized);
+        QSignalSpy feedback(layer, &plasmashot::ui::LiveTextLayer::feedback);
         QSignalSpy copies(&session, &EditorSession::textCopyRequested);
         QSignalSpy clipboard(QApplication::clipboard(), &QClipboard::dataChanged);
         // A window-level right-click, so Qt itself turns the press into the context menu event.
@@ -1974,7 +1974,7 @@ class NativeEditorTest : public QObject {
 private slots:
     void nativePreviewLifecycle() {
         auto *screen = QApplication::primaryScreen();
-        QCOMPARE(screen->name(), "HC-HDR-0");
+        QCOMPARE(screen->name(), "PS-HDR-0");
         QCOMPARE(screen->size(), QSize(384, 128));
         QImage sdr(screen->size(), QImage::Format_RGB32);
         sdr.fill(Qt::white);
@@ -1983,7 +1983,7 @@ private slots:
         hdr.fill(QColor::fromRgbF(4, 4, 4));
         EditorSession session;
         QVERIFY(session.open({{screen->name(), screen->geometry(), sdr, hdr, true, 220, {}}}));
-        auto *window = overlay("HC-HDR-0");
+        auto *window = overlay("PS-HDR-0");
         QVERIFY(window);
         auto *hint = window->findChild<QLabel *>();
         QVERIFY(hint);

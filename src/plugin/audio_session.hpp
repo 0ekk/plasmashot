@@ -8,7 +8,7 @@
 #include <thread>
 #include <vector>
 
-namespace hyprcapture {
+namespace plasmashot {
 // Owns an isolated capture process and its recovery files. All waits/muxing run
 // on the worker; the compositor only closes a pipe and polls small status events.
 class AudioSession {

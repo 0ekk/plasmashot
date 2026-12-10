@@ -151,7 +151,7 @@ inline int selfCheckReferencePatches() {
         const QImage frame = referenceFrame(control.highlight, control.srgbRed);
         const auto path = dir.filePath(QString::fromLatin1(control.name) + ".heic");
         QString error;
-        if (!hyprcapture::ui::saveHdrHeic(frame, path, &error)) {
+        if (!plasmashot::ui::saveHdrHeic(frame, path, &error)) {
             fprintf(stderr, "HEIC control %s: %s\n", control.name, qPrintable(error)); return 1;
         }
         const int result = inspectFile(path, 0, true);

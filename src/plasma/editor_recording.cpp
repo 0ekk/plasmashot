@@ -8,7 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 namespace {
 using audio::monotonicUs;
 
@@ -196,4 +196,4 @@ bool EditorRecording::receive(const ipc::Packet &packet) {
     }
     return false;
 }
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

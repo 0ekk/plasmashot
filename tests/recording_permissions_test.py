@@ -38,7 +38,7 @@ def observe(args, outputs, env):
                 process.kill()
                 process.wait()
 
-with SessionLockFixture() as lock, tempfile.TemporaryDirectory(prefix='hyprcapture-recording-permissions-') as folder:
+with SessionLockFixture() as lock, tempfile.TemporaryDirectory(prefix='plasmashot-recording-permissions-') as folder:
     root = Path(folder)
     root.chmod(0o755)
     source = root / 'source.mkv'

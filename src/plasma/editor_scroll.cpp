@@ -5,7 +5,7 @@
 #include <QColorSpace>
 #include <utility>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 using ui::ScrollStitcher;
 struct EditorScroll::Work {
     EditorFrame initial;
@@ -159,4 +159,4 @@ void EditorScroll::match(EditorFrame frame) {
         }, Qt::QueuedConnection);
     });
 }
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

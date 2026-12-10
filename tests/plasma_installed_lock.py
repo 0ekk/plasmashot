@@ -40,14 +40,14 @@ def run(home, prefix, grace_plugin, acquiring=False):
                QT_QPA_PLATFORMTHEME='generic', LIBGL_ALWAYS_SOFTWARE='1', TMPDIR=str(home.parent))
     if grace_plugin:
         env['QT_PLUGIN_PATH'] = str(grace_plugin) + os.pathsep + env['QT_PLUGIN_PATH']
-    editor = (prefix / 'bin/hyprcapture-plasma').resolve(strict=True)
+    editor = (prefix / 'bin/plasmashot').resolve(strict=True)
     screenshots = home / 'Pictures/Screenshots'
     screenshots.mkdir(parents=True)
     previous = screenshots / 'previous.png'
     previous.write_bytes(b'unchanged')
 
     command = ['dbus-run-session', '--config-file=' + str(config), '--', 'kwin_wayland', '--virtual',
-               '--socket', 'hc-installed-lock', '--width', '640', '--height', '480', '--no-global-shortcuts', '--no-kactivities']
+               '--socket', 'ps-installed-lock', '--width', '640', '--height', '480', '--no-global-shortcuts', '--no-kactivities']
     with (home / 'kwin.log').open('w') as log:
         group = subprocess.Popen(command, cwd=home, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         try:
@@ -55,7 +55,7 @@ def run(home, prefix, grace_plugin, acquiring=False):
             bus = dbus.bus.BusConnection(address, mainloop=DBusGMainLoop())
             locker_name = 'org.freedesktop.ScreenSaver'
             wait_for(lambda: bus.name_has_owner('org.kde.KWin') and bus.name_has_owner(locker_name) and
-                     (runtime / 'hc-installed-lock').is_socket(), 'the private locker')
+                     (runtime / 'ps-installed-lock').is_socket(), 'the private locker')
             daemon = dbus.Interface(bus.get_object('org.freedesktop.DBus', '/org/freedesktop/DBus'), 'org.freedesktop.DBus')
             kwin = int(daemon.GetConnectionUnixProcessID('org.kde.KWin'))
             if os.getpgid(kwin) != group.pid or daemon.GetConnectionUnixProcessID(locker_name) != kwin:
@@ -75,8 +75,8 @@ def run(home, prefix, grace_plugin, acquiring=False):
                 return [state for state, _ in events] == expected
 
             effects = dbus.Interface(bus.get_object('org.kde.KWin', '/Effects'), 'org.kde.kwin.Effects')
-            wait_for(lambda: effects.isEffectLoaded('hyprcapture_plasma_effect'), 'the installed effect')
-            capture = dbus.Interface(bus.get_object('org.kde.KWin', '/org/hyprcapture/Plasma'), 'org.hyprcapture.Plasma1')
+            wait_for(lambda: effects.isEffectLoaded('plasmashot_effect'), 'the installed effect')
+            capture = dbus.Interface(bus.get_object('org.kde.KWin', '/org/plasmashot/Plasma'), 'org.plasmashot.Plasma1')
             children = Path(f'/proc/{kwin}/task/{kwin}/children')
             def editors():
                 return [int(pid) for pid in children.read_text().split() if Path(f'/proc/{pid}/exe').resolve() == editor]
@@ -141,7 +141,7 @@ def run(home, prefix, grace_plugin, acquiring=False):
                 return True
             wait_for(locked_rejection, 'KWin to explicitly reject capture because the screen is locked')
             if grace_plugin:
-                if not effects.loadEffect('hyprcapture_grace_activity'):
+                if not effects.loadEffect('plasmashot_grace_activity'):
                     raise RuntimeError('Could not load the private pointer fixture')
                 wait_for(lambda: observed(['about-to-lock', 'locked', 'unlocked']), 'idle grace cancellation')
                 if locker.GetActive() or editors() or capture.Start(timeout=8):
@@ -179,11 +179,11 @@ def run(home, prefix, grace_plugin, acquiring=False):
 if __name__ == '__main__':
     if len(sys.argv) > 2:
         raise SystemExit('Usage: plasma_installed_lock.py [--acquiring | IDLE_GRACE_PLUGIN_ROOT]')
-    prefix = os.environ.get('HC_PLASMA_TEST_PREFIX')
+    prefix = os.environ.get('PS_PLASMA_TEST_PREFIX')
     if not prefix:
-        print('SKIP: set HC_PLASMA_TEST_PREFIX to a staged Plasma installation')
+        print('SKIP: set PS_PLASMA_TEST_PREFIX to a staged Plasma installation')
         raise SystemExit(77)
-    with tempfile.TemporaryDirectory(prefix='hc-installed-lock-') as directory:
+    with tempfile.TemporaryDirectory(prefix='ps-installed-lock-') as directory:
         acquiring = sys.argv[1:] == ['--acquiring']
         plugin = Path(sys.argv[1]).resolve(strict=True) if len(sys.argv) == 2 and not acquiring else None
         run(Path(directory), Path(prefix).resolve(strict=True), plugin, acquiring)

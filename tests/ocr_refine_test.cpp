@@ -5,7 +5,7 @@
 #include <limits>
 #include <nlohmann/json.hpp>
 
-using namespace hyprcapture;
+using namespace plasmashot;
 namespace {
 std::vector<OcrPoint> box(double x0,double y0,double x1,double y1) {
     return {{x0,y0},{x1,y0},{x1,y1},{x0,y1}};

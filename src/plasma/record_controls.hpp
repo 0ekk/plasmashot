@@ -7,7 +7,7 @@
 class QLabel;
 class QPushButton;
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 class RecordControls final : public QWidget {
     Q_OBJECT
 public:
@@ -26,4 +26,4 @@ private:
     QPushButton *m_stop, *m_cancel;
     std::function<CaptureDefaults()> m_choices;
 };
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

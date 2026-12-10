@@ -8,7 +8,7 @@
 #include <functional>
 #include <memory>
 class QWindow;
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 // Use the same parent clip as before unless a consumer supplies a smaller one.
 inline QRect hdrBackdropVisibleRect(const QRect &destination, const QRect &parent, const std::optional<QRect> &clip = std::nullopt) {
   const auto visible = destination.intersected(parent);
@@ -49,7 +49,7 @@ public:
   bool ready() const;
   // Pending PQ requests complete after globals/description events arrive.
   void setReadyCallback(std::function<void(bool)> callback);
-#ifdef HYPRCAPTURE_HDR_TESTING
+#ifdef PLASMASHOT_HDR_TESTING
   static unsigned globalsRequestsForTest();
   void setReadyForTest(bool ready);
   static std::unique_ptr<HdrBackdrop> unavailableForTest(QWindow *parent);
@@ -63,4 +63,4 @@ private:
 QImage hdrRoundedPq10(const QImage &pq, const QSize &destination, qreal radius);
 QImage hdrToPq10(const QImage &image, float *peakNits = nullptr,
                  float referenceNits = 203, const QPoint &origin = {});
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

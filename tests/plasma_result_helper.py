@@ -54,7 +54,7 @@ def run(binary, screens, root):
            'XDG_RUNTIME_DIR': str(root), 'QT_QPA_PLATFORM': 'offscreen:configfile=' + screens,
            'DBUS_SESSION_BUS_ADDRESS': 'unix:path=' + str(root / 'no-bus'),
            'DBUS_SYSTEM_BUS_ADDRESS': 'unix:path=' + str(root / 'no-bus')}
-    settings = root / 'hyprcapture-plasma.ini'
+    settings = root / 'plasmashot.ini'
     with os.fdopen(os.memfd_create('result-pixel', os.MFD_ALLOW_SEALING), 'wb', buffering=0) as image:
         image.write(png)
         fcntl.fcntl(image, fcntl.F_ADD_SEALS, fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL)
@@ -105,8 +105,8 @@ def run(binary, screens, root):
         with helper(binary, env, -1, path=path, thumbnail=False, notify=True) as (result, guard):
             wait_for(lambda: daemon.acknowledged)
             [(app, _, icon, title, body, actions, hints, timeout)] = daemon.acknowledged
-            assert (app, icon, title, body) == ('HyprCapture', 'camera-photo', 'Screenshot saved', '&lt;capture&gt;&amp;.png')
-            assert not actions and hints == {'desktop-entry': 'org.hyprcapture.Plasma', 'transient': True} and timeout > 0
+            assert (app, icon, title, body) == ('PlasmaShot', 'camera-photo', 'Screenshot saved', '&lt;capture&gt;&amp;.png')
+            assert not actions and hints == {'desktop-entry': 'org.plasmashot.Plasma', 'transient': True} and timeout > 0
             guard.close()
             assert result.wait(timeout=3) == 0
             wait_for(lambda: daemon.closed == [1])

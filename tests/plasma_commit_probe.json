@@ -1,7 +1,7 @@
 {
     "KPlugin": {
-        "Id": "hyprcapture_commit_probe",
-        "Name": "HyprCapture private publication test",
+        "Id": "plasmashot_commit_probe",
+        "Name": "PlasmaShot private publication test",
         "EnabledByDefault": false
     }
 }

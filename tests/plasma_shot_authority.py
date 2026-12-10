@@ -15,9 +15,9 @@ from pathlib import Path
 def exercise(home):
     import dbus
 
-    assert os.environ['WAYLAND_DISPLAY'] == 'hc-shot-auth' and Path(os.environ['XDG_RUNTIME_DIR']) == home / 'run'
+    assert os.environ['WAYLAND_DISPLAY'] == 'ps-shot-auth' and Path(os.environ['XDG_RUNTIME_DIR']) == home / 'run'
     bus = dbus.SessionBus()
-    capture = dbus.Interface(bus.get_object('org.kde.KWin', '/org/hyprcapture/Plasma'), 'org.hyprcapture.Plasma1')
+    capture = dbus.Interface(bus.get_object('org.kde.KWin', '/org/plasmashot/Plasma'), 'org.plasmashot.Plasma1')
     locker = dbus.Interface(bus.get_object('org.freedesktop.ScreenSaver', '/ScreenSaver'), 'org.freedesktop.ScreenSaver')
     assert not locker.GetActive()
 
@@ -43,7 +43,7 @@ def exercise(home):
         assert shot(a, 'quick') == invalid
         pending = pool.submit(shot, a)
         deadline = time.monotonic() + 5
-        while not any(Path(f'/proc/{p}/exe').resolve().name == 'hyprcapture-plasma' for p in children.read_text().split()):
+        while not any(Path(f'/proc/{p}/exe').resolve().name == 'plasmashot' for p in children.read_text().split()):
             assert not pending.done() and time.monotonic() < deadline, 'Did not observe pending picker'
             time.sleep(.01)
         assert not pending.done()
@@ -80,7 +80,7 @@ def exercise(home):
 
 
 def run(plugins):
-    with tempfile.TemporaryDirectory(prefix='hc-shot-auth-') as name:
+    with tempfile.TemporaryDirectory(prefix='ps-shot-auth-') as name:
         home = Path(name)
         (home / 'run').mkdir(mode=0o700)
         config = home / 'bus.conf'
@@ -91,7 +91,7 @@ def run(plugins):
                'XDG_SESSION_TYPE': 'wayland', 'XDG_CURRENT_DESKTOP': 'KDE', 'QT_PLUGIN_PATH': str(plugins),
                'DBUS_SYSTEM_BUS_ADDRESS': 'unix:path=' + str(home / 'no-system-bus'), 'LIBGL_ALWAYS_SOFTWARE': '1'}
         client = shlex.join([sys.executable, '-I', str(Path(__file__).resolve()), '--private'])
-        result = subprocess.run(['dbus-run-session', '--config-file=' + str(config), '--', 'kwin_wayland', '--virtual', '--socket', 'hc-shot-auth',
+        result = subprocess.run(['dbus-run-session', '--config-file=' + str(config), '--', 'kwin_wayland', '--virtual', '--socket', 'ps-shot-auth',
                                  '--no-kactivities', '--no-global-shortcuts', '--exit-with-session', client],
                                 env=env, cwd=home, capture_output=True, text=True, timeout=45, check=False)
         assert result.returncode == 0 and (home / 'passed').exists(), result.stderr

@@ -12,8 +12,8 @@
 #include <QJsonObject>
 #include <cmath>
 
-using namespace hyprcapture;
-using hyprcapture::ui::LiveTextLayout;
+using namespace plasmashot;
+using plasmashot::ui::LiveTextLayout;
 namespace {
 OcrResult line(std::string text,double width,double top,double height=10,double left=0,double degrees=0) {
     OcrResult out; out.text=std::move(text);

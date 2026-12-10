@@ -4,10 +4,10 @@ from pathlib import Path
 
 # Setting, launch environment, expected catalog. Each case gets its own HOME, bus and KWin.
 CASES = {
-    "explicit-over-environment": ("de_DE", {"HYPRCAPTURE_LANGUAGE": "fr"}, "de"),
-    "inherited-environment": (None, {"HYPRCAPTURE_LANGUAGE": "es_MX"}, "es"),
+    "explicit-over-environment": ("de_DE", {"PLASMASHOT_LANGUAGE": "fr"}, "de"),
+    "inherited-environment": (None, {"PLASMASHOT_LANGUAGE": "es_MX"}, "es"),
     "system-locale": ("auto", {"LANG": "zh_CN.UTF-8"}, "zh_CN"),
-    "unknown-fallback": ("not-a-language", {"HYPRCAPTURE_LANGUAGE": "de"}, "en"),
+    "unknown-fallback": ("not-a-language", {"PLASMASHOT_LANGUAGE": "de"}, "en"),
     **{lang: (lang, {}, lang) for lang in ("en", "fr", "ja", "ko", "zh_TW")},
 }
 
@@ -27,7 +27,7 @@ LABELS = {
 def check(case, config, launch, button, until, bus):
     setting, _, lang = CASES[case]
     if setting is not None:
-        (config / "hyprcapture-plasma.ini").write_text(f"[Capture]\nlanguage={setting}\n")
+        (config / "plasmashot.ini").write_text(f"[Capture]\nlanguage={setting}\n")
     launch()
 
     def find(name):
@@ -43,8 +43,8 @@ def check(case, config, launch, button, until, bus):
         raise RuntimeError(f"{case}: picker does not belong to a private editor")
     picker_text = picker.get_name()
     if lang == "de":
-        capture = bus.get_object("org.kde.KWin", "/org/hyprcapture/Plasma")
-        reply = capture.Start(dbus_interface="org.hyprcapture.Plasma1", timeout=5)
+        capture = bus.get_object("org.kde.KWin", "/org/plasmashot/Plasma")
+        reply = capture.Start(dbus_interface="org.plasmashot.Plasma1", timeout=5)
         picker = find("plasmaCaptureDisplay")
         if picker.get_process_id() != pid or picker.get_name() != picker_text:
             raise RuntimeError(f"{case}: duplicate Start replaced the open picker")

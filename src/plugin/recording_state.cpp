@@ -16,7 +16,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 
 using Json = nlohmann::ordered_json;
@@ -60,13 +60,13 @@ std::filesystem::path runtimeDirectory() {
     if (const char* xdgRuntime = std::getenv("XDG_RUNTIME_DIR"); xdgRuntime && *xdgRuntime) {
         const std::filesystem::path base(xdgRuntime);
         if (base.is_absolute() && directoryOwnedByUser(base)) {
-            const auto directory = base / "hyprcapture";
+            const auto directory = base / "plasmashot";
             if (ensurePrivateDirectory(directory))
                 return directory;
         }
     }
 
-    const auto directoryName = "hyprcapture-" + std::to_string(static_cast<unsigned long long>(geteuid()));
+    const auto directoryName = "plasmashot-" + std::to_string(static_cast<unsigned long long>(geteuid()));
     for (const auto& base : {std::filesystem::path{"/dev/shm"}, std::filesystem::path{"/tmp"}}) {
         const auto directory = base / directoryName;
         if (ensurePrivateDirectory(directory))
@@ -407,4 +407,4 @@ void RecordingStateServer::run() {
     }
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

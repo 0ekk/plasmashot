@@ -38,7 +38,7 @@
 #include <utility>
 #include <vector>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 namespace {
 class NewFolderDialog final : public QFileDialog {
 public:
@@ -245,7 +245,7 @@ struct EditorSession::Impl {
                 each->setAccessibleName(each->text());
                 each->setEnabled(session.displaySetSupported);
                 each->setToolTip(session.displaySetSupported ? tr("Edit this display and save one image per display") :
-                                                               tr("Reload the updated HyprCapture effect to save one image per display."));
+                                                               tr("Reload the updated PlasmaShot effect to save one image per display."));
                 box->addWidget(each);
                 connect(each, &QPushButton::clicked, this, [scope] { scope(FullscreenScope::PerMonitor); });
             }
@@ -1293,7 +1293,7 @@ struct EditorSession::Impl {
     explicit Impl(EditorSession &owner) : owner(owner) {
         ocr.mode = "text_layer";
         const QDir config(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
-        QSettings settings(config.filePath(QStringLiteral("hyprcapture-plasma.ini")), QSettings::IniFormat);
+        QSettings settings(config.filePath(QStringLiteral("plasmashot.ini")), QSettings::IniFormat);
         settings.beginGroup(QStringLiteral("Capture"));
         selectionGuides = settings.value("selection_guides", true).toBool();
         fusion = settings.value("fusion_mode", true).toBool();
@@ -1310,11 +1310,11 @@ struct EditorSession::Impl {
         for (const auto &key : settings.childKeys()) {
             std::string error;
             if (!setOcrConfigValue(ocr, key.toStdString(), settings.value(key).toString().toStdString(), error)) {
-                ocrError = tr("Invalid OCR configuration in hyprcapture-plasma.ini: %1").arg(QString::fromStdString(error));
+                ocrError = tr("Invalid OCR configuration in plasmashot.ini: %1").arg(QString::fromStdString(error));
                 break;
             }
         }
-        if (settings.status() != QSettings::NoError) ocrError = tr("Could not read hyprcapture-plasma.ini.");
+        if (settings.status() != QSettings::NoError) ocrError = tr("Could not read plasmashot.ini.");
         if (!ocrError.isEmpty()) ocr.mode = "off";
     }
     EditorSession &owner;
@@ -1518,4 +1518,4 @@ void EditorSession::cancel() {
     for (auto &window : d->windows) { window->setEnabled(false); window->hide(); }
     Q_EMIT finished();
 }
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

@@ -16,7 +16,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-namespace hyprcapture::plasma::ipc {
+namespace plasmashot::plasma::ipc {
 namespace {
 constexpr qsizetype metadataLimit = 8192;
 constexpr int seals = F_SEAL_WRITE | F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL;
@@ -133,7 +133,7 @@ std::optional<Packet> receive(int channel, bool allowHeic) {
 QDBusUnixFileDescriptor seal(QByteArrayView bytes) {
     if (bytes.isEmpty() || bytes.size() > maxBytes) return {};
     QDBusUnixFileDescriptor fd;
-    fd.giveFileDescriptor(memfd_create("hyprcapture-plasma", MFD_CLOEXEC | MFD_ALLOW_SEALING));
+    fd.giveFileDescriptor(memfd_create("plasmashot", MFD_CLOEXEC | MFD_ALLOW_SEALING));
     if (!fd.isValid()) return {};
     while (!bytes.empty()) {
         const auto n = write(fd.fileDescriptor(), bytes.data(), bytes.size());
@@ -244,4 +244,4 @@ bool decodeFrame(const Packet &packet, EditorFrame &frame, qsizetype &remainingB
     remainingBytes -= total;
     return true;
 }
-} // namespace hyprcapture::plasma::ipc
+} // namespace plasmashot::plasma::ipc

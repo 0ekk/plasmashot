@@ -24,7 +24,7 @@ if __name__ == '__main__':
     if not all(shutil.which(p, path=os.defpath) for p in ('qdbus6', 'kwin_wayland', 'dbus-run-session', 'timeout')):
         sys.exit(77)
     plugins = str(Path(sys.argv[1]).resolve(strict=True))
-    with tempfile.TemporaryDirectory(prefix='hc-cursor-', dir='/tmp') as root:
+    with tempfile.TemporaryDirectory(prefix='ps-cursor-', dir='/tmp') as root:
         home = Path(root)
         (home / 'runtime').mkdir(mode=0o700)
         (home / 'config').mkdir()
@@ -36,11 +36,11 @@ if __name__ == '__main__':
             'DBUS_SYSTEM_BUS_ADDRESS': 'unix:path=' + root + '/no-system', 'XDG_CURRENT_DESKTOP': 'KDE',
             'XDG_SESSION_TYPE': 'wayland', 'QT_PLUGIN_PATH': plugins, 'QT_FORCE_STDERR_LOGGING': '1',
         }
-        client = 'qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect hyprcapture_cursor_probe'
-        cmd = ['dbus-run-session', '--', 'timeout', '-k', '2s', '20s', 'kwin_wayland', '--virtual', '--socket', 'hc-cursor',
+        client = 'qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect plasmashot_cursor_probe'
+        cmd = ['dbus-run-session', '--', 'timeout', '-k', '2s', '20s', 'kwin_wayland', '--virtual', '--socket', 'ps-cursor',
                '--width', '320', '--height', '240', '--output-count', '2', '--no-global-shortcuts', '--no-kactivities', '--exit-with-session', client]
         result = subprocess.run(cmd, env=env, cwd=root, text=True, capture_output=True, timeout=28, check=False)
-        markers = [line for line in result.stderr.splitlines() if 'HC_CURSOR_GRID_OK:' in line]
+        markers = [line for line in result.stderr.splitlines() if 'PS_CURSOR_GRID_OK:' in line]
         if result.returncode or result.stdout.strip() != 'true' or len(markers) != 1:
             sys.exit(result.stdout + result.stderr)
         print(markers[0])

@@ -44,7 +44,7 @@ extern "C" int pthread_create(pthread_t* thread, const pthread_attr_t* attribute
 }
 
 int main() {
-    using namespace hyprcapture;
+    using namespace plasmashot;
     WindowStreamSender sender({.socketPath = ""});
     assert(completedWorkers.load() == 1); // Ensure the schedule was exercised.
     assert(sender.state() == WindowStreamSenderState::Disconnected);

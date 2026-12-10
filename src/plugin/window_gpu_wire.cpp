@@ -5,7 +5,7 @@
 #include <cstring>
 #include <limits>
 
-namespace hyprcapture::gpuwire {
+namespace plasmashot::gpuwire {
 namespace {
 constexpr std::uint32_t PREMULT = 1, FLIP = 2, SHADOW = 4, KNOWN = 7;
 void err(Error* out, Error value) { if (out) *out = value; }
@@ -75,4 +75,4 @@ bool decode(const std::uint8_t* b,std::size_t n,Frame& f,Error* e){if(n!=HCGF_BY
 
 bool encode(const Release& r,std::array<std::uint8_t,HCGR_BYTES>& out,Error*e){if(!r.sequence||!r.geometryEpoch){err(e,Error::ZeroLineage);return false;}out.fill(0);std::memcpy(out.data(),"HCGR",4);u16(out.data()+4,1);u16(out.data()+6,HCGR_BYTES);u64(out.data()+8,r.sequence);u64(out.data()+16,r.geometryEpoch);return true;}
 bool decode(const std::uint8_t*b,std::size_t n,Release&r,Error*e){if(n!=HCGR_BYTES){err(e,Error::Length);return false;}if(std::memcmp(b,"HCGR",4)){err(e,Error::Magic);return false;}if(r16(b+4)!=1){err(e,Error::Version);return false;}if(r16(b+6)!=HCGR_BYTES){err(e,Error::HeaderLength);return false;}if(r32(b+24)||r64(b+8)==0||r64(b+16)==0){err(e,r32(b+24)?Error::Reserved:Error::ZeroLineage);return false;}r={r64(b+8),r64(b+16)};return true;}
-} // namespace hyprcapture::gpuwire
+} // namespace plasmashot::gpuwire

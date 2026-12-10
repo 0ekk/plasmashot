@@ -6,13 +6,13 @@
 #include <cassert>
 
 int main(int argc, char **argv) {
-    using namespace hyprcapture::plasma;
+    using namespace plasmashot::plasma;
     QTemporaryDir config;
     assert(config.isValid());
     qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
-    qputenv("HYPRCAPTURE_LANGUAGE", "zh-Hant-HK");
+    qputenv("PLASMASHOT_LANGUAGE", "zh-Hant-HK");
     QCoreApplication app(argc, argv);
-    QSettings settings(config.filePath("hyprcapture-plasma.ini"), QSettings::IniFormat);
+    QSettings settings(config.filePath("plasmashot.ini"), QSettings::IniFormat);
     auto setLanguage = [&](const char *locale) {
         settings.setValue("Capture/language", locale);
         settings.sync();

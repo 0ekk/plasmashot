@@ -18,7 +18,7 @@
 #include <set>
 #include <thread>
 #include <vector>
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
 #include "color-management-client.h"
 #include "linux-dmabuf-client.h"
 #include "presentation-time-client.h"
@@ -29,7 +29,7 @@
 #include <unistd.h>
 #include <wayland-client.h>
 #endif
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 HdrPresentationLuminances hdrPresentationLuminances(bool fp16, float peak,
                                                    float reference) {
   if (!std::isfinite(reference) || reference <= 0) reference = 203;
@@ -38,7 +38,7 @@ HdrPresentationLuminances hdrPresentationLuminances(bool fp16, float peak,
   return {fp16 ? 80U : 10000U, ref,
           uint32_t(std::clamp(std::ceil(std::max(peak, float(ref))), 1.F, 10000.F))};
 }
-#ifdef HYPRCAPTURE_HDR_TESTING
+#ifdef PLASMASHOT_HDR_TESTING
 static unsigned globalsRequests = 0;
 unsigned HdrBackdrop::globalsRequestsForTest() { return globalsRequests; }
 #endif
@@ -153,7 +153,7 @@ QImage hdrRoundedPq10(const QImage &pq, const QSize &destination, qreal radius) 
   }
   return out;
 }
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
 namespace {
 struct NativeGlobals;
 struct NativeBuffer {
@@ -383,7 +383,7 @@ struct NativeGlobals : std::enable_shared_from_this<NativeGlobals> {
                                [](const auto &m) {
                                  return m.first == WL_SHM_FORMAT_ABGR16161616F;
                                }) &&
-           qEnvironmentVariable("HYPRCAPTURE_HDR_DMABUF") != "0";
+           qEnvironmentVariable("PLASMASHOT_HDR_DMABUF") != "0";
   }
   wp_image_description_v1 *description(bool fp16, float peak, float reference) {
     const auto levels = hdrPresentationLuminances(fp16, peak, reference);
@@ -499,7 +499,7 @@ struct NativeGlobals : std::enable_shared_from_this<NativeGlobals> {
       timer->deleteLater();
   }
   static std::shared_ptr<NativeGlobals> get() {
-#ifdef HYPRCAPTURE_HDR_TESTING
+#ifdef PLASMASHOT_HDR_TESTING
     ++globalsRequests;
 #endif
     static std::weak_ptr<NativeGlobals> cached;
@@ -522,7 +522,7 @@ struct NativeGlobals : std::enable_shared_from_this<NativeGlobals> {
     wl_registry_add_listener(c->registry, &l, c.get());
     c->awaitGlobals();
     c->timer = new QTimer(QCoreApplication::instance());
-    c->timer->setObjectName("hyprcaptureHdrDrain");
+    c->timer->setObjectName("plasmashotHdrDrain");
     c->timer->setInterval(4);
     const std::weak_ptr<NativeGlobals> weak = c;
     QObject::connect(c->timer, &QTimer::timeout, c->timer, [weak] {
@@ -542,10 +542,10 @@ struct NativeGlobals : std::enable_shared_from_this<NativeGlobals> {
 #endif
 struct HdrBackdrop::Impl {
   std::function<void(bool)> completed;
-#ifdef HYPRCAPTURE_HDR_TESTING
+#ifdef PLASMASHOT_HDR_TESTING
   bool testReady = false;
 #endif
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
   std::shared_ptr<NativeGlobals> globals;
   wl_surface *surface = nullptr;
   uint64_t surfaceIdentity = 0, stackedAboveIdentity = 0;
@@ -737,7 +737,7 @@ struct HdrBackdrop::Impl {
 };
 std::shared_ptr<void> HdrBackdrop::prewarm() {
   HdrUpload::prewarm();
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
   auto g = NativeGlobals::get();
   if (g) {
     g->prewarming = true;
@@ -749,7 +749,7 @@ std::shared_ptr<void> HdrBackdrop::prewarm() {
 #endif
 }
 bool HdrBackdrop::fp16Available() {
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
   auto g = NativeGlobals::get();
   return g && g->fp16();
 #else
@@ -758,7 +758,7 @@ bool HdrBackdrop::fp16Available() {
 }
 HdrBackdrop::HdrBackdrop(QWindow *parent, bool aboveParent, bool synchronized)
     : m(std::make_unique<Impl>()) {
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
   if (!parent)
     return;
   m->globals = NativeGlobals::get();
@@ -773,7 +773,7 @@ HdrBackdrop::HdrBackdrop(QWindow *parent, bool aboveParent, bool synchronized)
 }
 HdrBackdrop::~HdrBackdrop() = default;
 void HdrBackdrop::traceParentFrame(QWindow* parent) {
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
   if (!timingEnabled() || !parent) return;
   auto g = NativeGlobals::get();
   if (!g || g->closed || !g->globalsReady || !g->presentation) return;
@@ -806,15 +806,15 @@ void HdrBackdrop::traceParentFrame(QWindow* parent) {
 void HdrBackdrop::setReadyCallback(std::function<void(bool)> callback) {
   m->completed = std::move(callback);
 }
-#ifdef HYPRCAPTURE_HDR_TESTING
+#ifdef PLASMASHOT_HDR_TESTING
 void HdrBackdrop::setReadyForTest(bool ready) { m->testReady = ready; }
 std::unique_ptr<HdrBackdrop> HdrBackdrop::unavailableForTest(QWindow *parent) {
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
   auto backdrop = std::make_unique<HdrBackdrop>(nullptr);
   auto g = std::make_shared<NativeGlobals>();
   g->globalsReady = true; // registry completed without color-management support
   g->timer = new QTimer(QCoreApplication::instance());
-  g->timer->setObjectName("hyprcaptureHdrDrain");
+  g->timer->setObjectName("plasmashotHdrDrain");
   g->timer->setInterval(4);
   backdrop->m->globals = std::move(g);
   backdrop->m->parent = parent;
@@ -826,11 +826,11 @@ std::unique_ptr<HdrBackdrop> HdrBackdrop::unavailableForTest(QWindow *parent) {
 }
 #endif
 bool HdrBackdrop::ready() const {
-#ifdef HYPRCAPTURE_HDR_TESTING
+#ifdef PLASMASHOT_HDR_TESTING
   if (m->testReady)
     return true;
 #endif
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
   return m->surface && m->buffer && m->descriptionReady && m->globals &&
          !m->globals->closed;
 #else
@@ -839,7 +839,7 @@ bool HdrBackdrop::ready() const {
 }
 bool HdrBackdrop::setPreparedImage(
     const std::shared_ptr<const HdrGpuFrame> &frame, const QRect &destination) {
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
   m->pending = {};
   const auto fail = [&] {
     m->descriptionReady = false;
@@ -960,7 +960,7 @@ bool HdrBackdrop::setPreparedImage(
 }
 bool HdrBackdrop::setImage(const QImage &image, const QRect &destination,
                            float reference, qreal cornerRadius) {
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
   if (!m->globals)
     return false;
 #else
@@ -972,7 +972,7 @@ bool HdrBackdrop::setImage(const QImage &image, const QRect &destination,
 }
 bool HdrBackdrop::setPqImage(const QImage &pq, const QRect &destination,
                              float peak, float reference, std::optional<QRegion> damage) {
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
   ScopedUiTiming timing("hdr.pq_submit");
   m->pending = {};
   const auto fail = [&] {
@@ -1045,7 +1045,7 @@ bool HdrBackdrop::setPqImage(const QImage &pq, const QRect &destination,
 #endif
 }
 void HdrBackdrop::setGeometry(const QRect &destination) {
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
   if (destination.isValid() && m->pending)
     m->pendingDestination = destination;
   // A child can already exist while its first color description and buffer are pending.
@@ -1073,7 +1073,7 @@ void HdrBackdrop::setGeometry(const QRect &destination) {
 #endif
 }
 void HdrBackdrop::setClipRect(std::optional<QRect> clip) {
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
   if (clip == m->clipRect)
     return;
   m->clipRect = std::move(clip);
@@ -1081,7 +1081,7 @@ void HdrBackdrop::setClipRect(std::optional<QRect> clip) {
 #endif
 }
 void HdrBackdrop::stackAbove(const HdrBackdrop& lower) {
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
   if (!m->surface || !m->subsurface || !lower.m->surface || m->parent != lower.m->parent ||
       m->globals != lower.m->globals || m->globals->closed || m->stackedAboveIdentity == lower.m->surfaceIdentity) return;
   wl_subsurface_place_above(m->subsurface, lower.m->surface);
@@ -1089,7 +1089,7 @@ void HdrBackdrop::stackAbove(const HdrBackdrop& lower) {
 #endif
 }
 void HdrBackdrop::setVisible(bool visible) {
-#ifdef HYPRCAPTURE_HDR_WAYLAND
+#ifdef PLASMASHOT_HDR_WAYLAND
   m->requestedVisible = visible;
   // A fully clipped child must stay detached even when its parent is visible.
   const bool shown = visible && (!m->clipRect || !m->clippedDestination.isEmpty());
@@ -1099,4 +1099,4 @@ void HdrBackdrop::setVisible(bool visible) {
   m->attach();
 #endif
 }
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

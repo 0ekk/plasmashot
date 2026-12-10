@@ -21,15 +21,15 @@ The virtual-pointer test driver also needed correction: Hyprland's `axis` reques
 
 ## Reproduction
 
-Use the isolated compositor prerequisites in [README.md](README.md), including the 800 x 600 fixture rule. Build `hyprcapture-scroll-live-test` and, when GTK 3 development files are available, `hyprcapture-scroll-gtk-fixture`. Compile the corrected `tests/scroll_native_input.c` as documented there. With the candidate plugin loaded only into that isolated compositor:
+Use the isolated compositor prerequisites in [README.md](README.md), including the 800 x 600 fixture rule. Build `plasmashot-scroll-live-test` and, when GTK 3 development files are available, `plasmashot-scroll-gtk-fixture`. Compile the corrected `tests/scroll_native_input.c` as documented there. With the candidate plugin loaded only into that isolated compositor:
 
 ```sh
-HYPRCAPTURE_SCROLL_LIVE_TEST=1 QT_QPA_PLATFORM=wayland \
-HYPRCAPTURE_SCROLL_NATIVE_INPUT=/absolute/path/to/scroll-native-input \
-HYPRCAPTURE_SCROLL_NATIVE_FINGER=1 \
-HYPRCAPTURE_SCROLL_GTK_FIXTURE="$PWD/build-scroll/test-ui/hyprcapture-scroll-gtk-fixture" \
-  build-scroll/test-ui/hyprcapture-scroll-live-test /tmp/gtk-scroll-result
-# Also set HYPRCAPTURE_SCROLL_WINDOW=1 and HYPRCAPTURE_SCROLL_POINTER_MOTION=1
+PLASMASHOT_SCROLL_LIVE_TEST=1 QT_QPA_PLATFORM=wayland \
+PLASMASHOT_SCROLL_NATIVE_INPUT=/absolute/path/to/scroll-native-input \
+PLASMASHOT_SCROLL_NATIVE_FINGER=1 \
+PLASMASHOT_SCROLL_GTK_FIXTURE="$PWD/build-scroll/test-ui/plasmashot-scroll-gtk-fixture" \
+  build-scroll/test-ui/plasmashot-scroll-live-test /tmp/gtk-scroll-result
+# Also set PLASMASHOT_SCROLL_WINDOW=1 and PLASMASHOT_SCROLL_POINTER_MOTION=1
 # for the window/pointer-motion case. GTK is an optional test dependency only.
 ```
 

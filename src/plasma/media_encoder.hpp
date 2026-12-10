@@ -6,8 +6,8 @@
 #include <string>
 #include <stop_token>
 
-namespace hyprcapture { struct CaptureDefaults; }
-namespace hyprcapture::plasma {
+namespace plasmashot { struct CaptureDefaults; }
+namespace plasmashot::plasma {
 struct EditorFrame;
 
 // start, append and finish are serialized by the recording worker. Absolute timestamps

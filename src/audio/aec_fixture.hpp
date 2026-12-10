@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace hyprcapture::audio::aec {
+namespace plasmashot::audio::aec {
 // Procedurally generated, redistributable validation input. No personal audio.
 // Three scenarios per ten seconds: far only, near only, and double talk.
 inline void fixture(std::vector<float>& mic, std::vector<float>& ref) {

@@ -12,14 +12,14 @@
 
 extern HANDLE g_pluginHandle;
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 
 NotificationBackend configuredBackend() {
     if (!g_pluginHandle || !Config::mgr())
         return NotificationBackend::System;
 
-    const auto value = Config::mgr()->getConfigValue("plugin:hyprcapture:notification_backend");
+    const auto value = Config::mgr()->getConfigValue("plugin:plasmashot:notification_backend");
     if (!value.dataptr || !value.type)
         return NotificationBackend::System;
 
@@ -46,7 +46,7 @@ CHyprColor notificationColor(NotificationLevel level) {
 
 void notifyHyprland(const std::string& message, NotificationLevel level, int timeoutMs) {
     if (g_pluginHandle)
-        HyprlandAPI::addNotification(g_pluginHandle, "[hyprcapture] " + message, notificationColor(level), std::max(0, timeoutMs));
+        HyprlandAPI::addNotification(g_pluginHandle, "[plasmashot] " + message, notificationColor(level), std::max(0, timeoutMs));
 }
 
 } // namespace
@@ -62,4 +62,4 @@ void notifyUser(const std::string& message, NotificationLevel level, int timeout
         notifyHyprland(message, level, timeoutMs);
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

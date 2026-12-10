@@ -10,7 +10,7 @@
 
 class QMimeData;
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 // Held only for the lifetime of one guarded result helper.
 class ResultReceipt final : public QObject {
 public:
@@ -40,4 +40,4 @@ private:
     QByteArray m_previous;
     std::unique_ptr<Transfer> m_transfer;
 };
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

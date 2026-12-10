@@ -77,7 +77,7 @@ def peer(path):
 
 def main():
     binary = str(Path(sys.argv[1]).resolve())
-    runtime = Path('/dev/shm') / f'hyprcapture-{os.getuid()}'
+    runtime = Path('/dev/shm') / f'plasmashot-{os.getuid()}'
     with tempfile.TemporaryDirectory(prefix='shot-cli-', dir=Path(binary).parent) as directory:
         root = Path(directory)
         stub = root / 'hyprctl'
@@ -130,7 +130,7 @@ def main():
         assert target.read_bytes() == PNG and target.stat().st_mode & 0o777 == 0o600
         run('success', ('-o', str(root / 'missing' / 'out.png')), 2, b'')
         run('success', ('-o', str(root)), 2, b'')
-        assert not list(root.glob('.hyprcapture-shot-*'))
+        assert not list(root.glob('.plasmashot-shot-*'))
         for case in ['wait', 'slow', 'trigger-hang']:
             log = run(case, ('--timeout', '.15'), 2, b'')
             assert 'shot_cancel(' in log.read_text()

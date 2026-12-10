@@ -6,7 +6,7 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 // Private, bounded, lossless transport. PNG remains the SDR fallback.
 inline QString saveHdrThumbnail(const QImage &image, bool fullResolution = false) {
   if (image.isNull())
@@ -76,4 +76,4 @@ inline QImage takeHdrThumbnail(const QString &path, bool fullResolution = false)
   QFile::remove(path);
   return image;
 }
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

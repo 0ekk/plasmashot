@@ -1,6 +1,6 @@
 # Region stitching, independent background and Stage outline (2026-10-07)
 
-HyprCapture base `432f846`; Hymission companion change `01b6a50`.
+PlasmaShot base `432f846`; Hymission companion change `01b6a50`.
 Validation used separately launched Hyprland 0.56.2 instances. No production
 plugin update/reload or physical trackpad acceptance was performed.
 
@@ -24,7 +24,7 @@ plugin update/reload or physical trackpad acceptance was performed.
   long-image composition stretches the independent background content band.
 - Stage has its own radius configuration. Hymission now exports optional
   `selectionRounding` from the final surface render data, after fitting,
-  clamping and physical-pixel quantization. HyprCapture carries it through the
+  clamping and physical-pixel quantization. PlasmaShot carries it through the
   validated session protocol and uses it for the outline. Older Hymission
   versions use a proportional native-radius fallback based on the full preview,
   never the clipped width. Native output-image rounding remains unchanged.
@@ -39,7 +39,7 @@ plugin update/reload or physical trackpad acceptance was performed.
 | Blurred native background independence | Replacing foreground changes foreground by up to 241, while background difference remains exactly 0 | `native-background-independence.json` |
 | Long-image native-background composition against solid background | At most 1 channel value error at antialiased glyphs from alpha/raster rounding | `native-background-independence.json` |
 | Stage native metadata, scale 2 | Configured 17 -> 17.5 logical rendered radius; 0 -> 0; default with decoration 40 -> 20.5; preview partially clipped | `stage-radius-scale2.json` |
-| HyprCapture CTest | 37 passed, optional live test skipped in CTest and run separately above | `region-background-stage-ctest.txt` |
+| PlasmaShot CTest | 37 passed, optional live test skipped in CTest and run separately above | `region-background-stage-ctest.txt` |
 | Hymission CTest | 5 passed | `stage-radius-ctest.txt` |
 
 The blurred-background test uses two stacked fixture windows. Replace only the
@@ -58,13 +58,13 @@ both authoritative radius and legacy scaling with clipped selection geometry.
 ## Reproduction and remaining acceptance
 
 Use the isolated compositor setup in `README.md` with the candidate plugin,
-`QT_QPA_PLATFORM=wayland`, and `HYPRCAPTURE_SCROLL_LIVE_TEST=1`.
-Set `HYPRCAPTURE_SCROLL_PARTIAL_REGION=1` and
-`HYPRCAPTURE_SCROLL_CONTINUOUS=1` for the scale-2 test. For GTK use
-`HYPRCAPTURE_SCROLL_GTK_FIXTURE`, `HYPRCAPTURE_SCROLL_NATIVE_INPUT` and
-`HYPRCAPTURE_SCROLL_NATIVE_FINGER=1` as in `gtk-touchpad.md`.
-For the background switch check use `HYPRCAPTURE_SCROLL_WINDOW=1`,
-`HYPRCAPTURE_SCROLL_FIXTURE_ALPHA=1`, `HYPRCAPTURE_SCROLL_REAL_BG=1`, and
+`QT_QPA_PLATFORM=wayland`, and `PLASMASHOT_SCROLL_LIVE_TEST=1`.
+Set `PLASMASHOT_SCROLL_PARTIAL_REGION=1` and
+`PLASMASHOT_SCROLL_CONTINUOUS=1` for the scale-2 test. For GTK use
+`PLASMASHOT_SCROLL_GTK_FIXTURE`, `PLASMASHOT_SCROLL_NATIVE_INPUT` and
+`PLASMASHOT_SCROLL_NATIVE_FINGER=1` as in `gtk-touchpad.md`.
+For the background switch check use `PLASMASHOT_SCROLL_WINDOW=1`,
+`PLASMASHOT_SCROLL_FIXTURE_ALPHA=1`, `PLASMASHOT_SCROLL_REAL_BG=1`, and
 an unblurred compositor background of `0xff204060`.
 
 The initial GTK retry accidentally omitted the FINGER flag and delivered a wheel

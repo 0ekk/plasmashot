@@ -6,8 +6,8 @@
 #include <QTimer>
 #include <functional>
 
-namespace hyprcapture::ui { class SessionLockGuard; }
-namespace hyprcapture::plasma {
+namespace plasmashot::ui { class SessionLockGuard; }
+namespace plasmashot::plasma {
 class MediaEncoder;
 
 class EditorRecording final : public QObject {
@@ -42,4 +42,4 @@ private:
     bool m_cancelRequested = false;
     QString m_error;
 };
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

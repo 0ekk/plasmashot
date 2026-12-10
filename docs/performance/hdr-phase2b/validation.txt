@@ -1,6 +1,6 @@
 BUILD_TESTING:BOOL=ON
 CMAKE_BUILD_TYPE:STRING=Release
-HYPRCAPTURE_GAINMAP_HEIC:BOOL=OFF
+PLASMASHOT_GAINMAP_HEIC:BOOL=OFF
 Full build exit: 0
 CTest: 47 passed, 1 scroll-live skipped; exit 0
 Recorder synthetic timestamp filtering, ready/Paint/scroll endpoints, unexpected helper rejection: passed

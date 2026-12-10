@@ -10,12 +10,12 @@ def run(app, home, config, shots, log, bus, source, program, launch, button, cli
     import dbus
     from gi.repository import Atspi, GdkPixbuf
 
-    (config / 'hyprcapture-plasma.ini').write_text(
+    (config / 'plasmashot.ini').write_text(
         '[Capture]\nscreenshot_mode=sdr\nshow_thumbnail=false\nscreenshot_notification=false\ninclude_cursor=false\n')
-    request = Path(app['XDG_RUNTIME_DIR']) / 'hc-scroll-input'
+    request = Path(app['XDG_RUNTIME_DIR']) / 'ps-scroll-input'
     sequence = 0
     screens = {'wide': ('Virtual-0', 480, 96, 960, 720, 1), 'portrait': ('Virtual-1', 0, 0, 480, 640, 1.5)}
-    until(lambda: 'HC_GEOMETRY_LAYOUT=' in log.read_text(), 'known 1x wide and rotated 1.5x portrait outputs')
+    until(lambda: 'PS_GEOMETRY_LAYOUT=' in log.read_text(), 'known 1x wide and rotated 1.5x portrait outputs')
 
     def command(op, x=0, y=0):
         nonlocal sequence
@@ -23,7 +23,7 @@ def run(app, home, config, shots, log, bus, source, program, launch, button, cli
         tmp = request.with_suffix('.tmp')
         tmp.write_text(f'{sequence} {op} {x} {y}\n')
         tmp.rename(request)
-        reply = re.compile(rf'^HC_SCROLL_REPLY {sequence} (.+)$', re.MULTILINE)
+        reply = re.compile(rf'^PS_SCROLL_REPLY {sequence} (.+)$', re.MULTILINE)
         return json.loads(until(lambda: reply.search(log.read_text()), f'private compositor {op} at {(x, y)}', 3)[1])
 
     @contextlib.contextmanager

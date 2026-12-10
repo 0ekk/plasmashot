@@ -5,7 +5,7 @@
 
 namespace KWin { class LogicalOutput; class Window; }
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 
 struct HdrCaptureResult {
     QImage image; // Owned native pixels. HDR uses linear scRGB, 1.0 = 80 cd/m². SDR uses sRGB.
@@ -40,4 +40,4 @@ struct EditorFrame;
 [[nodiscard]] bool captureWindowFrame(KWin::Window *window, const QString &background, bool border, bool shadow,
                                       EditorFrame &frame, QString &error, const FrozenCursor &cursor = {});
 
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

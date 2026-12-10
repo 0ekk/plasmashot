@@ -10,7 +10,7 @@ class QMimeData;
 class QSocketNotifier;
 #include <utils/filedescriptor.h>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 
 // Owned by the effect. All methods run on the compositor thread. The editor
 // receives only the peer FD, where EOF permanently cancels that capture.
@@ -66,4 +66,4 @@ private:
     bool m_committed = false;
 };
 
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

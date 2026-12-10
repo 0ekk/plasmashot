@@ -12,7 +12,7 @@ from time import strftime
 def configure(config, **values):
     prefs = {'show_thumbnail': False, 'screenshot_notification': False, 'include_cursor': False}
     prefs.update(values)
-    (config / 'hyprcapture-plasma.ini').write_text('[Capture]\n' + ''.join(
+    (config / 'plasmashot.ini').write_text('[Capture]\n' + ''.join(
         f'{key}={str(value).lower() if isinstance(value, bool) else value}\n' for key, value in prefs.items()))
 
 
@@ -112,7 +112,7 @@ def actions(stack, app, config, home, shots, log, launch, click, button, panel_b
     owner = panel_button('More').get_process_id()
     pointer = panel_input(log, owner)
     (left, top, _, _), _ = pointer.send('sample')
-    crop = re.search(rf'HC_APP_ALPHA={owner} .*cropX=(\d+)\.\.\d+ cropTop=(\d+)', log.read_text())
+    crop = re.search(rf'PS_APP_ALPHA={owner} .*cropX=(\d+)\.\.\d+ cropTop=(\d+)', log.read_text())
     ink_x, ink_y = left + int(crop[1]) + 152, top + int(crop[2]) + 32
     pen = panel_button('Pen').get_extents(Atspi.CoordType.WINDOW)
     pen_x, pen_y = left + pen.x + pen.width // 2, top + pen.y + pen.height // 2
@@ -126,7 +126,7 @@ def actions(stack, app, config, home, shots, log, launch, click, button, panel_b
     click('Finish', panel=True)
     error = until(lambda: button('More', 'Could not create'), 'recoverable error after combined Finish')
     if (error.get_process_id() != owner or destination.read_bytes() != b'occupied' or clipboard('text/plain') != previous or clipboard()
-            or ledger.read_text() or 'HC_APP_RESULT=' in log.read_text()):
+            or ledger.read_text() or 'PS_APP_RESULT=' in log.read_text()):
         raise RuntimeError('Failed combined Finish changed the file, clipboard or feedback, or reopened the editor')
     destination.unlink()
     moved.rename(destination)
@@ -147,20 +147,20 @@ def actions(stack, app, config, home, shots, log, launch, click, button, panel_b
     body = f'region | region | {combined.name} | {html.escape(str(combined))}'
     if event['summary'] != f'Export {year} region' or event['body'] != body:
         raise RuntimeError(f'Expected formatted notification title and body, got {event}')
-    [pid] = until(lambda: re.findall(r'^HC_APP_RESULT=(\d+)$', log.read_text(), re.MULTILINE), 'combined result surface')
+    [pid] = until(lambda: re.findall(r'^PS_APP_RESULT=(\d+)$', log.read_text(), re.MULTILINE), 'combined result surface')
     pointer = panel_input(log, int(pid))
     (x, y, w, h), _ = pointer.send('sample')
     pointer.send('swipe-down', x + w // 2, y + h // 2)
     until(lambda: not Path(f'/proc/{pid}/exe').exists(), 'combined receipt deletion and clipboard undo')
     if (set(destination.iterdir()) != {base, second} or clipboard('text/plain') != previous or clipboard()
-            or len(ledger.read_text().splitlines()) != 1 or log.read_text().count('HC_APP_RESULT=') != 1):
+            or len(ledger.read_text().splitlines()) != 1 or log.read_text().count('PS_APP_RESULT=') != 1):
         raise RuntimeError('Combined Finish must produce one notification and one receipt that undoes both owned outputs')
     if (base.read_bytes() != b'Keep this file through name collisions' or base.stat().st_ino != original.st_ino
             or (home / base.name).exists() or shots.exists()):
         raise RuntimeError('A collision overwrote the first entry or the template wrote outside the configured directory')
     configure(config, save=False, clipboard=False, show_thumbnail=True, thumbnail_timeout_ms=30000, save_dir=destination)
     capture('Finish')
-    [preview] = until(lambda: set(re.findall(r'^HC_APP_RESULT=(\d+)$', log.read_text(), re.MULTILINE)) - {pid}, 'thumbnail-only Finish')
+    [preview] = until(lambda: set(re.findall(r'^PS_APP_RESULT=(\d+)$', log.read_text(), re.MULTILINE)) - {pid}, 'thumbnail-only Finish')
     pointer = panel_input(log, int(preview))
     (x, y, w, h), _ = pointer.send('sample')
     pointer.send('swipe-right', x + w // 2, y + h // 2)
@@ -174,7 +174,7 @@ def actions(stack, app, config, home, shots, log, launch, click, button, panel_b
     [_, notice] = map(json.loads, ledger.read_text().splitlines())
     if (notice['summary'] != f'Preview {year} region' or notice['body'] != 'region &amp; unknown'
             or set(destination.iterdir()) != {base, second} or clipboard('text/plain') != previous or clipboard()
-            or log.read_text().count('HC_APP_RESULT=') != 2):
+            or log.read_text().count('PS_APP_RESULT=') != 2):
         raise RuntimeError(f'Notification-only Finish changed output state or formatted the wrong message: {notice}')
     print('Verified private filenames, collisions, explicit Save/Copy, configured Finish/Enter, combined retry/undo and independent feedback')
 

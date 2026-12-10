@@ -12,7 +12,7 @@
 int child(const char* adapter,const char* runtime,int delay){
  void* library=dlopen(adapter,RTLD_NOW|RTLD_LOCAL);if(!library)return 2;
  auto enumerate=reinterpret_cast<spa_handle_factory_enum_func_t>(dlsym(library,SPA_HANDLE_FACTORY_ENUM_FUNC_NAME));
- auto health=reinterpret_cast<bool(*)()>(dlsym(library,"hyprcapture_aec_unhealthy"));if(!enumerate||!health)return 3;
+ auto health=reinterpret_cast<bool(*)()>(dlsym(library,"plasmashot_aec_unhealthy"));if(!enumerate||!health)return 3;
  uint32_t index=0;const spa_handle_factory* factory=nullptr;if(enumerate(&factory,&index)!=1)return 4;
  auto* handle=static_cast<spa_handle*>(std::calloc(1,spa_handle_factory_get_size(factory,nullptr)));
  if(spa_handle_factory_init(factory,handle,nullptr,nullptr,0)<0)return 5;

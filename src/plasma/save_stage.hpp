@@ -11,7 +11,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 inline QByteArray displayFileName(qsizetype index, const QString &output, bool hdr) {
     QByteArray label = output.left(64).toLatin1();
     for (char &c : label) {
@@ -35,7 +35,7 @@ inline bool sameFile(int directory, const QByteArray &name, int original) {
 // Claim the entry before unlinking, so a concurrently substituted file is preserved.
 inline QString removePublishedFile(int directory, const QByteArray &name, int original) {
     if (!sameFile(directory, name, original)) return {};
-    const auto moved = ".hyprcapture-undo-" + QUuid::createUuid().toByteArray(QUuid::Id128);
+    const auto moved = ".plasmashot-undo-" + QUuid::createUuid().toByteArray(QUuid::Id128);
     if (renameat2(directory, name.constData(), directory, moved.constData(), RENAME_NOREPLACE))
         return effectText("Could not remove the saved screenshot.");
     if (!sameFile(directory, moved, original) || unlinkat(directory, moved.constData(), 0)) {
@@ -47,7 +47,7 @@ inline QString removePublishedFile(int directory, const QByteArray &name, int or
 }
 
 inline bool isSaveStage(int destination, const QByteArray &name, int directory) {
-    if (destination < 0 || directory < 0 || !name.startsWith(".hyprcapture-") || name.contains('/') || name.contains('\0')) return false;
+    if (destination < 0 || directory < 0 || !name.startsWith(".plasmashot-") || name.contains('/') || name.contains('\0')) return false;
     struct stat owned{}, named{};
     return !fstat(directory, &owned) && S_ISDIR(owned.st_mode) && owned.st_uid == geteuid() && !(owned.st_mode & 0077) &&
            !fstatat(destination, name.constData(), &named, AT_SYMLINK_NOFOLLOW) && named.st_dev == owned.st_dev && named.st_ino == owned.st_ino;
@@ -79,4 +79,4 @@ inline void removeSaveStage(int destination, const QByteArray &name, int directo
         // A single-file writer may have opened "image" between unlink and rmdir.
     }
 }
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

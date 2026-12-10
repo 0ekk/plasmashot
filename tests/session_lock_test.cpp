@@ -15,7 +15,7 @@ void require(bool ok, const char* message) {
 }
 
 int main() {
-    using hyprcapture::sessionLocked;
+    using plasmashot::sessionLocked;
     require(!sessionLocked(static_cast<Manager*>(nullptr)), "absent manager is safe to query");
     Manager manager;
     require(!sessionLocked(&manager), "unlocked session allows input");
@@ -23,7 +23,7 @@ int main() {
     require(sessionLocked(&manager), "lock is checked immediately rather than cached");
     manager.locked = false;
     require(!sessionLocked(&manager) && manager.queries == 3, "subsequent sessions query current lock state");
-    using hyprcapture::unlockedSessionGeneration;
+    using plasmashot::unlockedSessionGeneration;
     require(unlockedSessionGeneration("unlocked:123") == "123", "new helper adopts unlocked generation");
     require(unlockedSessionGeneration("unlocked:123", "123") == "123", "child accepts its capture generation");
     require(!unlockedSessionGeneration("unlocked:124", "123"), "slow child is rejected after lock/unlock or reload");

@@ -2,7 +2,7 @@
 
 #include <QString>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 void refreshEffectLanguage();
 QString effectText(const char *source);
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

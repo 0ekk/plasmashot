@@ -2,7 +2,7 @@
 
 #include <hyprutils/math/Vector2D.hpp>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 // Mark a standalone capture as foreign without changing its geometry or the
 // window's decoration list. Background-sampling plugins can then leave their
@@ -37,4 +37,4 @@ class OffscreenRenderScope {
     RenderModifData  m_identity;
 };
 
-} // namespace hyprcapture
+} // namespace plasmashot

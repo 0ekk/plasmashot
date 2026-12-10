@@ -13,7 +13,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace hyprcapture::plasma::fifo {
+namespace plasmashot::plasma::fifo {
 namespace {
 QDBusUnixFileDescriptor owned(int fd) {
     QDBusUnixFileDescriptor value;
@@ -27,7 +27,7 @@ bool privateObject(int fd, mode_t kind) {
 }
 }
 bool enabled() {
-    QSettings settings(QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)).filePath("hyprcapture-plasma.ini"), QSettings::IniFormat);
+    QSettings settings(QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)).filePath("plasmashot.ini"), QSettings::IniFormat);
     return settings.value("Capture/allow_external_stream").toString().compare("true", Qt::CaseInsensitive) == 0 && settings.status() == QSettings::NoError;
 }
 Target Target::resolve(const QString &path) {
@@ -35,7 +35,7 @@ Target Target::resolve(const QString &path) {
     if (bytes.size() > 4095 || bytes.contains('\0') || QFile::decodeName(bytes) != path ||
         !std::ranges::all_of(path, [](QChar c) { return c.isPrint() && c.category() != QChar::Other_Format; })) return {};
     const QByteArray base = bytes.startsWith("/dev/shm/") ? "/dev/shm" : "/tmp";
-    const QByteArray root = "hyprcapture-" + QByteArray::number(geteuid());
+    const QByteArray root = "plasmashot-" + QByteArray::number(geteuid());
     if (!bytes.startsWith(base + '/' + root + '/')) return {};
     auto dir = owned(::open(base.constData(), O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
     const auto parts = bytes.sliced(base.size() + 1).split('/');

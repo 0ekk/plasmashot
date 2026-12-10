@@ -28,11 +28,11 @@ static bool fixture() {
     const QString home = qEnvironmentVariable("HOME");
     const auto screens = effects->screens();
     if (screens.size() != 1) return false;
-    const bool virtualSdr = QCoreApplication::arguments().contains("--virtual") && waylandServer()->socketName() == "hc-app-test" &&
+    const bool virtualSdr = QCoreApplication::arguments().contains("--virtual") && waylandServer()->socketName() == "ps-app-test" &&
         screens.front()->name() == "Virtual-0" && screens.front()->pixelSize() == QSize(1280,720);
-    const bool virtualHdr = QCoreApplication::instance()->property("hcIsolatedHdrFixture").toBool() && waylandServer()->socketName() == "hc-test" &&
-        screens.front()->name() == "HC-HDR-0" && screens.front()->pixelSize() == QSize(384,128);
-    return (virtualSdr || virtualHdr) && home.startsWith(QDir::tempPath() + "/hc-installed-app-") && QFileInfo(home).canonicalFilePath() == home &&
+    const bool virtualHdr = QCoreApplication::instance()->property("hcIsolatedHdrFixture").toBool() && waylandServer()->socketName() == "ps-test" &&
+        screens.front()->name() == "PS-HDR-0" && screens.front()->pixelSize() == QSize(384,128);
+    return (virtualSdr || virtualHdr) && home.startsWith(QDir::tempPath() + "/ps-installed-app-") && QFileInfo(home).canonicalFilePath() == home &&
         qEnvironmentVariable("XDG_RUNTIME_DIR") == home+"/runtime" &&
         qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS") == "unix:path="+home+"/no-system-bus" && qEnvironmentVariableIsEmpty("DISPLAY") &&
         (qEnvironmentVariable("WAYLAND_DISPLAY") == waylandServer()->socketName() || (virtualHdr && qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")));
@@ -75,7 +75,7 @@ static bool reportPreviewAlpha(SurfaceInterface *surface, int pid, bool hdr) {
     int top = y;
     const QColor band = image.pixelColor(right - 2, y);
     while (top > 0 && image.pixelColor(right - 2, top - 1) == band) --top;
-    qInfo("HC_APP_ALPHA=%d outside=%d inside=%d opaqueGutter=%d outline=%d cropX=%d..%d cropTop=%d y=%d",
+    qInfo("PS_APP_ALPHA=%d outside=%d inside=%d opaqueGutter=%d outline=%d cropX=%d..%d cropTop=%d y=%d",
           pid, outside, inside, opaqueGutter, outline, left, right, top, y);
     return true;
 }
@@ -92,7 +92,7 @@ static bool reportNativePreview(Window *window, bool picker) {
     if (!panel.contains(rect) || (picker && panel != rect)) return false;
     const int y = picker ? 80 : panel.height() * 3 / 8;
     if (y <= rect.top() || y >= rect.bottom()) return false;
-    const auto scene = hyprcapture::plasma::captureHdrOutput(window->output());
+    const auto scene = plasmashot::plasma::captureHdrOutput(window->output());
     if (scene.image.isNull()) return false;
     const QPoint origin = window->frameGeometry().topLeft().toPoint();
     const auto sample = [&](qreal fraction) {
@@ -118,7 +118,7 @@ static bool reportNativePreview(Window *window, bool picker) {
         }
         if (leftOutline != 1 || rightOutline != 1) return false;
     }
-    qInfo("HC_APP_NATIVE=%d %s reference=%.2f highlight=%.2f red=(%.2f,%.2f,%.2f) crop=%dx%d",
+    qInfo("PS_APP_NATIVE=%d %s reference=%.2f highlight=%.2f red=(%.2f,%.2f,%.2f) crop=%dx%d",
           window->pid(), picker ? "picker" : "editor", reference, peak, 80.0 * red.redF(), 80.0 * red.greenF(),
           80.0 * red.blueF(), child->buffer()->size().width(), child->buffer()->size().height());
     return true;
@@ -130,29 +130,29 @@ public:
         input()->addInputDevice(&mouse);
         connect(&poll, &QTimer::timeout, this, [this] {
             if (!fixture() || waylandServer()->isScreenLocked()) return;
-            const QString pattern = qEnvironmentVariable("HC_WINDOW_PATTERN");
+            const QString pattern = qEnvironmentVariable("PS_WINDOW_PATTERN");
             if (!pattern.isEmpty()) placePatternWindows(pattern);
             Window *target = nullptr, *result = nullptr;
             for (auto *w : workspace()->windows()) {
                 if (w->isDeleted() || !w->readyForPainting() || QByteArrayView(w->metaObject()->className()) != "KWin::LayerShellV1Window") continue;
                 const auto mode = fixtureAppMode(w->pid());
                 if (mode == "--editor") target = w;
-                if (mode == "--result" && qEnvironmentVariableIsSet("HC_RESULT_TEST")) {
+                if (mode == "--result" && qEnvironmentVariableIsSet("PS_RESULT_TEST")) {
                     result = w;
                     if (!w->property("hcResultSeen").toBool()) {
                         w->setProperty("hcResultSeen", true);
-                        qInfo("HC_APP_RESULT=%d", w->pid());
+                        qInfo("PS_APP_RESULT=%d", w->pid());
                     }
                 }
             }
             if (!target) target = result;
             const auto now = [] { return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()); };
             if (!target) {
-                if (!sentShortcut && QFileInfo::exists(qEnvironmentVariable("XDG_RUNTIME_DIR") + "/hc-test-shortcut")) {
+                if (!sentShortcut && QFileInfo::exists(qEnvironmentVariable("XDG_RUNTIME_DIR") + "/ps-test-shortcut")) {
                     sentShortcut = true;
                     for (int key : {KEY_LEFTMETA, KEY_LEFTSHIFT, KEY_F8}) Q_EMIT mouse.keyChanged(key, KeyboardKeyState::Pressed, now(), &mouse);
                     for (int key : {KEY_F8, KEY_LEFTSHIFT, KEY_LEFTMETA}) Q_EMIT mouse.keyChanged(key, KeyboardKeyState::Released, now(), &mouse);
-                    qInfo("HC_APP_SHORTCUT=Meta+Shift+F8");
+                    qInfo("PS_APP_SHORTCUT=Meta+Shift+F8");
                 }
                 return;
             }
@@ -165,14 +165,14 @@ public:
             const bool hdr = QCoreApplication::instance()->property("hcIsolatedHdrFixture").toBool();
             if (target != result && surface != picker) {
                 if (frame != bounds) return;
-                if (hdr && qEnvironmentVariableIsSet("HC_NATIVE_PREVIEW_TEST") && !reportNativePreview(target, true)) return;
+                if (hdr && qEnvironmentVariableIsSet("PS_NATIVE_PREVIEW_TEST") && !reportNativePreview(target, true)) return;
                 picker = surface;
                 panelReported = false;
-                if (!pattern.isEmpty() || (qEnvironmentVariableIsSet("HC_RESULT_TEST") &&
-                    QFileInfo::exists(qEnvironmentVariable("XDG_RUNTIME_DIR") + "/hc-feedback-full"))) return;
+                if (!pattern.isEmpty() || (qEnvironmentVariableIsSet("PS_RESULT_TEST") &&
+                    QFileInfo::exists(qEnvironmentVariable("XDG_RUNTIME_DIR") + "/ps-feedback-full"))) return;
                 const auto start = bounds.topLeft() + (hdr ? QPoint(0, 0) : QPoint(40, 32));
                 const auto end = bounds.topLeft() + (hdr ? QPoint(383, 127) : QPoint(344, 96));
-                qInfo("HC_APP_DRAG=%d %dx%d", target->pid(), int(frame.width()), int(frame.height()));
+                qInfo("PS_APP_DRAG=%d %dx%d", target->pid(), int(frame.width()), int(frame.height()));
                 Q_EMIT mouse.pointerMotionAbsolute(start,now(),&mouse); Q_EMIT mouse.pointerFrame(&mouse);
                 Q_EMIT mouse.pointerButtonChanged(BTN_LEFT,PointerButtonState::Pressed,now(),&mouse); Q_EMIT mouse.pointerFrame(&mouse);
                 Q_EMIT mouse.pointerMotionAbsolute(end,now(),&mouse); Q_EMIT mouse.pointerFrame(&mouse);
@@ -184,14 +184,14 @@ public:
                 const QSize expected = hdr ? QSize(336, 112) : QSize(560, 160);
                 if (!bounds.contains(frame) || qAbs(offset.x()) > 1 || qAbs(offset.y()) > 1 || frame.size() != expected) return;
                 // HDR export drives the panel while its image is on a separate native HDR surface.
-                const bool hdrExport = hdr && qEnvironmentVariableIsSet("HC_RESULT_TEST");
-                if (hdr && qEnvironmentVariableIsSet("HC_NATIVE_PREVIEW_TEST")) {
+                const bool hdrExport = hdr && qEnvironmentVariableIsSet("PS_RESULT_TEST");
+                if (hdr && qEnvironmentVariableIsSet("PS_NATIVE_PREVIEW_TEST")) {
                     if (!reportNativePreview(target, false)) return;
                 } else if (!hdrExport && !reportPreviewAlpha(surface, target->pid(), hdr)) return;
                 panelReported = true;
-                qInfo("HC_APP_PANEL=%d %dx%d at %d,%d", target->pid(), int(frame.width()), int(frame.height()), int(frame.x()), int(frame.y()));
+                qInfo("PS_APP_PANEL=%d %dx%d at %d,%d", target->pid(), int(frame.width()), int(frame.height()), int(frame.x()), int(frame.y()));
             }
-            QFile request(qEnvironmentVariable("XDG_RUNTIME_DIR") + "/hc-test-input");
+            QFile request(qEnvironmentVariable("XDG_RUNTIME_DIR") + "/ps-test-input");
             if (!request.open(QIODevice::ReadOnly)) return;
             QTextStream commands(&request);
             int id, x, y;
@@ -269,7 +269,7 @@ public:
                     Q_EMIT mouse.pointerFrame(&mouse);
                 }
             }
-            qInfo("HC_APP_INPUT=%d %d %d %d %d %d %s", target->pid(), id, int(frame.x()), int(frame.y()),
+            qInfo("PS_APP_INPUT=%d %d %d %d %d %d %s", target->pid(), id, int(frame.x()), int(frame.y()),
                   int(frame.width()), int(frame.height()), digest.constData());
         });
         poll.start(80);

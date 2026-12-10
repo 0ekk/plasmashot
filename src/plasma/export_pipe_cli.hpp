@@ -1,5 +1,5 @@
 #pragma once
-namespace hyprcapture::plasma {
-inline constexpr char exportPipeUsage[] = "Usage: hyprcapture-plasma --export-pipe REQUEST_FIFO";
+namespace plasmashot::plasma {
+inline constexpr char exportPipeUsage[] = "Usage: plasmashot --export-pipe REQUEST_FIFO";
 int runExportPipeCli(int argc, char **argv);
 }

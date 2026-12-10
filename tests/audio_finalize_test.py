@@ -30,7 +30,7 @@ def samples(path):
 def rms(values):
     return math.sqrt(sum(v*v for v in values) / max(1, len(values)))
 
-with tempfile.TemporaryDirectory(prefix='hyprcapture-audio-test-') as root:
+with tempfile.TemporaryDirectory(prefix='plasmashot-audio-test-') as root:
     root = Path(root)
     for fmt in ('mp4', 'mov', 'webm', 'mkv'):
         folder = root / fmt
@@ -85,7 +85,7 @@ def component(values, frequency, start, end):
     im = sum(v * math.sin(2 * math.pi * frequency * (lo+i) / 48000) for i, v in enumerate(segment))
     return 2 * math.hypot(re, im) / len(segment)
 
-with tempfile.TemporaryDirectory(prefix='hyprcapture-mix-test-') as root:
+with tempfile.TemporaryDirectory(prefix='plasmashot-mix-test-') as root:
     root = Path(root)
     source = root / 'source.mp4'
     run('ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=64x64:r=10:d=8', '-c:v', 'libx264', str(source))

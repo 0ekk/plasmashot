@@ -13,7 +13,7 @@
 #include <cmath>
 #include <limits>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 namespace {
 
 enum class BuiltinWatermark { None, Hypercam2, Hyprcam2, ActivateLinux };
@@ -459,4 +459,4 @@ void applyWatermark(QImage& image, const CaptureDefaults& defaults) {
     paintWatermark(image, prepareWatermark(image.size(), defaults));
 }
 
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

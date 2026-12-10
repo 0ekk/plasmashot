@@ -1,6 +1,6 @@
 """Optional real PipeWire/WebRTC AEC test with simulated acoustic echo."""
 import os, tempfile, pathlib, subprocess as sp, time, json, array, math, sys
-root=pathlib.Path(tempfile.mkdtemp(prefix='hyprcapture-sound-live-'))
+root=pathlib.Path(tempfile.mkdtemp(prefix='plasmashot-sound-live-'))
 print(root,flush=True)
 (root/'pulse.conf').write_text('''context.spa-libs = { audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }
 context.modules = [
@@ -23,10 +23,10 @@ try:
   if (root/'native').exists(): break
   if server.poll() is not None: raise RuntimeError((root/'pulse.log').read_text())
   time.sleep(.05)
- suffix=str(os.getpid()); out='hc_sound_'+suffix; mic='hc_mic_'+suffix; source='hc_input_'+suffix
- output_module=cmd('pactl','load-module','module-null-sink','sink_name='+out,'sink_properties=device.description=HyprCapture_Test_Output')
- mic_module=cmd('pactl','load-module','module-null-sink','sink_name='+mic,'sink_properties=device.description=HyprCapture_Test_Mic_Bus')
- source_module=cmd('pactl','load-module','module-remap-source','master='+mic+'.monitor','source_name='+source,'source_properties=device.description=HyprCapture_Test_Microphone')
+ suffix=str(os.getpid()); out='ps_sound_'+suffix; mic='ps_mic_'+suffix; source='ps_input_'+suffix
+ output_module=cmd('pactl','load-module','module-null-sink','sink_name='+out,'sink_properties=device.description=PlasmaShot_Test_Output')
+ mic_module=cmd('pactl','load-module','module-null-sink','sink_name='+mic,'sink_properties=device.description=PlasmaShot_Test_Mic_Bus')
+ source_module=cmd('pactl','load-module','module-remap-source','master='+mic+'.monitor','source_name='+source,'source_properties=device.description=PlasmaShot_Test_Microphone')
  time.sleep(.5)
  print('Private test sources ready',flush=True)
  import random,wave
@@ -63,7 +63,7 @@ try:
  assert energy(aec,7.2,9)>.01,'near-end voice must survive double talk'
  assert energy(aec,11,12)<energy(raw,11,12)*.25,'echo stays suppressed after speech'
  assert before==(cmd('pactl','get-default-sink'),cmd('pactl','get-default-source')),'defaults must not change'
- assert not any('hyprcapture-aec-' in d['name'] for d in json.loads(cmd('pactl','-f','json','list','sources'))),'AEC nodes must clean up'
+ assert not any('plasmashot-aec-' in d['name'] for d in json.loads(cmd('pactl','-f','json','list','sources'))),'AEC nodes must clean up'
  # Losing the reference must be visible and preserve microphone recording.
  folder=root/'fallback';folder.mkdir(mode=0o700)
  p=sp.Popen([helper,'--sound-capture','microphone',out,source,str(folder),'manual','0','0','1'],env=env,stdin=sp.PIPE,stdout=open(root/'fallback.events','w'),stderr=open(root/'fallback.stderr','w'));children.append(p)
@@ -78,7 +78,7 @@ try:
  p.stdin.close();p.wait(timeout=4);player.terminate();player.wait(timeout=4)
  assert '"aec":"unavailable"' in (root/'fallback.events').read_text(),'reference loss must report fallback'
  assert energy(values('fallback'),1,2)>.01,'original microphone survives AEC failure'
- assert not any('hyprcapture-aec-' in d['name'] for d in json.loads(cmd('pactl','-f','json','list','sources'))),'failed AEC nodes clean up'
+ assert not any('plasmashot-aec-' in d['name'] for d in json.loads(cmd('pactl','-f','json','list','sources'))),'failed AEC nodes clean up'
  print('PASS PipeWire WebRTC monitor mode: echo suppression, double talk, reference loss, defaults and cleanup',flush=True)
 finally:
  for child in children:

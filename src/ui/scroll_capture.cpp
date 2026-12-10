@@ -35,7 +35,7 @@
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 QRect scrollControlsPlacement(const QRect &capture, const QList<QRect> &screens,
                               const QSize &controls) {
   if (!capture.isValid() || !controls.isValid())
@@ -258,7 +258,7 @@ void ScrollCaptureController::start() {
   m_process->start(
       m_hyprctl,
       {"eval",
-       QString("hl.plugin.hyprcapture.scroll_session_start(%1)")
+       QString("hl.plugin.plasmashot.scroll_session_start(%1)")
            .arg(QString::fromUtf8(literal.mid(1, literal.size() - 2)))});
 }
 void ScrollCaptureController::acceptFrames() {
@@ -797,4 +797,4 @@ bool ScrollCaptureController::eventFilter(QObject *object, QEvent *event) {
   }
   return QWidget::eventFilter(object, event);
 }
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

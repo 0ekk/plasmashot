@@ -1,7 +1,7 @@
 #pragma once
 
-namespace hyprcapture::ui { class SessionLockGuard; }
+namespace plasmashot::ui { class SessionLockGuard; }
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 int runResultHelper(int imageFd, int controlFd, ui::SessionLockGuard &guard);
 }

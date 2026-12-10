@@ -45,20 +45,20 @@ int main(int argc, char** argv) {
         qputenv("QT_QPA_PLATFORM", "offscreen");
     QGuiApplication app(argc, argv);
 
-    require(hyprcapture::ui::clippedSelectionGeometry(QRect(900, 100, 300, 500), QRect(0, 0, 1000, 800)) == QRect(900, 100, 100, 500),
+    require(plasmashot::ui::clippedSelectionGeometry(QRect(900, 100, 300, 500), QRect(0, 0, 1000, 800)) == QRect(900, 100, 100, 500),
             "scrolling selection is clipped to its output");
-    require(hyprcapture::ui::clippedSelectionGeometry(QRect(900, 100, 300, 500), QRect{}) == QRect(900, 100, 300, 500),
+    require(plasmashot::ui::clippedSelectionGeometry(QRect(900, 100, 300, 500), QRect{}) == QRect(900, 100, 300, 500),
             "ordinary cross-output selection remains unchanged");
-    require(hyprcapture::ui::selectionOutlineGeometry(QRect(-200, 100, 500, 500), QRect(0, 0, 1000, 800), QRect(0, 0, 1000, 800)) ==
+    require(plasmashot::ui::selectionOutlineGeometry(QRect(-200, 100, 500, 500), QRect(0, 0, 1000, 800), QRect(0, 0, 1000, 800)) ==
                 QRect(-200, 100, 500, 500),
             "scrolling outline keeps its off-screen window geometry on the owning output");
-    require(!hyprcapture::ui::selectionOutlineGeometry(QRect(900, 100, 300, 500), QRect(0, 0, 1000, 800), QRect(1000, 0, 1000, 800)).isValid(),
+    require(!plasmashot::ui::selectionOutlineGeometry(QRect(900, 100, 300, 500), QRect(0, 0, 1000, 800), QRect(1000, 0, 1000, 800)).isValid(),
             "scrolling outline is not painted on an adjacent output");
-    require(hyprcapture::ui::selectionOutlineGeometry(QRect(900, 100, 300, 500), QRect{}, QRect(1000, 0, 1000, 800)) ==
+    require(plasmashot::ui::selectionOutlineGeometry(QRect(900, 100, 300, 500), QRect{}, QRect(1000, 0, 1000, 800)) ==
                 QRect(900, 100, 300, 500),
             "ordinary cross-output outline remains available on adjacent outputs");
 
-    const std::vector<hyprcapture::ui::WindowSelectionCandidate> windowCandidates{
+    const std::vector<plasmashot::ui::WindowSelectionCandidate> windowCandidates{
         {.index = 0, .geometry = QRect(100, 100, 300, 300), .zIndex = 1},
         {.index = 1, .geometry = QRect(120, 120, 300, 300), .zIndex = 9},
         {.index = 2, .geometry = QRect(1100, 100, 300, 300), .zIndex = 12},
@@ -66,61 +66,61 @@ int main(int argc, char** argv) {
         {.index = 4, .geometry = QRect{}, .zIndex = 20},
     };
     const auto orderedCandidates =
-        hyprcapture::ui::orderedWindowSelectionCandidates(windowCandidates, QRect(0, 0, 1000, 800));
+        plasmashot::ui::orderedWindowSelectionCandidates(windowCandidates, QRect(0, 0, 1000, 800));
     require(orderedCandidates == std::vector<int>({1, 3, 0}), "current-output candidates follow descending z order");
     const auto underCursorCandidates =
-        hyprcapture::ui::orderedWindowSelectionCandidates(windowCandidates, QRect(0, 0, 1000, 800), QPoint(130, 130));
+        plasmashot::ui::orderedWindowSelectionCandidates(windowCandidates, QRect(0, 0, 1000, 800), QPoint(130, 130));
     require(underCursorCandidates == std::vector<int>({1, 0}), "under-cursor candidates exclude non-overlapping windows");
     const auto emptyUnderCursorCandidates =
-        hyprcapture::ui::orderedWindowSelectionCandidates(windowCandidates, QRect(0, 0, 1000, 800), QPoint(700, 700));
+        plasmashot::ui::orderedWindowSelectionCandidates(windowCandidates, QRect(0, 0, 1000, 800), QPoint(700, 700));
     require(emptyUnderCursorCandidates.empty(), "under-cursor scope can have no candidates");
-    require(hyprcapture::ui::windowSelectionStartPosition(orderedCandidates, 3) == 1, "focused candidate is the cycle start");
-    require(hyprcapture::ui::windowSelectionStartPosition(orderedCandidates, 2) == 0, "off-output focus falls back to topmost candidate");
-    require(hyprcapture::ui::windowSelectionStartPosition({}, 3) == -1, "empty candidate list has no cycle start");
-    require(hyprcapture::ui::stepWindowSelectionPosition(1, 1, 3) == 2, "wheel down moves deeper in the stack");
-    require(hyprcapture::ui::stepWindowSelectionPosition(1, -1, 3) == 0, "wheel up moves toward the top of the stack");
-    require(hyprcapture::ui::stepWindowSelectionPosition(0, -4, 3) == 0, "top of stack does not wrap");
-    require(hyprcapture::ui::stepWindowSelectionPosition(2, 4, 3) == 2, "bottom of stack does not wrap");
-    require(hyprcapture::ui::stepWindowSelectionPosition(0, 1, 0) == -1, "empty stack cannot be stepped");
+    require(plasmashot::ui::windowSelectionStartPosition(orderedCandidates, 3) == 1, "focused candidate is the cycle start");
+    require(plasmashot::ui::windowSelectionStartPosition(orderedCandidates, 2) == 0, "off-output focus falls back to topmost candidate");
+    require(plasmashot::ui::windowSelectionStartPosition({}, 3) == -1, "empty candidate list has no cycle start");
+    require(plasmashot::ui::stepWindowSelectionPosition(1, 1, 3) == 2, "wheel down moves deeper in the stack");
+    require(plasmashot::ui::stepWindowSelectionPosition(1, -1, 3) == 0, "wheel up moves toward the top of the stack");
+    require(plasmashot::ui::stepWindowSelectionPosition(0, -4, 3) == 0, "top of stack does not wrap");
+    require(plasmashot::ui::stepWindowSelectionPosition(2, 4, 3) == 2, "bottom of stack does not wrap");
+    require(plasmashot::ui::stepWindowSelectionPosition(0, 1, 0) == -1, "empty stack cannot be stepped");
 
-    hyprcapture::ui::WindowWheelStepState wheelState;
-    require(hyprcapture::ui::consumeWindowWheelSteps(QPoint(0, -60), {}, false, wheelState) == 0, "partial angle delta is accumulated");
-    require(hyprcapture::ui::consumeWindowWheelSteps(QPoint(0, -60), {}, false, wheelState) == 1, "angle wheel down selects a deeper window");
-    require(hyprcapture::ui::consumeWindowWheelSteps(QPoint(0, 120), {}, false, wheelState) == -1, "angle direction change resets the remainder");
-    require(hyprcapture::ui::consumeWindowWheelSteps(QPoint(0, -240), {}, true, wheelState) == -2, "inverted angle scrolling reverses selection");
-    require(hyprcapture::ui::consumeWindowWheelSteps(QPoint(160, 80), {}, false, wheelState) == 0, "horizontal-dominant wheel input is ignored");
+    plasmashot::ui::WindowWheelStepState wheelState;
+    require(plasmashot::ui::consumeWindowWheelSteps(QPoint(0, -60), {}, false, wheelState) == 0, "partial angle delta is accumulated");
+    require(plasmashot::ui::consumeWindowWheelSteps(QPoint(0, -60), {}, false, wheelState) == 1, "angle wheel down selects a deeper window");
+    require(plasmashot::ui::consumeWindowWheelSteps(QPoint(0, 120), {}, false, wheelState) == -1, "angle direction change resets the remainder");
+    require(plasmashot::ui::consumeWindowWheelSteps(QPoint(0, -240), {}, true, wheelState) == -2, "inverted angle scrolling reverses selection");
+    require(plasmashot::ui::consumeWindowWheelSteps(QPoint(160, 80), {}, false, wheelState) == 0, "horizontal-dominant wheel input is ignored");
 
     wheelState = {};
-    require(hyprcapture::ui::consumeWindowWheelSteps({}, QPoint(0, -20), false, wheelState) == 0, "partial pixel delta is accumulated");
-    require(hyprcapture::ui::consumeWindowWheelSteps({}, QPoint(0, -20), false, wheelState) == 1, "pixel wheel down selects a deeper window");
-    require(hyprcapture::ui::consumeWindowWheelSteps(QPoint(0, -120), QPoint(0, 80), false, wheelState) == 1,
+    require(plasmashot::ui::consumeWindowWheelSteps({}, QPoint(0, -20), false, wheelState) == 0, "partial pixel delta is accumulated");
+    require(plasmashot::ui::consumeWindowWheelSteps({}, QPoint(0, -20), false, wheelState) == 1, "pixel wheel down selects a deeper window");
+    require(plasmashot::ui::consumeWindowWheelSteps(QPoint(0, -120), QPoint(0, 80), false, wheelState) == 1,
             "angle delta takes precedence and resets pixel accumulation");
 
-    require(hyprcapture::ui::mapLogicalRectToPixels(QRect(110, 55, 20, 10), QRect(100, 50, 200, 100), QRect(0, 0, 400, 200)) ==
+    require(plasmashot::ui::mapLogicalRectToPixels(QRect(110, 55, 20, 10), QRect(100, 50, 200, 100), QRect(0, 0, 400, 200)) ==
                 QRect(20, 10, 40, 20),
             "HiDPI cursor layer mapping");
-    require(hyprcapture::ui::mapLogicalRectToPixels(QRect(90, 40, 30, 30), QRect(100, 50, 50, 40), QRect(5, 7, 100, 80)) ==
+    require(plasmashot::ui::mapLogicalRectToPixels(QRect(90, 40, 30, 30), QRect(100, 50, 50, 40), QRect(5, 7, 100, 80)) ==
                 QRect(5, 7, 40, 40),
             "window cursor layer is clipped and mapped into the output");
-    require(hyprcapture::ui::mapLogicalRectToPixels(QRect(10, 20, 20, 40), QRect(0, 0, 100, 200), QRect(0, 0, 200, 400)) ==
+    require(plasmashot::ui::mapLogicalRectToPixels(QRect(10, 20, 20, 40), QRect(0, 0, 100, 200), QRect(0, 0, 200, 400)) ==
                 QRect(20, 40, 40, 80),
             "normalized portrait cursor layer mapping");
-    require(!hyprcapture::ui::mapLogicalRectToPixels(QRect(500, 500, 10, 10), QRect(0, 0, 100, 100), QRect(0, 0, 200, 200)).isValid(),
+    require(!plasmashot::ui::mapLogicalRectToPixels(QRect(500, 500, 10, 10), QRect(0, 0, 100, 100), QRect(0, 0, 200, 200)).isValid(),
             "cursor outside the capture is omitted");
-    require(hyprcapture::ui::pointerReadoutRect(QRect(0, 0, 200, 100), QPoint(10, 10), QSize(40, 14)) == QRect(24, 24, 50, 18),
+    require(plasmashot::ui::pointerReadoutRect(QRect(0, 0, 200, 100), QPoint(10, 10), QSize(40, 14)) == QRect(24, 24, 50, 18),
             "pointer readout sits below-right of the pointer");
-    require(hyprcapture::ui::pointerReadoutRect(QRect(0, 0, 200, 100), QPoint(190, 90), QSize(40, 14)) == QRect(127, 59, 50, 18),
+    require(plasmashot::ui::pointerReadoutRect(QRect(0, 0, 200, 100), QPoint(190, 90), QSize(40, 14)) == QRect(127, 59, 50, 18),
             "pointer readout flips to stay on the screen");
 
-    const auto roundedCorners = hyprcapture::ui::detectScreenCornerRadii(roundedDesktop(QSize(240, 160), 28), QSize(240, 160));
+    const auto roundedCorners = plasmashot::ui::detectScreenCornerRadii(roundedDesktop(QSize(240, 160), 28), QSize(240, 160));
     require(std::abs(roundedCorners.topLeft - 28.0) <= 2.0 && std::abs(roundedCorners.topRight - 28.0) <= 2.0 &&
                 std::abs(roundedCorners.bottomRight - 28.0) <= 2.0 && std::abs(roundedCorners.bottomLeft - 28.0) <= 2.0,
             "rounded desktop corners are detected");
-    const auto hidpiCorners = hyprcapture::ui::detectScreenCornerRadii(roundedDesktop(QSize(480, 320), 56), QSize(240, 160));
+    const auto hidpiCorners = plasmashot::ui::detectScreenCornerRadii(roundedDesktop(QSize(480, 320), 56), QSize(240, 160));
     require(std::abs(hidpiCorners.topLeft - 28.0) <= 2.0, "HiDPI desktop corner radius is converted to logical pixels");
     QImage squareDesktop(QSize(240, 160), QImage::Format_RGBA8888);
     squareDesktop.fill(QColor(45, 110, 190));
-    const auto squareCorners = hyprcapture::ui::detectScreenCornerRadii(squareDesktop, squareDesktop.size());
+    const auto squareCorners = plasmashot::ui::detectScreenCornerRadii(squareDesktop, squareDesktop.size());
     require(squareCorners.topLeft == 0.0 && squareCorners.topRight == 0.0 && squareCorners.bottomRight == 0.0 && squareCorners.bottomLeft == 0.0,
             "uniform square desktop does not produce a false rounded corner");
 
@@ -144,7 +144,7 @@ int main(int argc, char** argv) {
         clipped.fill(Qt::transparent);
         {
             QPainter painter(&clipped);
-            hyprcapture::ui::paintClippedImage(painter, clip, destination, source);
+            plasmashot::ui::paintClippedImage(painter, clip, destination, source);
         }
 
         for (int y = 0; y < clipped.height(); ++y) {
@@ -167,7 +167,7 @@ int main(int argc, char** argv) {
     cursorComposite.fill(QColor(10, 20, 30, 255));
     {
         QPainter painter(&cursorComposite);
-        hyprcapture::ui::paintImageLayer(painter, QRect(1, 0, 3, 2), cursorLayer, QRect(1, 1, 3, 2));
+        plasmashot::ui::paintImageLayer(painter, QRect(1, 0, 3, 2), cursorLayer, QRect(1, 1, 3, 2));
     }
     require(cursorComposite.pixelColor(0, 0) == QColor(10, 20, 30, 255), "cursor layer escaped its target");
     require(cursorComposite.pixelColor(2, 0) == QColor(255, 40, 20, 255), "opaque cursor pixel was not composited");
@@ -178,10 +178,10 @@ int main(int argc, char** argv) {
     const QImage unchanged = cursorComposite;
     {
         QPainter painter(&cursorComposite);
-        hyprcapture::ui::paintImageLayer(painter, QRect{}, cursorLayer, cursorLayer.rect());
+        plasmashot::ui::paintImageLayer(painter, QRect{}, cursorLayer, cursorLayer.rect());
     }
     require(cursorComposite == unchanged, "invalid cursor target changed the capture");
 
-    std::cout << "hyprcapture overlay paint tests passed\n";
+    std::cout << "plasmashot overlay paint tests passed\n";
     return 0;
 }

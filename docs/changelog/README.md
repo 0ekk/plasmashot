@@ -1,6 +1,6 @@
 # Changelog site
 
-The changelog at <https://gfhdhytghd.github.io/HyprCapture/> is generated from
+The changelog at <https://0ekk.github.io/plasmashot/> is generated from
 `releases.json` in this directory. The data is the single source of truth;
 `docs/index.html` is generated output, committed so the page can be previewed
 without building it.
@@ -33,14 +33,14 @@ When publishing a release:
    ```
 
    Copy `published_at` exactly from GitHub:
-   `gh api repos/gfhdhytghd/HyprCapture/releases/tags/<tag> --jq .published_at`.
+   `gh api repos/0ekk/plasmashot/releases/tags/<tag> --jq .published_at`.
 3. Set `unreleased.since` to the new tag and reset its sections, or delete the
    `unreleased` object if there are no pending changes.
 4. Regenerate and verify:
 
    ```sh
    python3 docs/changelog/build.py
-   gh api repos/gfhdhytghd/HyprCapture/releases --paginate \
+   gh api repos/0ekk/plasmashot/releases --paginate \
      | python3 docs/changelog/build.py --verify-github -
    ```
 

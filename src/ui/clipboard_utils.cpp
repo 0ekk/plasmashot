@@ -31,7 +31,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 namespace {
 
 constexpr qint64 kMaxClipboardSnapshotBytes = 16 * 1024 * 1024;
@@ -47,8 +47,8 @@ QString trustedExecutablePath(const QString& path) {
 
 QString trustedSystemProgramImpl(const QString& name) {
     QStringList directories;
-#ifdef HYPRCAPTURE_TRUSTED_BIN_DIRS
-    directories.append(QString::fromUtf8(HYPRCAPTURE_TRUSTED_BIN_DIRS).split(QLatin1Char(':'), Qt::SkipEmptyParts));
+#ifdef PLASMASHOT_TRUSTED_BIN_DIRS
+    directories.append(QString::fromUtf8(PLASMASHOT_TRUSTED_BIN_DIRS).split(QLatin1Char(':'), Qt::SkipEmptyParts));
 #endif
     if (const QString home = QDir::homePath(); !home.isEmpty())
         directories.append(QDir(home).filePath(QStringLiteral(".nix-profile/bin")));
@@ -91,7 +91,7 @@ bool ensurePrivateDirectory(const QString& path) {
 }
 
 QString privateRuntimeRoot() {
-    const QString rootName = QStringLiteral("hyprcapture-%1").arg(QString::number(static_cast<qulonglong>(geteuid())));
+    const QString rootName = QStringLiteral("plasmashot-%1").arg(QString::number(static_cast<qulonglong>(geteuid())));
     QStringList   bases{QStringLiteral("/dev/shm"), QDir::tempPath()};
     bases.removeDuplicates();
     for (const QString& base : bases) {
@@ -462,8 +462,8 @@ QProcessEnvironment trustedProcessEnvironment() {
     const auto source = QProcessEnvironment::systemEnvironment();
     QProcessEnvironment env;
     QStringList directories;
-#ifdef HYPRCAPTURE_TRUSTED_BIN_DIRS
-    directories.append(QString::fromUtf8(HYPRCAPTURE_TRUSTED_BIN_DIRS).split(QLatin1Char(':'), Qt::SkipEmptyParts));
+#ifdef PLASMASHOT_TRUSTED_BIN_DIRS
+    directories.append(QString::fromUtf8(PLASMASHOT_TRUSTED_BIN_DIRS).split(QLatin1Char(':'), Qt::SkipEmptyParts));
 #endif
     if (const QString home = QDir::homePath(); !home.isEmpty())
         directories.append(QDir(home).filePath(QStringLiteral(".nix-profile/bin")));
@@ -812,4 +812,4 @@ void restoreClipboardSnapshot(const QString& path) {
     removeSnapshotFiles(obj, path);
 }
 
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

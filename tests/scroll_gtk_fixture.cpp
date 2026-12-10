@@ -29,7 +29,7 @@ static gboolean scroll(GtkWidget* widget, GdkEventScroll* event, gpointer data) 
   const bool finger = source && gdk_device_get_source(source) == GDK_SOURCE_TOUCHPAD;
   if (dy != 0 && !fixture.receivedScroll) {
     // Fail closed if the virtual driver mislabeled a requested finger event.
-    if (std::getenv("HYPRCAPTURE_SCROLL_NATIVE_FINGER") && !finger) {
+    if (std::getenv("PLASMASHOT_SCROLL_NATIVE_FINGER") && !finger) {
       std::fprintf(stderr, "expected FINGER source, received non-touchpad event\n");
       std::exit(1);
     }
@@ -43,9 +43,9 @@ static gboolean scroll(GtkWidget* widget, GdkEventScroll* event, gpointer data) 
 }
 
 int main(int argc, char** argv) {
-  if (argc != 2 || !std::getenv("HYPRCAPTURE_SCROLL_LIVE_TEST"))
+  if (argc != 2 || !std::getenv("PLASMASHOT_SCROLL_LIVE_TEST"))
     return 77;
-  g_set_prgname("hyprcapture-scroll-fixture");
+  g_set_prgname("plasmashot-scroll-fixture");
   gtk_init(&argc, &argv);
   Fixture fixture;
   fixture.page = cairo_image_surface_create_from_png(argv[1]);

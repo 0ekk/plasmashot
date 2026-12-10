@@ -13,7 +13,7 @@
 #include <vector>
 
 int main(int argc, char** argv) {
-    using namespace hyprcapture;
+    using namespace plasmashot;
     signal(SIGPIPE, SIG_IGN);
     if (argc > 1 && std::string(argv[1]) == "--blocked-pipe") {
         int fds[2];

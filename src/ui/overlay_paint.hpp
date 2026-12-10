@@ -13,7 +13,7 @@ class QImage;
 class QPainter;
 class QString;
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 
 struct ScreenCornerRadii {
     qreal topLeft = 0.0;
@@ -71,4 +71,4 @@ void paintPointerReadout(QPainter& painter, QRect box, const QString& text);
 void paintClippedImage(QPainter& painter, const QRect& clip, const QRect& destination, const QImage& image);
 void paintImageLayer(QPainter& painter, const QRect& destination, const QImage& image, const QRect& source);
 
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

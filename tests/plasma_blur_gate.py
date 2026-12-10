@@ -10,10 +10,10 @@ import time
 
 
 EXPECTED = {
-    'blur': ('HC_BLUR_VISIBLE panel=', 'HC_BLUR_EXCLUDED panel='),
-    'window': ('HC_BLUR_WINDOW_CROP_OK ', 'HC_BLUR_ROTATED_SCROLL_OK '),
-    'opacity': ('HC_BLUR_FOCUSED panel=', 'HC_BLUR_VISIBLE panel=', 'HC_BLUR_EXCLUDED panel='),
-    'brightness': ('HC_BLUR_FOCUSED panel=', 'HC_BLUR_BRIGHTNESS_REJECTED '),
+    'blur': ('PS_BLUR_VISIBLE panel=', 'PS_BLUR_EXCLUDED panel='),
+    'window': ('PS_BLUR_WINDOW_CROP_OK ', 'PS_BLUR_ROTATED_SCROLL_OK '),
+    'opacity': ('PS_BLUR_FOCUSED panel=', 'PS_BLUR_VISIBLE panel=', 'PS_BLUR_EXCLUDED panel='),
+    'brightness': ('PS_BLUR_FOCUSED panel=', 'PS_BLUR_BRIGHTNESS_REJECTED '),
 }
 
 
@@ -21,9 +21,9 @@ def private_client(binary):
     # KWin sets WAYLAND_DISPLAY for --exit-with-session clients. The parent
     # created both the runtime socket and the session bus for this invocation.
     home = Path(os.environ['HOME'])
-    assert os.environ['WAYLAND_DISPLAY'] == 'hc-test' and Path(os.environ['XDG_RUNTIME_DIR']) == home / 'runtime'
+    assert os.environ['WAYLAND_DISPLAY'] == 'ps-test' and Path(os.environ['XDG_RUNTIME_DIR']) == home / 'runtime'
     assert os.environ['DBUS_SYSTEM_BUS_ADDRESS'] == 'unix:path=' + str(home / 'no-system-bus')
-    mode = os.environ['HC_BLUR_CASE']
+    mode = os.environ['PS_BLUR_CASE']
     bus = ['qdbus6', 'org.kde.KWin', '/Effects', 'org.kde.kwin.Effects.loadEffect']
     subprocess.run([*bus, 'blur'], check=True, timeout=5)
     clients = []
@@ -32,12 +32,12 @@ def private_client(binary):
             env = dict(os.environ, QT_QPA_PLATFORM='wayland')
             if role != '--panel': env['QT_WAYLAND_SHELL_INTEGRATION'] = 'xdg-shell'
             clients.append(subprocess.Popen([binary, role], env=env))
-        result = subprocess.run([*bus, 'hyprcapture_blur_probe'], check=True, capture_output=True, text=True, timeout=5)
+        result = subprocess.run([*bus, 'plasmashot_blur_probe'], check=True, capture_output=True, text=True, timeout=5)
         if result.stdout.strip() != 'true': raise RuntimeError('Private blur probe did not load')
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline and all(p.poll() is None for p in clients):
             log = (home / 'kwin.log').read_text(errors='replace')
-            if 'HC_BLUR_WINDOW_CROP_FAIL' in log: raise RuntimeError('Blur beneath the selected window differs from the full display')
+            if 'PS_BLUR_WINDOW_CROP_FAIL' in log: raise RuntimeError('Blur beneath the selected window differs from the full display')
             if EXPECTED[mode][-1] in log: return
             time.sleep(.05)
         raise RuntimeError(f'The private probe did not complete the {mode} measurements')
@@ -81,12 +81,12 @@ if __name__ == '__main__':
                    XDG_SESSION_TYPE='wayland', XDG_CURRENT_DESKTOP='KDE', QT_PLUGIN_PATH=plugins,
                    QT_ACCESSIBILITY='0', QT_FORCE_STDERR_LOGGING='1', QT_MESSAGE_PATTERN='%{message}',
                    QT_NO_XDG_DESKTOP_PORTAL='1',
-                   DBUS_SYSTEM_BUS_ADDRESS='unix:path=' + root + '/no-system-bus', HC_BLUR_TEST='1', HC_BLUR_CASE=mode)
+                   DBUS_SYSTEM_BUS_ADDRESS='unix:path=' + root + '/no-system-bus', PS_BLUR_TEST='1', PS_BLUR_CASE=mode)
         if mode in ('opacity', 'brightness'):
             # KWin otherwise disables scripted effects on software renderers.
             env['KWIN_EFFECTS_FORCE_ANIMATIONS'] = '1'
         client = shlex.join([sys.executable, '-I', str(Path(__file__).resolve()), '--private', binary])
-        cmd = ['dbus-run-session', '--', 'timeout', '-k', '2s', '22s', 'kwin_wayland', '--virtual', '--socket', 'hc-test',
+        cmd = ['dbus-run-session', '--', 'timeout', '-k', '2s', '22s', 'kwin_wayland', '--virtual', '--socket', 'ps-test',
                '--width', '640', '--height', '480', '--no-global-shortcuts', '--no-kactivities', '--exit-with-session', client]
         with (home / 'kwin.log').open('wb') as log:
             result = subprocess.run(cmd, cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=28)

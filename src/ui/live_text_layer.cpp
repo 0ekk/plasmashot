@@ -23,7 +23,7 @@
 #include <numbers>
 #include <tuple>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 namespace {
 // All OCR animation durations (milliseconds) live here.
 constexpr struct {
@@ -74,7 +74,7 @@ LiveTextLayer::LiveTextLayer(QWidget* canvas, bool compact) : QWidget(canvas), m
 LiveTextLayer::~LiveTextLayer() { cancelJob(); }
 bool LiveTextLayer::reducedMotion() const {
     return qEnvironmentVariableIntValue("QT_ANIMATIONS_DISABLED") == 1 ||
-           qEnvironmentVariableIntValue("HYPRCAPTURE_REDUCED_MOTION") == 1;
+           qEnvironmentVariableIntValue("PLASMASHOT_REDUCED_MOTION") == 1;
 }
 bool LiveTextLayer::fallback() const {
     return (m_config.mode == "text_layer" || m_config.mode == "both") && m_config.engine == "command" && m_config.output == "text";
@@ -471,4 +471,4 @@ void LiveTextLayer::showMenu(QPoint globalPos) {
     menu->addAction(uiText("Select all"),this,&LiveTextLayer::selectAll)->setEnabled(!m_layout.text.isEmpty());
     menu->popup(globalPos);
 }
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

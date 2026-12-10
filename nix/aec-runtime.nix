@@ -12,7 +12,7 @@ let
     '';
   }) manifest);
 in stdenv.mkDerivation {
-  pname = "hyprcapture-tflite";
+  pname = "plasmashot-tflite";
   version = "2.14.0";
   src = fetchurl {
     url = "https://codeload.github.com/tensorflow/tensorflow/tar.gz/refs/tags/v2.14.0";

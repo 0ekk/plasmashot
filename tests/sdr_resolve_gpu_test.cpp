@@ -25,8 +25,8 @@ int main() {
         if (!ok) { char log[2048]; glGetShaderInfoLog(shader, sizeof(log), nullptr, log); fprintf(stderr, "%s\n", log); std::abort(); }
         return shader;
     };
-    auto vs = compile(GL_VERTEX_SHADER, hyprcapture::color::sdrResolveVertex);
-    auto fs = compile(GL_FRAGMENT_SHADER, hyprcapture::color::sdrResolveFragment);
+    auto vs = compile(GL_VERTEX_SHADER, plasmashot::color::sdrResolveVertex);
+    auto fs = compile(GL_FRAGMENT_SHADER, plasmashot::color::sdrResolveFragment);
     auto program = glCreateProgram(); glAttachShader(program, vs); glAttachShader(program, fs); glLinkProgram(program);
     GLint linked; glGetProgramiv(program, GL_LINK_STATUS, &linked); assert(linked);
     GLuint textures[2], framebuffer, vao;

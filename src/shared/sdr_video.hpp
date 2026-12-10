@@ -2,7 +2,7 @@
 #include <string>
 #include <string_view>
 
-namespace hyprcapture {
+namespace plasmashot {
 inline constexpr const char* sdrVideoFilter = "scale=in_range=full:out_range=tv:out_color_matrix=bt709,setparams=range=limited:color_primaries=bt709:color_trc=iec61966-2-1:colorspace=bt709";
 
 // VA-API VP9 encoders leave the bitstream color space unknown, which decoders read as BT.601.

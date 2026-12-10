@@ -2,7 +2,7 @@
 #include <cassert>
 #include <limits>
 int main() {
-    using namespace hyprcapture::audio;
+    using namespace plasmashot::audio;
     assert(sampleAt(-1) == 0);
     assert(sampleAt(1000000) == 48000);
     assert(sampleAt(600000000) == 28800000);

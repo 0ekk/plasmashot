@@ -42,7 +42,7 @@ def verify_png(data, size, pattern_at):
 
 
 def run(app, binary, log, pictures, bus, kwin_pid, pattern_pid, button, click, until, panel_input, clipboard):
-    ready = re.compile(rf"^HC_WINDOW_READY {pattern_pid} middle ([-\d,]+) ", re.MULTILINE)
+    ready = re.compile(rf"^PS_WINDOW_READY {pattern_pid} middle ([-\d,]+) ", re.MULTILINE)
     match = until(lambda: ready.search(log.read_text()), "mapped checkerboard window")
     left, top, width, height = map(int, match[1].split(","))
     dest = pictures / "requested.png"

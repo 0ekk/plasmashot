@@ -51,12 +51,12 @@ HDR 接收映射 0.028 ms；HDR 缩略图 PQ 3.67 ms，不含 Wayland 上传。F
 2. GPU PQ→RGB30→shm 可作后备，上传+shader+读回+copy 预算约 **12.8 / 84.9 ms**；保留 CPU fallback。颜色验收覆盖 80/203-nit 与当前 output reference white、峰值/负通道/P3、premultiplied alpha/checkerboard、scale/朝向、混合输出和取消；防止描述 metadata 引起再次色调映射。实验 shader 尚未接入产品。
 3. B 先跑桌面 trace，再按占比优化：不显示时避免 HDR preview；避免过期编辑预览工作；复用 HDR 底图；传输确为主因时减少 PBO→vector→memfd 复制；区域预热需处理目标调整/输入时序。保持当前安全上限。验收需对照首帧呈现及冷/暖分布，确认无 SDR flash、无启动退化。
 
-**桌面实测需你执行脚本。** 本阶段没有重载/卸载插件、没有修改 Hyprland 配置。初次核对的模块是临时 `hc-touchpad.so`，而非 hyprpm 缓存；结束时另一个同名二进制也出现于映射中，注册 handle 未变，脚本保存已知原模块并校验 handle/哈希。不能把本工作树构建当作现有插件实测。
+**桌面实测需你执行脚本。** 本阶段没有重载/卸载插件、没有修改 Hyprland 配置。初次核对的模块是临时 `ps-touchpad.so`，而非 hyprpm 缓存；结束时另一个同名二进制也出现于映射中，注册 handle 未变，脚本保存已知原模块并校验 handle/哈希。不能把本工作树构建当作现有插件实测。
 
-请在可以短暂切换插件时，先查看 [`state.json`](~/.cache/hyprcapture-hdr-phase1-20261013-final/state.json)、[`activate.sh`](~/.cache/hyprcapture-hdr-phase1-20261013-final/activate.sh)、[`restore.sh`](~/.cache/hyprcapture-hdr-phase1-20261013-final/restore.sh)，关闭覆盖层后自行运行 activate；测完自行 restore。它们保存原二进制和 helper/timing 设置，不编辑配置文件。当前状态若已变化，重新 prepare。
+请在可以短暂切换插件时，先查看 [`state.json`](~/.cache/plasmashot-hdr-phase1-20261013-final/state.json)、[`activate.sh`](~/.cache/plasmashot-hdr-phase1-20261013-final/activate.sh)、[`restore.sh`](~/.cache/plasmashot-hdr-phase1-20261013-final/restore.sh)，关闭覆盖层后自行运行 activate；测完自行 restore。它们保存原二进制和 helper/timing 设置，不编辑配置文件。当前状态若已变化，重新 prepare。
 
 ```sh
-tools/hdr-latency/measure-live.py --out "$HOME/.cache/hyprcapture-hdr-phase1-20261013-final" --record hdr-window --seconds 30
+tools/hdr-latency/measure-live.py --out "$HOME/.cache/plasmashot-hdr-phase1-20261013-final" --record hdr-window --seconds 30
 ```
 
 录制后手动截图、选同一目标、滚动一次并取消。交替测 hdr-window、hdr-region、hdr-window-png、sdr-window、sdr-region，各至少 5 次；显示器模式由你切换。窗口分别立即滚动和等 1 秒，分离预热。记录实际二进制/显示模式及输入→首个有效缩略图 Paint 入口；**这仍不是显示扫描输出**。完整复现/恢复步骤见 [tools README](../tools/hdr-latency/README.md)。

@@ -105,13 +105,13 @@ int main(int argc, char** argv) {
             "image pixels are painted at the requested rectangle");
     pin.reset();
 
-    const QString privateSource = hyprcapture::ui::runtimeFile(QStringLiteral("pin-test"), QStringLiteral(".png"));
-    require(!privateSource.isEmpty() && hyprcapture::ui::savePrivatePng(image, privateSource), "save private image");
+    const QString privateSource = plasmashot::ui::runtimeFile(QStringLiteral("pin-test"), QStringLiteral(".png"));
+    require(!privateSource.isEmpty() && plasmashot::ui::savePrivatePng(image, privateSource), "save private image");
     pin.reset(createPinnedImage(privateSource, true, &error));
     require(pin != nullptr && !QFile::exists(privateSource), "consume private image after successful decode");
     pin.reset();
 
-    const QString invalidSource = hyprcapture::ui::runtimeFile(QStringLiteral("pin-test-invalid"), QStringLiteral(".png"));
+    const QString invalidSource = plasmashot::ui::runtimeFile(QStringLiteral("pin-test-invalid"), QStringLiteral(".png"));
     QFile invalid(invalidSource);
     require(invalid.open(QIODevice::WriteOnly), "create invalid private image");
     invalid.write("not a png");
@@ -120,7 +120,7 @@ int main(int argc, char** argv) {
     require(!pin && !error.isEmpty() && QFile::exists(invalidSource), "invalid image is rejected and preserved");
     QFile::remove(invalidSource);
 
-    const QString linkSource = hyprcapture::ui::runtimeFile(QStringLiteral("pin-test-link"), QStringLiteral(".png"));
+    const QString linkSource = plasmashot::ui::runtimeFile(QStringLiteral("pin-test-link"), QStringLiteral(".png"));
     require(QFile::link(userSource, linkSource), "create image symlink");
     pin.reset(createPinnedImage(linkSource, true, &error));
     require(pin != nullptr && QFile::exists(linkSource) && QFile::exists(userSource), "consume must preserve symlink source and target");

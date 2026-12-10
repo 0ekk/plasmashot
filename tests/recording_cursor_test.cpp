@@ -5,7 +5,7 @@
 #include <limits>
 
 int main() {
-    using namespace hyprcapture;
+    using namespace plasmashot;
     // Window exports are upright for all eight output transforms, including
     // fractional scale and bounds that extend beyond a negative output.
     for (int transform = 0; transform < 8; ++transform) {

@@ -5,7 +5,7 @@
 #include <QRect>
 #include <optional>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 struct EditorFrame;
 struct WindowTarget;
 namespace ipc {
@@ -31,4 +31,4 @@ struct Packet {
 [[nodiscard]] std::optional<QList<WindowTarget>> decodeWindowTargets(const Packet &packet);
 [[nodiscard]] bool isPrivateSocket(int fd);
 }
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

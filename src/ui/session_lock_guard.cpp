@@ -13,7 +13,7 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 
 bool SessionLockApplication::notify(QObject* object, QEvent* event) {
     // Run before application/widget filters installed by editors or scrolling.
@@ -40,7 +40,7 @@ int SessionLockGuard::connectToCompositor() {
         return -1;
     }
     const auto bytes = recv(fd, state, sizeof(state), MSG_DONTWAIT | MSG_TRUNC);
-    const QByteArray expected = qgetenv("HYPRCAPTURE_LOCK_GENERATION");
+    const QByteArray expected = qgetenv("PLASMASHOT_LOCK_GENERATION");
     const auto generation = bytes > 0 && bytes <= static_cast<ssize_t>(sizeof(state))
         ? unlockedSessionGeneration(std::string_view(state, bytes), std::string_view(expected.constData(), expected.size())) : std::nullopt;
     if (!generation) {
@@ -49,7 +49,7 @@ int SessionLockGuard::connectToCompositor() {
     }
     // Descendants (pins/thumbnails) inherit the generation of their capture.
     // A delayed child cannot become a fresh session after lock or plugin reload.
-    qputenv("HYPRCAPTURE_LOCK_GENERATION", QByteArray::fromStdString(*generation));
+    qputenv("PLASMASHOT_LOCK_GENERATION", QByteArray::fromStdString(*generation));
     return fd;
 }
 
@@ -138,4 +138,4 @@ bool SessionLockGuard::filterEvent(QObject* object, QEvent* event) {
         default: return false;
     }
 }
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

@@ -20,7 +20,7 @@ inline Window *patternWindow(const QString &binary, int pid) {
 inline void placePatternWindows(const QString &binary) {
     for (auto *w : workspace()->windows()) {
         if (w->property("hcPatternReady").toBool() || !w->readyForPainting() || !w->surface() || !w->surface()->buffer() ||
-            !w->captionNormal().startsWith(QStringLiteral("HC pattern ")) || patternWindow(binary, w->pid()) != w) continue;
+            !w->captionNormal().startsWith(QStringLiteral("PS pattern ")) || patternWindow(binary, w->pid()) != w) continue;
         const auto role = w->captionNormal().mid(11);
         const QPoint at = role == "bottom" ? QPoint(-48, 104) : role == "middle" ? QPoint(48, 144) : QPoint(96, 176);
         if (role == "fullscreen") {
@@ -33,8 +33,8 @@ inline void placePatternWindows(const QString &binary) {
             !std::ranges::any_of(w->windowItem()->childItems(), [](Item *i) { return qobject_cast<BackgroundEffectItem *>(i); }))) continue;
         w->setProperty("hcPatternReady", true);
         const auto rect = [](const QRectF &r) { return QStringLiteral("%1,%2,%3,%4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height()); };
-        qInfo().noquote() << "HC_WINDOW_READY" << w->pid() << role << rect(w->clientGeometry()) << rect(w->frameGeometry()) << rect(w->visibleGeometry());
-        QObject::connect(w, &Window::closed, w, [pid = w->pid()] { qInfo() << "HC_WINDOW_CLOSED" << pid; });
+        qInfo().noquote() << "PS_WINDOW_READY" << w->pid() << role << rect(w->clientGeometry()) << rect(w->frameGeometry()) << rect(w->visibleGeometry());
+        QObject::connect(w, &Window::closed, w, [pid = w->pid()] { qInfo() << "PS_WINDOW_CLOSED" << pid; });
     }
 }
 }

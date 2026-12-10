@@ -6,7 +6,7 @@ extern "C" {
 #include <algorithm>
 #include <stdexcept>
 
-namespace hyprcapture::audio::dtln {
+namespace plasmashot::audio::dtln {
 struct Stream48::Impl {
     Engine& engine;
     SwrContext *mic=nullptr,*ref=nullptr,*output=nullptr;

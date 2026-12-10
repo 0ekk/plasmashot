@@ -2,10 +2,10 @@
 
 #include <string>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 enum class NotificationLevel { Info, Warning, Error };
 
 void notifyUser(const std::string& message, NotificationLevel level = NotificationLevel::Info, int timeoutMs = 3000);
 
-} // namespace hyprcapture
+} // namespace plasmashot

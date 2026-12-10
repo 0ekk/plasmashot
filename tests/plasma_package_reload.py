@@ -7,7 +7,7 @@ import sys
 import tarfile
 import tempfile
 
-PLUGIN = 'hyprcapture_plasma_effect'
+PLUGIN = 'plasmashot_effect'
 ENTRY = Path('usr/lib/qt6/plugins/kwin/effects/plugins') / (PLUGIN + '.so')
 
 
@@ -22,7 +22,7 @@ def stage(package, root):
         if entry.issym():
             assert not PurePosixPath(entry.linkname).is_absolute()
             target = (dest.parent / entry.linkname).resolve()
-            assert target.is_relative_to(root / 'usr/lib/hyprcapture-plasma') and target.name == dest.name
+            assert target.is_relative_to(root / 'usr/lib/plasmashot') and target.name == dest.name
             entry = archive.getmember(str(target.relative_to(root)))
         assert entry.isfile() and 0 < entry.size < 64 * 1024 * 1024
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -38,7 +38,7 @@ def stage(package, root):
 
 
 def private_upgrade(home, new):
-    assert os.environ['WAYLAND_DISPLAY'] == 'hc-reload' and Path(os.environ['XDG_RUNTIME_DIR']) == home / 'run'
+    assert os.environ['WAYLAND_DISPLAY'] == 'ps-reload' and Path(os.environ['XDG_RUNTIME_DIR']) == home / 'run'
     def dbus(*args):
         return subprocess.check_output(['qdbus6', *args], timeout=5, text=True).strip()
     def effect(op):
@@ -46,8 +46,8 @@ def private_upgrade(home, new):
     def owner():
         return dbus('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus.GetConnectionUnixProcessID', 'org.kde.KWin')
     def endpoint():
-        xml = dbus('org.kde.KWin', '/org/hyprcapture/Plasma', 'org.freedesktop.DBus.Introspectable.Introspect')
-        assert 'org.hyprcapture.Plasma1' in xml and 'name="Start"' in xml
+        xml = dbus('org.kde.KWin', '/org/plasmashot/Plasma', 'org.freedesktop.DBus.Introspectable.Introspect')
+        assert 'org.plasmashot.Plasma1' in xml and 'name="Start"' in xml
     def loaded(path):
         lines = (home / 'kwin.log').read_text(errors='replace').splitlines()
         return any('"' + str(path) + '" loaded library' in line for line in lines)
@@ -60,7 +60,7 @@ def private_upgrade(home, new):
         assert any(PLUGIN in line and 'built for a different version of KWin' in line for line in log.splitlines()), log
         assert not loaded(old) and owner() == pid
         objects = dbus('org.kde.KWin')
-        assert '/org/hyprcapture/Plasma' not in objects.splitlines()
+        assert '/org/plasmashot/Plasma' not in objects.splitlines()
         (home / 'passed').touch()
         return
     assert effect('loadEffect') == 'true' and loaded(old)
@@ -76,7 +76,7 @@ def private_upgrade(home, new):
 
 
 def run(old, new=None):
-    with tempfile.TemporaryDirectory(prefix='hc-package-reload-') as directory:
+    with tempfile.TemporaryDirectory(prefix='ps-package-reload-') as directory:
         home = Path(directory)
         stage(old, home)
         (home / 'config').mkdir(); (home / 'run').mkdir(mode=0o700)
@@ -89,7 +89,7 @@ def run(old, new=None):
                'QT_PLUGIN_PATH': str(home / 'usr/lib/qt6/plugins'), 'QT_FORCE_STDERR_LOGGING': '1',
                'QT_LOGGING_RULES': 'qt.core.library.debug=true', 'QT_MESSAGE_PATTERN': '%{message}'}
         client = shlex.join([sys.executable, '-I', str(Path(__file__).resolve()), '--private', str(new) if new else '--reject-mismatch'])
-        cmd = ['dbus-run-session', '--', 'kwin_wayland', '--virtual', '--socket', 'hc-reload', '--no-kactivities',
+        cmd = ['dbus-run-session', '--', 'kwin_wayland', '--virtual', '--socket', 'ps-reload', '--no-kactivities',
                '--no-global-shortcuts', '--exit-with-session', client]
         with (home / 'kwin.log').open('w') as log:
             proc = subprocess.run(cmd, env=env, cwd=home, timeout=30, stdout=log, stderr=subprocess.STDOUT)

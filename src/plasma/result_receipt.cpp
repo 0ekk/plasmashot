@@ -23,7 +23,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 namespace {
 KWin::SeatInterface *seat() {
     auto *server = KWin::waylandServer();
@@ -143,7 +143,7 @@ QString ResultReceipt::setClipboard(std::unique_ptr<QMimeData> data, ResultRecei
     if (!seat()) return effectText("KWin clipboard integration is unavailable");
     if (owner && !owner->selectionUnchanged()) return effectText("The clipboard changed. Try copying again.");
     auto *clipboard = QGuiApplication::clipboard();
-    const auto displacedName = QStringLiteral("hyprcaptureDisplacedClipboardPng");
+    const auto displacedName = QStringLiteral("plasmashotDisplacedClipboardPng");
     auto *displaced = clipboard->findChild<QMimeData *>(displacedName, Qt::FindDirectChildrenOnly);
     auto *mime = data.release();
     clipboard->setMimeData(mime);
@@ -195,4 +195,4 @@ QString ResultReceipt::undo() {
     }
     return changed ? QString{} : effectText("The original file or clipboard selection is no longer available.");
 }
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

@@ -21,7 +21,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 namespace {
 constexpr int notificationMs = 5000;
 
@@ -64,9 +64,9 @@ uint notifyCapture(const QString &path, const QJsonObject &info, const CaptureDe
         ? (path.isEmpty() ? QObject::tr("Screenshot captured") : QObject::tr("Screenshot saved")) : format(defaults.notificationTitleTemplate);
     const QString body = defaults.notificationBodyTemplate.empty() ? filename : format(defaults.notificationBodyTemplate);
     auto message = notificationCall(QStringLiteral("Notify"));
-    const QVariantMap hints{{QStringLiteral("desktop-entry"), QStringLiteral("org.hyprcapture.Plasma")},
+    const QVariantMap hints{{QStringLiteral("desktop-entry"), QStringLiteral("org.plasmashot.Plasma")},
                             {QStringLiteral("transient"), true}};
-    message << QStringLiteral("HyprCapture") << uint(0) << QStringLiteral("camera-photo") << title
+    message << QStringLiteral("PlasmaShot") << uint(0) << QStringLiteral("camera-photo") << title
             << body.toHtmlEscaped() << QStringList{} << hints << notificationMs;
     const auto bus = QDBusConnection::sessionBus();
     if (guard.cancelled()) return 0;

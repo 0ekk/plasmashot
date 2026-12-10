@@ -8,7 +8,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 
 using Json = nlohmann::ordered_json;
@@ -98,4 +98,4 @@ std::optional<std::string> decodeWindowStreamStopControl(std::string_view raw) {
     return validId(id) ? std::optional<std::string>{id} : std::nullopt;
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

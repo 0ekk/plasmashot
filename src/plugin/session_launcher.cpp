@@ -38,7 +38,7 @@
 
 extern char** environ;
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 struct CaptureControl {
     std::unique_ptr<SessionStartupChannel> channel;
@@ -118,7 +118,7 @@ std::string resolvedThumbnailMonitor(const std::string& selector) {
 
 std::string defaultInstalledHelperPath() {
     if (const char* home = std::getenv("HOME"); home && *home)
-        return std::string(home) + "/.local/bin/hyprcapture-ui";
+        return std::string(home) + "/.local/bin/plasmashot-ui";
     return {};
 }
 
@@ -127,18 +127,18 @@ std::vector<std::string> helperCandidates(const std::string& configured) {
     if (!configured.empty())
         candidates.push_back(configured);
 
-    if (const char* helperEnv = std::getenv("HYPRCAPTURE_HELPER"); helperEnv && *helperEnv)
+    if (const char* helperEnv = std::getenv("PLASMASHOT_HELPER"); helperEnv && *helperEnv)
         candidates.push_back(helperEnv);
 
-#ifdef HYPRCAPTURE_DEFAULT_HELPER_PATH
-    candidates.emplace_back(HYPRCAPTURE_DEFAULT_HELPER_PATH);
+#ifdef PLASMASHOT_DEFAULT_HELPER_PATH
+    candidates.emplace_back(PLASMASHOT_DEFAULT_HELPER_PATH);
 #endif
 
     if (auto installed = defaultInstalledHelperPath(); !installed.empty())
         candidates.push_back(std::move(installed));
 
-    candidates.push_back("/usr/local/bin/hyprcapture-ui");
-    candidates.push_back("/usr/bin/hyprcapture-ui");
+    candidates.push_back("/usr/local/bin/plasmashot-ui");
+    candidates.push_back("/usr/bin/plasmashot-ui");
 
     std::vector<std::string> unique;
     for (auto& candidate : candidates) {
@@ -158,8 +158,8 @@ std::optional<std::string> firstRunnableHelper(const std::string& configured) {
 
 std::vector<std::string> trustedBinDirectories() {
     std::vector<std::string> directories;
-#ifdef HYPRCAPTURE_TRUSTED_BIN_DIRS
-    std::string_view configured(HYPRCAPTURE_TRUSTED_BIN_DIRS);
+#ifdef PLASMASHOT_TRUSTED_BIN_DIRS
+    std::string_view configured(PLASMASHOT_TRUSTED_BIN_DIRS);
     while (!configured.empty()) {
         const auto separator = configured.find(':');
         auto       directory = configured.substr(0, separator);
@@ -201,14 +201,14 @@ std::vector<std::string> childEnvironment() {
         path += directory;
     }
     env.push_back(std::move(path));
-    env.push_back("HYPRCAPTURE_LOCK_GENERATION=" + sessionLockGeneration());
+    env.push_back("PLASMASHOT_LOCK_GENERATION=" + sessionLockGeneration());
     for (char** item = environ; item && *item; ++item) {
         const std::string entry(*item);
         const auto        separator = entry.find('=');
         if (separator == std::string::npos)
             continue;
         const auto name = std::string_view(entry).substr(0, separator);
-        if (name != "HYPRCAPTURE_LOCK_GENERATION" && desktopEnvironmentNameAllowed(name))
+        if (name != "PLASMASHOT_LOCK_GENERATION" && desktopEnvironmentNameAllowed(name))
             env.push_back(entry);
     }
     return env;
@@ -369,7 +369,7 @@ LaunchResult launchHelper(const LaunchRequest& request) {
     }
     const auto helper = firstRunnableHelper(request.defaults.helper);
     if (!helper)
-        return {.success = false, .error = "no trusted hyprcapture-ui helper found"};
+        return {.success = false, .error = "no trusted plasmashot-ui helper found"};
 
     CaptureDefaults captureDefaults = request.defaults;
     if (!request.shotSocket.empty()) shot::applyOverrides(captureDefaults);
@@ -483,7 +483,7 @@ LaunchResult launchHelper(const LaunchRequest& request) {
     args.push_back(std::to_string(request.defaults.thumbnailTimeoutMs));
     args.push_back("--thumbnail-monitor");
     args.push_back(captureDefaults.thumbnailMonitor);
-    const auto thumbnailArgs = hyprcapture::thumbnailStyleArguments(captureDefaults);
+    const auto thumbnailArgs = plasmashot::thumbnailStyleArguments(captureDefaults);
     args.insert(args.end(), thumbnailArgs.begin(), thumbnailArgs.end());
     args.push_back("--watermark");
     args.push_back(request.defaults.watermark);
@@ -607,7 +607,7 @@ LaunchResult launchRecordingResultHelper(const CaptureDefaults& defaults, const 
 
     const auto helper = firstRunnableHelper(defaults.helper);
     if (!helper)
-        return {.success = false, .error = "no trusted hyprcapture-ui helper found"};
+        return {.success = false, .error = "no trusted plasmashot-ui helper found"};
 
     std::vector<std::string> args;
     args.push_back(*helper);
@@ -629,7 +629,7 @@ LaunchResult launchRecordingResultHelper(const CaptureDefaults& defaults, const 
     args.push_back(std::to_string(defaults.thumbnailTimeoutMs));
     args.push_back("--thumbnail-monitor");
     args.push_back(resolvedThumbnailMonitor(defaults.thumbnailMonitor));
-    const auto thumbnailArgs = hyprcapture::thumbnailStyleArguments(defaults);
+    const auto thumbnailArgs = plasmashot::thumbnailStyleArguments(defaults);
     args.insert(args.end(), thumbnailArgs.begin(), thumbnailArgs.end());
 
     std::vector<char*> argv;
@@ -696,7 +696,7 @@ LaunchResult launchRecordingTranscodeHelper(const CaptureDefaults& defaults,
 
     const auto helper = firstRunnableHelper(defaults.helper);
     if (!helper)
-        return {.success = false, .error = "no trusted hyprcapture-ui helper found"};
+        return {.success = false, .error = "no trusted plasmashot-ui helper found"};
 
     std::vector<std::string> args;
     args.push_back(*helper);
@@ -720,7 +720,7 @@ LaunchResult launchRecordingTranscodeHelper(const CaptureDefaults& defaults,
     args.push_back(std::to_string(defaults.thumbnailTimeoutMs));
     args.push_back("--thumbnail-monitor");
     args.push_back(resolvedThumbnailMonitor(defaults.thumbnailMonitor));
-    const auto thumbnailArgs = hyprcapture::thumbnailStyleArguments(defaults);
+    const auto thumbnailArgs = plasmashot::thumbnailStyleArguments(defaults);
     args.insert(args.end(), thumbnailArgs.begin(), thumbnailArgs.end());
 
     std::vector<char*> argv;
@@ -783,11 +783,11 @@ LaunchResult launchSystemNotification(const std::string& message, int timeoutMs,
 
     std::vector<std::string> args = {
         executable,
-        "--app-name=HyprCapture",
+        "--app-name=PlasmaShot",
         "--icon=camera-photo",
         "--urgency=" + std::string(warning ? "normal" : "low"),
         "--expire-time=" + std::to_string(std::clamp(timeoutMs, 0, 60 * 60 * 1000)),
-        "HyprCapture",
+        "PlasmaShot",
         message,
     };
     std::vector<char*> argv;
@@ -821,4 +821,4 @@ LaunchResult launchSystemNotification(const std::string& message, int timeoutMs,
     return {.success = true};
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

@@ -55,7 +55,7 @@ def run_session(fixture, plugins, client):
         compositor["QT_PLUGIN_PATH"] = plugins
     wayland = dict(
         os.environ,
-        WAYLAND_DISPLAY="hc-test",
+        WAYLAND_DISPLAY="ps-test",
         QT_QPA_PLATFORM="wayland",
         QT_WAYLAND_DISABLE_WINDOWDECORATION="1",
     )
@@ -63,7 +63,7 @@ def run_session(fixture, plugins, client):
         with contextlib.ExitStack() as stack:
             kwin = stack.enter_context(child([fixture], compositor_log, compositor))
             wait(
-                lambda: (runtime / "hc-test").is_socket(),
+                lambda: (runtime / "ps-test").is_socket(),
                 [kwin],
                 "private Wayland socket",
             )
@@ -83,7 +83,7 @@ def run_session(fixture, plugins, client):
                 )
             )
             wait(
-                lambda: (runtime / "hc-hdr-display-ok").is_file(),
+                lambda: (runtime / "ps-hdr-display-ok").is_file(),
                 [source, kwin],
                 "600-nit display framebuffer",
             )
@@ -102,7 +102,7 @@ def run_session(fixture, plugins, client):
                     "org.kde.KWin",
                     "/Effects",
                     "org.kde.kwin.Effects.loadEffect",
-                    "hyprcapture_hdr_probe",
+                    "plasmashot_hdr_probe",
                 ],
                 capture_output=True,
                 text=True,
@@ -118,9 +118,9 @@ def run_session(fixture, plugins, client):
 
             def done():
                 lines = compositor_log.read_text(errors="replace").splitlines()
-                if any(line.startswith("HC_HDR_ROUNDTRIP_FAIL:") for line in lines):
+                if any(line.startswith("PS_HDR_ROUNDTRIP_FAIL:") for line in lines):
                     raise RuntimeError("the capture probe reported failure")
-                return "HC_HDR_ROUNDTRIP_OK" in lines
+                return "PS_HDR_ROUNDTRIP_OK" in lines
 
             wait(
                 done,
@@ -130,12 +130,12 @@ def run_session(fixture, plugins, client):
             )
             lines = compositor_log.read_text(errors="replace").splitlines()
             if (
-                "HC_HDR_BOTH_MARKERS_VISIBLE" not in lines
-                or "HC_HDR_DISPLAY_OK" not in lines
+                "PS_HDR_BOTH_MARKERS_VISIBLE" not in lines
+                or "PS_HDR_DISPLAY_OK" not in lines
             ):
                 raise RuntimeError("missing display or positive exclusion control")
             accepted = [
-                l.partition("=")[2] for l in lines if l.startswith("HC_HDR_PNG_SHA256=")
+                l.partition("=")[2] for l in lines if l.startswith("PS_HDR_PNG_SHA256=")
             ]
             query = lambda args: (
                 subprocess.run(
@@ -156,13 +156,13 @@ def run_session(fixture, plugins, client):
                 raise RuntimeError(
                     "clipboard pixels differ from the verified annotated PNG"
                 )
-            print("HC_HDR_CLIPBOARD_VERIFIED")
+            print("PS_HDR_CLIPBOARD_VERIFIED")
             print(
                 "Display measurement:",
-                (runtime / "hc-hdr-display-ok").read_text().strip(),
+                (runtime / "ps-hdr-display-ok").read_text().strip(),
             )
             for line in lines:
-                if line.startswith(("HC_HDR_", "HDR decoded reference patches:")):
+                if line.startswith(("PS_HDR_", "HDR decoded reference patches:")):
                     print(line)
     except (OSError, RuntimeError, subprocess.SubprocessError) as e:
         for log in (compositor_log, client_log, markers_log):
@@ -180,10 +180,10 @@ def main():
         return
     if len(sys.argv) != 3:
         sys.exit("Usage: plasma_hdr_gate.py TEST_PLUGIN_ROOT HDR_TEST_CLIENT | --editor-preview EDITOR_TEST")
-    fixture = os.environ.get("HC_KWIN_HDR_FIXTURE")
+    fixture = os.environ.get("PS_KWIN_HDR_FIXTURE")
     if not fixture:
         print(
-            "SKIP: HC_KWIN_HDR_FIXTURE must point to the isolated 600-nit KWin test compositor"
+            "SKIP: PS_KWIN_HDR_FIXTURE must point to the isolated 600-nit KWin test compositor"
         )
         sys.exit(77)
     # An explicit but broken fixture is a test failure. Never substitute a host
@@ -196,7 +196,7 @@ def main():
     for binary in ("dbus-run-session", "qdbus6", "wl-paste"):
         if not shutil.which(binary, path=os.defpath):
             sys.exit("Missing fixture dependency: " + binary)
-    with tempfile.TemporaryDirectory(prefix="hc-hdr-roundtrip-") as root:
+    with tempfile.TemporaryDirectory(prefix="ps-hdr-roundtrip-") as root:
         os.chmod(root, 0o700)
         runtime = Path(root) / "runtime"
         runtime.mkdir(mode=0o700)

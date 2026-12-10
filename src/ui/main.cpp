@@ -96,7 +96,7 @@ int boundedInt(QString value, int fallback, int minimum, int maximum) {
     return std::clamp(parsed, minimum, maximum);
 }
 
-QPixmap loadThumbnailPixmap(const QString &path, const hyprcapture::CaptureDefaults &defaults) {
+QPixmap loadThumbnailPixmap(const QString &path, const plasmashot::CaptureDefaults &defaults) {
     const QFileInfo info(path);
     if (path.isEmpty() || !info.exists() || !info.isFile() || !info.isReadable() || info.size() < 0 || info.size() > MAX_THUMBNAIL_SOURCE_BYTES)
         return {};
@@ -108,7 +108,7 @@ QPixmap loadThumbnailPixmap(const QString &path, const hyprcapture::CaptureDefau
         sourceSize.height() > MAX_THUMBNAIL_DIMENSION)
         return {};
 
-    const auto maximum = hyprcapture::ui::thumbnail::maximumSize(defaults) * 4;
+    const auto maximum = plasmashot::ui::thumbnail::maximumSize(defaults) * 4;
     reader.setScaledSize(
         sourceSize.scaled(std::max(THUMBNAIL_DECODE_MAX_WIDTH, maximum.width()), std::max(THUMBNAIL_DECODE_MAX_HEIGHT, maximum.height()), Qt::KeepAspectRatio));
     const QImage image = reader.read();
@@ -139,8 +139,8 @@ QString compactProcessErrorText(const QByteArray& stderrData, const QByteArray& 
     QString error = QString::fromUtf8(stderrData).trimmed();
     if (error.isEmpty())
         error = QString::fromUtf8(stdoutData).trimmed();
-    if (error.startsWith(QStringLiteral("[hyprcapture] ")))
-        error = error.mid(QStringLiteral("[hyprcapture] ").size()).trimmed();
+    if (error.startsWith(QStringLiteral("[plasmashot] ")))
+        error = error.mid(QStringLiteral("[plasmashot] ").size()).trimmed();
     if (error.isEmpty())
         error = fallback;
     return error.left(160);
@@ -154,14 +154,14 @@ bool hyprctlOutputHasError(const QByteArray& stderrData, const QByteArray& stdou
 }
 
 DispatchCommandResult runHyprctl(const QStringList& args, const QString& fallbackError) {
-    const QString hyprctl = hyprcapture::ui::trustedSystemProgram(QStringLiteral("hyprctl"));
+    const QString hyprctl = plasmashot::ui::trustedSystemProgram(QStringLiteral("hyprctl"));
     if (hyprctl.isEmpty())
         return {.success = false, .error = QStringLiteral("hyprctl unavailable")};
 
     QProcess process;
     process.setProgram(hyprctl);
     process.setArguments(args);
-    process.setProcessEnvironment(hyprcapture::ui::trustedProcessEnvironment());
+    process.setProcessEnvironment(plasmashot::ui::trustedProcessEnvironment());
     process.start();
     if (!process.waitForStarted(1000))
         return {.success = false, .error = QStringLiteral("hyprctl start failed")};
@@ -183,11 +183,11 @@ QString luaStringLiteral(const QString& value) {
     return json.size() >= 2 ? json.mid(1, json.size() - 2) : QStringLiteral("\"\"");
 }
 
-DispatchCommandResult evalHyprcaptureLuaFunction(const QString& function, const QString& argument = {}) {
+DispatchCommandResult evalPlasmashotLuaFunction(const QString& function, const QString& argument = {}) {
     if (function.isEmpty())
         return {.success = false, .error = QStringLiteral("lua function missing")};
 
-    QString expression = QStringLiteral("hl.plugin.hyprcapture.%1(").arg(function);
+    QString expression = QStringLiteral("hl.plugin.plasmashot.%1(").arg(function);
     if (!argument.isEmpty())
         expression += luaStringLiteral(argument);
     expression += QStringLiteral(")");
@@ -197,16 +197,16 @@ DispatchCommandResult evalHyprcaptureLuaFunction(const QString& function, const 
 DispatchCommandResult dispatchRecordingStart(const QString& requestPath) {
     if (requestPath.isEmpty())
         return {.success = false, .error = QStringLiteral("record request missing")};
-    if (!hyprcapture::ui::isPrivateRuntimeFile(requestPath, MAX_RECORD_REQUEST_BYTES))
+    if (!plasmashot::ui::isPrivateRuntimeFile(requestPath, MAX_RECORD_REQUEST_BYTES))
         return {.success = false, .error = QStringLiteral("invalid record request")};
 
-    return evalHyprcaptureLuaFunction(QStringLiteral("record_start"), requestPath);
+    return evalPlasmashotLuaFunction(QStringLiteral("record_start"), requestPath);
 }
 
 class RecordingCountdownDisplay final : public QWidget {
   public:
     explicit RecordingCountdownDisplay(QScreen* screen) : QWidget(nullptr) {
-        setWindowTitle(QStringLiteral("HyprCapture Countdown"));
+        setWindowTitle(QStringLiteral("PlasmaShot Countdown"));
         setWindowFlags(Qt::FramelessWindowHint | Qt::Tool | Qt::WindowStaysOnTopHint | Qt::WindowDoesNotAcceptFocus | Qt::WindowTransparentForInput);
         setAttribute(Qt::WA_TranslucentBackground);
         setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -221,7 +221,7 @@ class RecordingCountdownDisplay final : public QWidget {
         if (auto* layerWindow = LayerShellQt::Window::get(windowHandle())) {
             if (screen)
                 layerWindow->setScreen(screen);
-            layerWindow->setScope("hyprcapture-countdown");
+            layerWindow->setScope("plasmashot-countdown");
             layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
             layerWindow->setAnchors(LayerShellQt::Window::Anchors{LayerShellQt::Window::AnchorTop} | LayerShellQt::Window::AnchorBottom |
                                     LayerShellQt::Window::AnchorLeft | LayerShellQt::Window::AnchorRight);
@@ -270,9 +270,9 @@ class RecordingCountdownDisplay final : public QWidget {
     int m_remaining = 0;
 };
 
-constexpr auto COUNTDOWN_SERVICE = "org.hyprcapture.RecordingCountdown";
-constexpr auto COUNTDOWN_PATH = "/org/hyprcapture/RecordingCountdown";
-constexpr auto COUNTDOWN_INTERFACE = "org.hyprcapture.RecordingCountdown";
+constexpr auto COUNTDOWN_SERVICE = "org.plasmashot.RecordingCountdown";
+constexpr auto COUNTDOWN_PATH = "/org/plasmashot/RecordingCountdown";
+constexpr auto COUNTDOWN_INTERFACE = "org.plasmashot.RecordingCountdown";
 
 void cancelRecordingCountdown() {
     const auto message = QDBusMessage::createMethodCall(QString::fromLatin1(COUNTDOWN_SERVICE), QString::fromLatin1(COUNTDOWN_PATH),
@@ -295,7 +295,7 @@ class RecordingCountdownController final : public QDBusVirtualObject {
     }
 
     QString introspect(const QString&) const override {
-        return QStringLiteral("<interface name=\"org.hyprcapture.RecordingCountdown\"><method name=\"Cancel\"/></interface>");
+        return QStringLiteral("<interface name=\"org.plasmashot.RecordingCountdown\"><method name=\"Cancel\"/></interface>");
     }
 
     bool handleMessage(const QDBusMessage& message, const QDBusConnection& connection) override {
@@ -360,7 +360,7 @@ class RecordingCountdownController final : public QDBusVirtualObject {
     std::vector<std::unique_ptr<RecordingCountdownDisplay>> m_displays;
 };
 
-bool isTrustedRecordingResultPath(const QString& path, const hyprcapture::CaptureDefaults& defaults) {
+bool isTrustedRecordingResultPath(const QString& path, const plasmashot::CaptureDefaults& defaults) {
     const QFileInfo info(path);
     if (path.isEmpty() || !info.exists() || !info.isFile() || !info.isReadable() || info.ownerId() != geteuid())
         return false;
@@ -370,15 +370,15 @@ bool isTrustedRecordingResultPath(const QString& path, const hyprcapture::Captur
     if (native.isEmpty() || stat(native.constData(), &st) != 0 || !S_ISREG(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 0022) != 0)
         return false;
 
-    const QString recordRoot = QString::fromStdString(hyprcapture::expandUserPath(defaults.recordSaveDir).string());
+    const QString recordRoot = QString::fromStdString(plasmashot::expandUserPath(defaults.recordSaveDir).string());
     return trustedDirectory(recordRoot) && pathIsUnderDirectory(path, recordRoot);
 }
 
-bool isTrustedRecordingOutputPath(const QString& path, const hyprcapture::CaptureDefaults& defaults) {
+bool isTrustedRecordingOutputPath(const QString& path, const plasmashot::CaptureDefaults& defaults) {
     const QFileInfo info(path);
     if (path.isEmpty() || !info.isAbsolute() || info.fileName().isEmpty() || info.fileName() == QLatin1String(".") || info.fileName() == QLatin1String(".."))
         return false;
-    const QString recordRoot = QString::fromStdString(hyprcapture::expandUserPath(defaults.recordSaveDir).string());
+    const QString recordRoot = QString::fromStdString(plasmashot::expandUserPath(defaults.recordSaveDir).string());
     if (!trustedDirectory(recordRoot))
         return false;
 
@@ -427,8 +427,8 @@ QString publishApng(const QString& staging, const QString& requested) {
     return {};
 }
 
-QPixmap recordingThumbnailPixmap(bool showPlayButton, const hyprcapture::CaptureDefaults &defaults) {
-    const QSize logicalSize = hyprcapture::ui::thumbnail::maximumSize(defaults);
+QPixmap recordingThumbnailPixmap(bool showPlayButton, const plasmashot::CaptureDefaults &defaults) {
+    const QSize logicalSize = plasmashot::ui::thumbnail::maximumSize(defaults);
     qreal dpr = 1.0;
     for (const QScreen* screen : QGuiApplication::screens()) {
         if (screen)
@@ -460,8 +460,8 @@ QPixmap recordingThumbnailPixmap(bool showPlayButton, const hyprcapture::Capture
 }
 
 // Decode exactly the first video frame without blocking the UI event loop.
-void loadRecordingFirstFrame(const QString &path, QObject *context, const hyprcapture::CaptureDefaults &defaults, std::function<void(const QPixmap &)> ready) {
-    const QString ffmpeg = hyprcapture::ui::trustedSystemProgram(QStringLiteral("ffmpeg"));
+void loadRecordingFirstFrame(const QString &path, QObject *context, const plasmashot::CaptureDefaults &defaults, std::function<void(const QPixmap &)> ready) {
+    const QString ffmpeg = plasmashot::ui::trustedSystemProgram(QStringLiteral("ffmpeg"));
     if (ffmpeg.isEmpty()) {
         ready({});
         return;
@@ -470,9 +470,9 @@ void loadRecordingFirstFrame(const QString &path, QObject *context, const hyprca
     auto* timeout = new QTimer(process);
     timeout->setSingleShot(true);
     QObject::connect(timeout, &QTimer::timeout, process, [process] { process->kill(); });
-    process->setProcessEnvironment(hyprcapture::ui::trustedProcessEnvironment());
+    process->setProcessEnvironment(plasmashot::ui::trustedProcessEnvironment());
     process->setProgram(ffmpeg);
-    const auto decodeBox = hyprcapture::ui::thumbnail::maximumSize(defaults) * 4;
+    const auto decodeBox = plasmashot::ui::thumbnail::maximumSize(defaults) * 4;
     process->setArguments(
         {"-hide_banner", "-loglevel", "error", "-nostdin", "-i", path, "-map", "0:v:0", "-frames:v", "1", "-vf",
          QStringLiteral("scale=%1:%2:force_original_aspect_ratio=decrease").arg(std::max(720, decodeBox.width())).arg(std::max(480, decodeBox.height())), "-f",
@@ -505,7 +505,7 @@ void loadRecordingFirstFrame(const QString &path, QObject *context, const hyprca
     timeout->start(15000);
 }
 
-int showRecordingPending(const hyprcapture::CaptureDefaults& defaults, const QString& path, const QString& socketPath) {
+int showRecordingPending(const plasmashot::CaptureDefaults& defaults, const QString& path, const QString& socketPath) {
     const QByteArray nativeSocket = QFile::encodeName(socketPath);
     struct stat socketStat {};
     if (!defaults.showThumbnail || !QFileInfo(socketPath).isAbsolute() ||
@@ -549,24 +549,24 @@ int showRecordingPending(const hyprcapture::CaptureDefaults& defaults, const QSt
     return qApp->exec();
 }
 
-int showRecordingResult(const hyprcapture::CaptureDefaults& defaults, const QString& path) {
+int showRecordingResult(const plasmashot::CaptureDefaults& defaults, const QString& path) {
     if (!isTrustedRecordingResultPath(path, defaults))
         return 1;
 
     const QString canonicalPath = QFileInfo(path).canonicalFilePath();
     QString       restoreClipboardPath;
     if (defaults.clipboard && defaults.showThumbnail)
-        restoreClipboardPath = hyprcapture::ui::saveClipboardSnapshot();
+        restoreClipboardPath = plasmashot::ui::saveClipboardSnapshot();
 
     if (defaults.clipboard)
-        hyprcapture::ui::copyFileUrlToClipboard(canonicalPath, restoreClipboardPath);
+        plasmashot::ui::copyFileUrlToClipboard(canonicalPath, restoreClipboardPath);
 
     if (!defaults.showThumbnail) {
-        hyprcapture::ui::discardClipboardSnapshot(restoreClipboardPath);
+        plasmashot::ui::discardClipboardSnapshot(restoreClipboardPath);
         return 0;
     }
 
-    const QString deleteRoot = QString::fromStdString(hyprcapture::expandUserPath(defaults.recordSaveDir).string());
+    const QString deleteRoot = QString::fromStdString(plasmashot::expandUserPath(defaults.recordSaveDir).string());
     ResultThumbnailCollection thumbnails(recordingThumbnailPixmap(true, defaults), canonicalPath, restoreClipboardPath, deleteRoot,
                                          static_cast<int>(defaults.thumbnailTimeoutMs), true,
                                          thumbnailScreens(QString::fromStdString(defaults.thumbnailMonitor), QGuiApplication::screenAt(QCursor::pos())), defaults);
@@ -581,10 +581,10 @@ int showRecordingResult(const hyprcapture::CaptureDefaults& defaults, const QStr
     return qApp->exec();
 }
 
-void reportTranscodeFailure(const hyprcapture::CaptureDefaults& defaults, const QString& inputPath, const QString& reason) {
+void reportTranscodeFailure(const plasmashot::CaptureDefaults& defaults, const QString& inputPath, const QString& reason) {
     const QString message = QStringLiteral("APNG conversion failed: %1. Recording retained at: %2").arg(reason, inputPath);
     qWarning().noquote() << message;
-    hyprcapture::ui::showNotification(defaults.notificationBackend, QStringLiteral("APNG conversion failed"), message, {}, 1000);
+    plasmashot::ui::showNotification(defaults.notificationBackend, QStringLiteral("APNG conversion failed"), message, {}, 1000);
 }
 
 struct TranscodeState {
@@ -596,7 +596,7 @@ struct TranscodeState {
     QString inputPath;
     QString outputPath;
     QString restoreClipboardPath;
-    hyprcapture::CaptureDefaults defaults;
+    plasmashot::CaptureDefaults defaults;
     int durationMs = 1;
 
     ~TranscodeState() { discardStaging(); }
@@ -640,11 +640,11 @@ void updateTranscodeProgress(const std::shared_ptr<TranscodeState>& state) {
     }
 }
 
-int showRecordingTranscode(const hyprcapture::CaptureDefaults& defaults, const QString& inputPath, const QString& outputPath, bool preserveAlpha, int durationMs) {
+int showRecordingTranscode(const plasmashot::CaptureDefaults& defaults, const QString& inputPath, const QString& outputPath, bool preserveAlpha, int durationMs) {
     if (!isTrustedRecordingResultPath(inputPath, defaults) || !isTrustedRecordingOutputPath(outputPath, defaults))
         return 1;
 
-    const QString ffmpeg = hyprcapture::ui::trustedSystemProgram(QStringLiteral("ffmpeg"));
+    const QString ffmpeg = plasmashot::ui::trustedSystemProgram(QStringLiteral("ffmpeg"));
     if (ffmpeg.isEmpty()) {
         reportTranscodeFailure(defaults, inputPath, QStringLiteral("ffmpeg is unavailable"));
         return 1;
@@ -652,12 +652,12 @@ int showRecordingTranscode(const hyprcapture::CaptureDefaults& defaults, const Q
 
     const QString canonicalInput = QFileInfo(inputPath).canonicalFilePath();
     const QString cleanOutput = QDir::cleanPath(outputPath);
-    const QString deleteRoot = QString::fromStdString(hyprcapture::expandUserPath(defaults.recordSaveDir).string());
+    const QString deleteRoot = QString::fromStdString(plasmashot::expandUserPath(defaults.recordSaveDir).string());
 
     auto state = std::make_shared<TranscodeState>();
     state->inputPath = canonicalInput;
     state->outputPath = cleanOutput;
-    auto stagingName = QFile::encodeName(QFileInfo(cleanOutput).dir().filePath(QStringLiteral(".hyprcapture-apng-XXXXXX.apng")));
+    auto stagingName = QFile::encodeName(QFileInfo(cleanOutput).dir().filePath(QStringLiteral(".plasmashot-apng-XXXXXX.apng")));
     // Always create a named file. Publishing an anonymous O_TMPFILE would
     // itself require a hard link before FFmpeg could open the staging path.
     const int stagingFd = mkostemps(stagingName.data(), sizeof(".apng") - 1, O_CLOEXEC);
@@ -672,7 +672,7 @@ int showRecordingTranscode(const hyprcapture::CaptureDefaults& defaults, const Q
     state->durationMs = std::max(1, durationMs);
 
     if (defaults.clipboard && defaults.showThumbnail)
-        state->restoreClipboardPath = hyprcapture::ui::saveClipboardSnapshot();
+        state->restoreClipboardPath = plasmashot::ui::saveClipboardSnapshot();
 
     if (defaults.showThumbnail) {
         state->thumbnails =
@@ -705,7 +705,7 @@ int showRecordingTranscode(const hyprcapture::CaptureDefaults& defaults, const Q
                                   QStringLiteral("-r"),
                                   QString::number(APNG_TRANSCODE_FPS),
                                   stagingOutput});
-    state->process->setProcessEnvironment(hyprcapture::ui::trustedProcessEnvironment());
+    state->process->setProcessEnvironment(plasmashot::ui::trustedProcessEnvironment());
     state->process->setProcessChannelMode(QProcess::SeparateChannels);
 
     QObject::connect(state->process, &QProcess::readyReadStandardOutput, qApp, [state] {
@@ -728,7 +728,7 @@ int showRecordingTranscode(const hyprcapture::CaptureDefaults& defaults, const Q
             state->outputPath = published;
             QFile::remove(state->inputPath);
             if (state->defaults.clipboard)
-                hyprcapture::ui::copyFileUrlToClipboard(state->outputPath, state->restoreClipboardPath);
+                plasmashot::ui::copyFileUrlToClipboard(state->outputPath, state->restoreClipboardPath);
             if (state->thumbnails) {
                 state->thumbnails->setOutputPath(published);
                 state->thumbnails->setTranscodeProgress(1.0);
@@ -747,7 +747,7 @@ int showRecordingTranscode(const hyprcapture::CaptureDefaults& defaults, const Q
         if (state->thumbnails) {
             state->thumbnails->finishTranscodeProgress(false, state->defaults.thumbnailTimeoutMs > 0 ? static_cast<int>(state->defaults.thumbnailTimeoutMs) : 5000);
         } else {
-            hyprcapture::ui::discardClipboardSnapshot(state->restoreClipboardPath);
+            plasmashot::ui::discardClipboardSnapshot(state->restoreClipboardPath);
             qApp->exit(1);
         }
     });
@@ -756,7 +756,7 @@ int showRecordingTranscode(const hyprcapture::CaptureDefaults& defaults, const Q
     if (!state->process->waitForStarted(1000)) {
         state->discardStaging();
         reportTranscodeFailure(defaults, canonicalInput, state->process->errorString());
-        hyprcapture::ui::discardClipboardSnapshot(state->restoreClipboardPath);
+        plasmashot::ui::discardClipboardSnapshot(state->restoreClipboardPath);
         if (state->thumbnails)
             state->thumbnails->finishTranscodeProgress(false, 5000);
         else
@@ -772,18 +772,18 @@ int main(int argc, char** argv) {
     // This standalone helper owns its process policy, before Qt starts threads.
     // FFmpeg transcodes and every temporary/thumbnail writer inherit it.
     umask(0077);
-    if (hasArgument(argc, argv, "--shot-result-stdout")) hyprcapture::ui::enableShotResult(STDOUT_FILENO);
+    if (hasArgument(argc, argv, "--shot-result-stdout")) plasmashot::ui::enableShotResult(STDOUT_FILENO);
     if (argc > 1 && (std::string_view(argv[1]) == "--sound-meter" || std::string_view(argv[1]) == "--sound-list" || std::string_view(argv[1]) == "--sound-capture" || std::string_view(argv[1]) == "--sound-finalize"))
-        return hyprcapture::audio::runHelper(argc, argv);
+        return plasmashot::audio::runHelper(argc, argv);
     qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
 #if LAYERSHELLQTINTERFACE_ENABLE_DEPRECATED_SINCE(6, 6)
     LayerShellQt::Shell::useLayerShell();
 #endif
 
-    hyprcapture::ui::traceTiming(QStringLiteral("ui.entry"));
-    hyprcapture::ui::SessionLockApplication app(argc, argv);
-    QApplication::setApplicationName("hyprcapture-ui");
-    hyprcapture::ui::traceTiming(QStringLiteral("ui.app_ready"));
+    plasmashot::ui::traceTiming(QStringLiteral("ui.entry"));
+    plasmashot::ui::SessionLockApplication app(argc, argv);
+    QApplication::setApplicationName("plasmashot-ui");
+    plasmashot::ui::traceTiming(QStringLiteral("ui.app_ready"));
 
     QCommandLineParser parser;
     parser.addHelpOption();
@@ -898,20 +898,20 @@ int main(int argc, char** argv) {
         {"record-active", "Show recording controls as active."},
     });
     parser.process(app);
-    hyprcapture::ui::SessionLockGuard sessionLock(hyprcapture::ui::SessionLockGuard::connectToCompositor());
+    plasmashot::ui::SessionLockGuard sessionLock(plasmashot::ui::SessionLockGuard::connectToCompositor());
     if (sessionLock.cancelled()) {
-        qWarning("HyprCapture: unlocked compositor connection required");
+        qWarning("PlasmaShot: unlocked compositor connection required");
         return 1;
     }
-    if (hyprcapture::ui::shotResultEnabled())
-        hyprcapture::ui::setShotCancellationCheck([&] { return sessionLock.cancelled(); });
-    hyprcapture::ui::installUiTranslations(parser.value("language"));
+    if (plasmashot::ui::shotResultEnabled())
+        plasmashot::ui::setShotCancellationCheck([&] { return sessionLock.cancelled(); });
+    plasmashot::ui::installUiTranslations(parser.value("language"));
 
     if (parser.isSet("pin-image")) {
         QLocalSocket readySocket;
         const QString readyPath = parser.value("pin-ready-socket");
         if (!readyPath.isEmpty()) {
-            if (!hyprcapture::ui::isPrivateRuntimePath(readyPath))
+            if (!plasmashot::ui::isPrivateRuntimePath(readyPath))
                 return 1;
             readySocket.connectToServer(readyPath);
             if (!readySocket.waitForConnected(1500))
@@ -925,7 +925,7 @@ int main(int argc, char** argv) {
             for (int i = 0; valid && i < 4; ++i)
                 values[i] = fields[i].toInt(&valid);
             if (!valid || values[2] <= 0 || values[3] <= 0) {
-                qWarning("HyprCapture: invalid pin geometry");
+                qWarning("PlasmaShot: invalid pin geometry");
                 return 1;
             }
             pinGeometry = QRect(values[0], values[1], values[2], values[3]);
@@ -943,7 +943,7 @@ int main(int argc, char** argv) {
                 if (readySocket.bytesToWrite() != 0)
                     readySocket.waitForBytesWritten(500);
             }
-            qWarning("HyprCapture: %s", qPrintable(error));
+            qWarning("PlasmaShot: %s", qPrintable(error));
             return 1;
         }
         if (!readyPath.isEmpty()) {
@@ -970,33 +970,33 @@ int main(int argc, char** argv) {
     if (hasArgument(argc, argv, "--thumbnail-window")) {
         const QString thumbnailPath = parser.value("thumbnail-window");
         const QString thumbnailTarget = parser.value("thumbnail-target").isEmpty() ? thumbnailPath : parser.value("thumbnail-target");
-        hyprcapture::CaptureDefaults thumbnailDefaults;
-        hyprcapture::ui::thumbnail::readStyleOptions(parser, thumbnailDefaults);
+        plasmashot::CaptureDefaults thumbnailDefaults;
+        plasmashot::ui::thumbnail::readStyleOptions(parser, thumbnailDefaults);
         const QPixmap pixmap = loadThumbnailPixmap(thumbnailPath, thumbnailDefaults);
         if (pixmap.isNull())
             return 1;
         ResultThumbnailCollection thumbnails(pixmap, thumbnailTarget, parser.value("restore-clipboard"), parser.value("thumbnail-delete-root"),
                                              boundedInt(parser.value("thumbnail-timeout-ms"), 5000, 0, MAX_THUMBNAIL_TIMEOUT_MS), false,
                                              thumbnailScreens(parser.value("thumbnail-monitor"), QGuiApplication::screenAt(QCursor::pos())), thumbnailDefaults);
-        thumbnails.setHdrImage(hyprcapture::ui::takeHdrThumbnail(parser.value("thumbnail-hdr-preview")));
+        thumbnails.setHdrImage(plasmashot::ui::takeHdrThumbnail(parser.value("thumbnail-hdr-preview")));
         thumbnails.setDragPath(parser.value("thumbnail-drag-target"));
         const auto saveRequest = parser.value("thumbnail-save-session");
-        if (hyprcapture::ui::isPrivateRuntimeFile(saveRequest, 8 * 1024 * 1024)) {
+        if (plasmashot::ui::isPrivateRuntimeFile(saveRequest, 8 * 1024 * 1024)) {
             QFile file(saveRequest);
             if (file.open(QIODevice::ReadOnly) && file.size() <= 8 * 1024 * 1024) {
-                const auto session = hyprcapture::decodeSessionJson(file.readAll().toStdString());
+                const auto session = plasmashot::decodeSessionJson(file.readAll().toStdString());
                 file.close();
                 QFile::remove(saveRequest);
                 if (session) {
-                    auto capture = std::make_shared<hyprcapture::ui::CaptureSave>();
+                    auto capture = std::make_shared<plasmashot::ui::CaptureSave>();
                     capture->defaults = session->defaults;
                     if (session->filenameMetadata) capture->metadata = *session->filenameMetadata;
                     if (capture->defaults.save) capture->savedPath = thumbnailTarget;
                     else {
                         const auto sdr = parser.value("thumbnail-save-sdr");
-                        capture->image = hyprcapture::ui::isPrivateRuntimeFile(sdr, 512LL * 1024 * 1024) ? QImage(sdr) : QImage(thumbnailTarget);
-                        if (hyprcapture::ui::isPrivateRuntimePath(sdr)) QFile::remove(sdr);
-                        capture->hdrImage = hyprcapture::ui::takeHdrThumbnail(parser.value("thumbnail-save-hdr"), true);
+                        capture->image = plasmashot::ui::isPrivateRuntimeFile(sdr, 512LL * 1024 * 1024) ? QImage(sdr) : QImage(thumbnailTarget);
+                        if (plasmashot::ui::isPrivateRuntimePath(sdr)) QFile::remove(sdr);
+                        capture->hdrImage = plasmashot::ui::takeHdrThumbnail(parser.value("thumbnail-save-hdr"), true);
                     }
                     thumbnails.setSaveCapture(capture);
                 }
@@ -1006,7 +1006,7 @@ int main(int argc, char** argv) {
         return app.exec();
     }
 
-    hyprcapture::CaptureDefaults defaults;
+    plasmashot::CaptureDefaults defaults;
     defaults.ocr.apiUrl = parser.value("ocr-api-url").toStdString();
     defaults.ocr.apiKey = parser.value("ocr-api-key").toStdString();
     defaults.ocr.mode = parser.value("ocr-mode").toStdString();
@@ -1016,15 +1016,15 @@ int main(int argc, char** argv) {
     defaults.ocr.output = parser.value("ocr-output").toStdString();
     bool ocrTimeoutValid = false;
     defaults.ocr.timeout = parser.value("ocr-timeout").toLongLong(&ocrTimeoutValid);
-    if (!ocrTimeoutValid || !hyprcapture::validateOcrConfig(defaults.ocr).empty()) parser.showHelp(1);
-    defaults.mode = hyprcapture::parseCaptureMode(parser.value("mode").toStdString(), defaults.mode);
-    defaults.fullscreenScope = hyprcapture::parseFullscreenScope(parser.value("fullscreen-scope").toStdString(), defaults.fullscreenScope);
-    defaults.overlayScope = hyprcapture::parseOverlayScope(parser.value("overlay-scope").toStdString(), defaults.overlayScope);
-    defaults.windowBackground = hyprcapture::parseWindowBackground(parser.value("window-background").toStdString(), defaults.windowBackground);
-    defaults.windowBorder = hyprcapture::parseDecorationPolicy(parser.value("window-border").toStdString(), defaults.windowBorder);
-    defaults.windowShadow = hyprcapture::parseDecorationPolicy(parser.value("window-shadow").toStdString(), defaults.windowShadow);
+    if (!ocrTimeoutValid || !plasmashot::validateOcrConfig(defaults.ocr).empty()) parser.showHelp(1);
+    defaults.mode = plasmashot::parseCaptureMode(parser.value("mode").toStdString(), defaults.mode);
+    defaults.fullscreenScope = plasmashot::parseFullscreenScope(parser.value("fullscreen-scope").toStdString(), defaults.fullscreenScope);
+    defaults.overlayScope = plasmashot::parseOverlayScope(parser.value("overlay-scope").toStdString(), defaults.overlayScope);
+    defaults.windowBackground = plasmashot::parseWindowBackground(parser.value("window-background").toStdString(), defaults.windowBackground);
+    defaults.windowBorder = plasmashot::parseDecorationPolicy(parser.value("window-border").toStdString(), defaults.windowBorder);
+    defaults.windowShadow = plasmashot::parseDecorationPolicy(parser.value("window-shadow").toStdString(), defaults.windowShadow);
     defaults.notificationBackend =
-        hyprcapture::parseNotificationBackend(parser.value("notification-backend").toStdString(), defaults.notificationBackend);
+        plasmashot::parseNotificationBackend(parser.value("notification-backend").toStdString(), defaults.notificationBackend);
     defaults.save = flagValue(parser, "save", defaults.save);
     defaults.clipboard = flagValue(parser, "clipboard", defaults.clipboard);
     defaults.showThumbnail = flagValue(parser, "thumbnail", defaults.showThumbnail);
@@ -1041,7 +1041,7 @@ int main(int argc, char** argv) {
     defaults.dynamicWindowMetadata = flagValue(parser, "dynamic-window-metadata", defaults.dynamicWindowMetadata);
     defaults.windowWheelScroll = flagValue(parser, "window-wheel-scroll", defaults.windowWheelScroll);
     defaults.windowWheelScope =
-        hyprcapture::parseWindowWheelScope(parser.value("window-wheel-scope").toStdString(), defaults.windowWheelScope);
+        plasmashot::parseWindowWheelScope(parser.value("window-wheel-scope").toStdString(), defaults.windowWheelScope);
     defaults.fullscreenPreviewRounding = parser.value("fullscreen-preview-rounding").toStdString();
     defaults.saveDir = parser.value("save-dir").toStdString();
     defaults.screenshotFormat = parser.value("screenshot-format").toStdString();
@@ -1070,7 +1070,7 @@ int main(int argc, char** argv) {
     if (defaults.recordAudioMix != "manual" && defaults.recordAudioMix != "auto-balance" && defaults.recordAudioMix != "voice-priority") defaults.recordAudioMix = "voice-priority";
     defaults.recordAudioSystemGain = std::clamp(parser.value("record-audio-system-gain").toInt(), -61, 24);
     defaults.recordAudioMicGain = std::clamp(parser.value("record-audio-mic-gain").toInt(), -61, 24);
-    defaults.recordAudio = hyprcapture::parseRecordAudio(parser.value("record-audio").toStdString());
+    defaults.recordAudio = plasmashot::parseRecordAudio(parser.value("record-audio").toStdString());
     defaults.recordAudioOutput = parser.value("record-audio-output").toStdString();
     defaults.recordAudioInput = parser.value("record-audio-input").toStdString();
     defaults.recordCodec = parser.value("record-codec").toStdString();
@@ -1078,7 +1078,7 @@ int main(int argc, char** argv) {
     defaults.recordSolidAlpha = flagValue(parser, "record-solid-alpha", defaults.recordSolidAlpha);
     defaults.recordPreset = parser.value("record-preset").toStdString();
     defaults.recordGsrFlags = parser.value("record-gsr-flags").toStdString();
-    defaults.recordWindowBackend = hyprcapture::parseRecordWindowBackend(parser.value("record-window-backend").toStdString(), defaults.recordWindowBackend);
+    defaults.recordWindowBackend = plasmashot::parseRecordWindowBackend(parser.value("record-window-backend").toStdString(), defaults.recordWindowBackend);
     defaults.recordFps = boundedInt(parser.value("record-fps"), defaults.recordFps, 1, 240);
     defaults.recordFpsOptions = parser.value("record-fps-options").toStdString();
     defaults.recordWindowFpsLimit = boundedInt(parser.value("record-window-fps-limit"), defaults.recordWindowFpsLimit, 0, 240);
@@ -1087,15 +1087,15 @@ int main(int argc, char** argv) {
     defaults.recordCountdownSeconds = boundedInt(parser.value("record-countdown-seconds"), defaults.recordCountdownSeconds, 0, MAX_RECORD_COUNTDOWN_SECONDS);
     defaults.thumbnailTimeoutMs = boundedInt(parser.value("thumbnail-timeout-ms"), defaults.thumbnailTimeoutMs, 0, MAX_THUMBNAIL_TIMEOUT_MS);
     defaults.thumbnailMonitor = parser.value("thumbnail-monitor").toStdString();
-    hyprcapture::ui::thumbnail::readStyleOptions(parser, defaults);
+    plasmashot::ui::thumbnail::readStyleOptions(parser, defaults);
     defaults.watermark = parser.value("watermark").toStdString();
-    defaults.watermarkPosition = hyprcapture::parseWatermarkPosition(parser.value("watermark-position").toStdString(), defaults.watermarkPosition);
+    defaults.watermarkPosition = plasmashot::parseWatermarkPosition(parser.value("watermark-position").toStdString(), defaults.watermarkPosition);
     defaults.watermarkWidth = parser.value("watermark-width").toStdString();
     defaults.watermarkOffset = parser.value("watermark-offset").toStdString();
 
     if (hasArgument(argc, argv, "--record-countdown-request")) {
         const QString requestPath = parser.value("record-countdown-request");
-        if (!hyprcapture::ui::isPrivateRuntimeFile(requestPath, MAX_RECORD_REQUEST_BYTES))
+        if (!plasmashot::ui::isPrivateRuntimeFile(requestPath, MAX_RECORD_REQUEST_BYTES))
             return 1;
         RecordingCountdownController countdown(requestPath, defaults.recordCountdownSeconds);
         if (!countdown.start())
@@ -1119,44 +1119,44 @@ int main(int argc, char** argv) {
     QString sessionJson = parser.value("session-json");
     QString sessionPath = parser.value("session-json-file");
     if (parser.isSet("session-json-stdin")) {
-        hyprcapture::ui::ScopedUiTiming waitTiming(QStringLiteral("ui.session_wait"));
-        const auto received = hyprcapture::receiveStartupPath(STDIN_FILENO);
+        plasmashot::ui::ScopedUiTiming waitTiming(QStringLiteral("ui.session_wait"));
+        const auto received = plasmashot::receiveStartupPath(STDIN_FILENO);
         if (!received) {
-            qWarning("HyprCapture: compositor session startup failed or timed out");
+            qWarning("PlasmaShot: compositor session startup failed or timed out");
             return 1;
         }
         sessionPath = QString::fromStdString(*received);
         sessionLock.setStartupControl(STDIN_FILENO);
-        if (sessionLock.cancelled() && !hyprcapture::ui::shotResultEnabled()) return 0;
+        if (sessionLock.cancelled() && !plasmashot::ui::shotResultEnabled()) return 0;
     }
     // The snapshot must already be frozen before dismissing any countdown.
-    if (!hyprcapture::ui::shotResultEnabled()) cancelRecordingCountdown();
+    if (!plasmashot::ui::shotResultEnabled()) cancelRecordingCountdown();
     if (!sessionPath.isEmpty()) {
         QFile file(sessionPath);
-        const bool loaded = hyprcapture::ui::isPrivateRuntimeFile(sessionPath, MAX_SESSION_JSON_BYTES) && file.open(QIODevice::ReadOnly);
+        const bool loaded = plasmashot::ui::isPrivateRuntimeFile(sessionPath, MAX_SESSION_JSON_BYTES) && file.open(QIODevice::ReadOnly);
         if (loaded)
             sessionJson = QString::fromUtf8(file.readAll());
-        if (hyprcapture::ui::isPrivateRuntimePath(sessionPath))
+        if (plasmashot::ui::isPrivateRuntimePath(sessionPath))
             QFile::remove(sessionPath);
         // An interrupted prelaunch must never fall through to a live grim
         // capture: that would lose the original frozen snapshot semantics.
-        if (parser.isSet("session-json-stdin") && (!loaded || !hyprcapture::decodeSessionJson(sessionJson.toStdString()))) {
-            qWarning("HyprCapture: invalid compositor startup session");
+        if (parser.isSet("session-json-stdin") && (!loaded || !plasmashot::decodeSessionJson(sessionJson.toStdString()))) {
+            qWarning("PlasmaShot: invalid compositor startup session");
             return 1;
         }
     }
     const auto shotCancelled = [&] {
-        if (!hyprcapture::ui::shotResultEnabled()) return false;
-        if (!sessionLock.cancelled() && !hyprcapture::ui::shotPeerCancelled()) return false;
-        if (!hyprcapture::ui::shotPeerCancelled())
-            hyprcapture::ui::finishShotResult(sessionLock.captureCancelled() ? 1 : 2, {}, QStringLiteral("capture session closed"));
+        if (!plasmashot::ui::shotResultEnabled()) return false;
+        if (!sessionLock.cancelled() && !plasmashot::ui::shotPeerCancelled()) return false;
+        if (!plasmashot::ui::shotPeerCancelled())
+            plasmashot::ui::finishShotResult(sessionLock.captureCancelled() ? 1 : 2, {}, QStringLiteral("capture session closed"));
         return true;
     };
     if (shotCancelled()) {
-        hyprcapture::ui::discardShotSession(sessionJson);
+        plasmashot::ui::discardShotSession(sessionJson);
         return 0;
     }
-    hyprcapture::ui::traceTiming(QStringLiteral("ui.session_loaded"));
+    plasmashot::ui::traceTiming(QStringLiteral("ui.session_loaded"));
 
     const bool quick = parser.isSet("quick");
     CaptureOverlay overlay(defaults, quick, parser.isSet("record"), parser.isSet("record-active"), sessionJson, nullptr, &sessionLock);
@@ -1165,12 +1165,12 @@ int main(int argc, char** argv) {
 
     std::vector<std::unique_ptr<CaptureOverlay>> extraOverlays;
     std::vector<CaptureOverlay*>                 overlays{&overlay};
-    if (!quick && overlayScope != hyprcapture::OverlayScope::Fix) {
+    if (!quick && overlayScope != plasmashot::OverlayScope::Fix) {
         QScreen* launchScreen = overlay.overlayScreen();
         for (QScreen* screen : QGuiApplication::screens()) {
             if (!screen || screen == launchScreen)
                 continue;
-            const bool active = overlayScope == hyprcapture::OverlayScope::All;
+            const bool active = overlayScope == plasmashot::OverlayScope::All;
             auto       extra = std::make_unique<CaptureOverlay>(overlay, screen->geometry(), active);
             overlays.push_back(extra.get());
             extraOverlays.push_back(std::move(extra));
@@ -1178,7 +1178,7 @@ int main(int argc, char** argv) {
     }
 
     CaptureOverlay* activeOverlay = &overlay;
-    if (overlayScope == hyprcapture::OverlayScope::Focus) {
+    if (overlayScope == plasmashot::OverlayScope::Focus) {
         for (CaptureOverlay* candidate : overlays) {
             QObject::connect(candidate, &CaptureOverlay::activationRequested, &app, [&, candidate] {
                 if (activeOverlay->isEditing())
@@ -1199,7 +1199,7 @@ int main(int argc, char** argv) {
                     activeOverlay = candidate;
                 for (CaptureOverlay* peer : overlays) {
                     if (peer != candidate)
-                        peer->setOverlayActive(!editing && overlayScope == hyprcapture::OverlayScope::All);
+                        peer->setOverlayActive(!editing && overlayScope == plasmashot::OverlayScope::All);
                 }
             });
             QObject::connect(candidate, &CaptureOverlay::finishingStarted, &app, [&, candidate] {
@@ -1226,17 +1226,17 @@ int main(int argc, char** argv) {
         });
     }
 
-    hyprcapture::ui::traceTiming(QStringLiteral("ui.show_begin"));
+    plasmashot::ui::traceTiming(QStringLiteral("ui.show_begin"));
     for (CaptureOverlay* candidate : overlays) {
         candidate->show();
         candidate->raise();
     }
     overlay.activateWindow();
     overlay.raise();
-    hyprcapture::ui::traceTiming(QStringLiteral("ui.show_end"));
+    plasmashot::ui::traceTiming(QStringLiteral("ui.show_end"));
 
     std::unique_ptr<QSocketNotifier> shotControl;
-    if (hyprcapture::ui::shotResultEnabled()) {
+    if (plasmashot::ui::shotResultEnabled()) {
         shotControl = std::make_unique<QSocketNotifier>(STDOUT_FILENO, QSocketNotifier::Read, &app);
         QObject::connect(shotControl.get(), &QSocketNotifier::activated, &app, [&] {
             char command[16];
@@ -1257,9 +1257,9 @@ int main(int argc, char** argv) {
 
     if (shotCancelled()) return 0;
     const int exitCode = app.exec();
-    if (hyprcapture::ui::shotResultEnabled()) {
+    if (plasmashot::ui::shotResultEnabled()) {
         // Closing the overlay normally is cancellation; lock/failure stays an error.
-        hyprcapture::ui::finishShotResult((sessionLock.cancelled() && !sessionLock.captureCancelled()) || exitCode ? 2 : 1, {}, QStringLiteral("capture session closed"));
+        plasmashot::ui::finishShotResult((sessionLock.cancelled() && !sessionLock.captureCancelled()) || exitCode ? 2 : 1, {}, QStringLiteral("capture session closed"));
     }
     return exitCode;
 }

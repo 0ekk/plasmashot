@@ -52,7 +52,7 @@ Options parse(int argc, char** argv) {
                 throw Failure(64, "timeout must be a positive finite number of seconds");
         } else if ((arg == "region" || arg == "fullscreen" || arg == "window") && !mode) {
             options.mode = arg; mode = true;
-        } else throw Failure(64, "usage: hyprcapture-shot [region|fullscreen|window] [-o PATH|-o -] [--editor] [--timeout SEC]");
+        } else throw Failure(64, "usage: plasmashot-shot [region|fullscreen|window] [-o PATH|-o -] [--editor] [--timeout SEC]");
     }
     if (options.output == "-" && isatty(STDOUT_FILENO)) throw Failure(64, "refusing to write PNG to a terminal; use -o PATH");
     return options;
@@ -112,7 +112,7 @@ struct Cancellation {
         if (fd >= 0) { send(fd, "cancel", 6, MSG_NOSIGNAL | MSG_DONTWAIT); shutdown(fd, SHUT_WR); }
         // Scoped plugin cancellation also covers a helper still starting Qt.
         try {
-            Hyprctl cancel("hl.plugin.hyprcapture.shot_cancel(" + luaString(socket) + ")");
+            Hyprctl cancel("hl.plugin.plasmashot.shot_cancel(" + luaString(socket) + ")");
             const auto end = Clock::now() + std::chrono::milliseconds(300);
             do { cancel.update(); if (cancel.done) break; poll(nullptr, 0, 10); } while (Clock::now() < end);
         } catch (...) {}
@@ -135,7 +135,7 @@ int run(const Options& options) {
     auto deadline = Clock::time_point::max();
     if (options.timeout > 0 && options.timeout < std::chrono::duration<double>(deadline - started).count())
         deadline = started + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(options.timeout));
-    auto root = hyprcapture::shot::runtimeRoot();
+    auto root = plasmashot::shot::runtimeRoot();
     if (root.empty()) throw Failure(2, "private runtime directory unavailable");
     std::string name = root + "/shot-XXXXXX";
     if (!mkdtemp(name.data())) throw Failure(2, "could not create private shot directory");
@@ -153,7 +153,7 @@ int run(const Options& options) {
     unlink((name + "/payload").c_str());
     Fd connection;
     Cancellation cancellation{socketPath.path};
-    Hyprctl trigger("hl.plugin.hyprcapture.shot(" + luaString(socketPath.path) + "," + luaString(options.mode) + "," + (options.editor ? "true" : "false") + ")");
+    Hyprctl trigger("hl.plugin.plasmashot.shot(" + luaString(socketPath.path) + "," + luaString(options.mode) + "," + (options.editor ? "true" : "false") + ")");
     cancellation.armed = true;
     std::string header, error;
     uint64_t received = 0, expected = 0;
@@ -183,7 +183,7 @@ int run(const Options& options) {
                 if (header.size() < 9) {
                     offset = std::min<size_t>(9 - header.size(), count); header.append(buffer, offset);
                     if (header.size() == 9) {
-                        status = header[0]; expected = hyprcapture::shot::payloadSize(header);
+                        status = header[0]; expected = plasmashot::shot::payloadSize(header);
                         if (status > 2 || expected > 1024ULL * 1024 * 1024 || (status == 1 && expected) || (status == 2 && expected > 8192))
                             throw Failure(2, "invalid result header");
                     }
@@ -212,7 +212,7 @@ int run(const Options& options) {
     if (options.output != "-") {
         auto path = std::filesystem::path(options.output);
         auto parent = path.parent_path(); if (parent.empty()) parent = ".";
-        output.path = (parent / ".hyprcapture-shot-XXXXXX").string();
+        output.path = (parent / ".plasmashot-shot-XXXXXX").string();
         outputFd.value = mkstemp(output.path.data());
         if (outputFd.value < 0) { output.path.clear(); throw Failure(2, "could not create output temporary file"); }
         destination = outputFd.value;
@@ -245,8 +245,8 @@ int main(int argc, char** argv) {
         if (failure.code != 1) {
             std::string reason = failure.what();
             for (auto& c : reason) if (static_cast<unsigned char>(c) < 32) c = ' ';
-            std::fprintf(stderr, "hyprcapture-shot: %s\n", reason.c_str());
+            std::fprintf(stderr, "plasmashot-shot: %s\n", reason.c_str());
         }
         return failure.code;
-    } catch (const std::exception& error) { std::fprintf(stderr, "hyprcapture-shot: internal error\n"); return 2; }
+    } catch (const std::exception& error) { std::fprintf(stderr, "plasmashot-shot: internal error\n"); return 2; }
 }

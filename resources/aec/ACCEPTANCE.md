@@ -67,15 +67,15 @@ The running desktop plugin was not replaced or reloaded during these checks.
 
 Run `ctest --test-dir BUILD --output-on-failure` after the normal build. The
 optional `tests/aec_pipewire_test.py` uses only private virtual audio sources;
-set `HYPRCAPTURE_TEST_HELPER` to the built UI executable and provide validated
+set `PLASMASHOT_TEST_HELPER` to the built UI executable and provide validated
 models/runtime (or use the candidate's packaged paths).
 
-`HYPRCAPTURE_AEC_TEST_SECONDS=120 HYPRCAPTURE_AEC_TEST_ENCODER=1` enables the
-longer encoding-load test. `HYPRCAPTURE_AEC_TEST_FAULT=worker|parent|device|output`
-selects a fault scenario. `HYPRCAPTURE_AEC_TEST_TRANSPORT=1` uses the test-only
+`PLASMASHOT_AEC_TEST_SECONDS=120 PLASMASHOT_AEC_TEST_ENCODER=1` enables the
+longer encoding-load test. `PLASMASHOT_AEC_TEST_FAULT=worker|parent|device|output`
+selects a fault scenario. `PLASMASHOT_AEC_TEST_TRANSPORT=1` uses the test-only
 identity runtime to check timestamps and requires NumPy. None of these fault
 injection controls exist in the installed inference implementation.
 
-`hyprcapture-aec --check --force` performs silent correctness/performance tests;
+`plasmashot-aec --check --force` performs silent correctness/performance tests;
 add `--npu` only for the experimental backend. `--install` retries fixed-hash
 model downloads and then checks. Cache files and user preferences are not shipped.

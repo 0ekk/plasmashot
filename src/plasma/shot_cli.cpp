@@ -16,11 +16,11 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 namespace {
 int diagnostic(int status, QString text) {
     for (auto &c : text) if (!c.isPrint()) c = ' ';
-    std::fprintf(stderr, "hyprcapture-plasma: %s\n", qPrintable(text));
+    std::fprintf(stderr, "plasmashot: %s\n", qPrintable(text));
     return status;
 }
 
@@ -37,7 +37,7 @@ int publish(const QString &path, const QByteArray &png) {
     }
     QFileInfo target(path);
     if (target.isSymLink() || (target.exists() && !target.isFile())) return diagnostic(2, "Output is not a regular file.");
-    QTemporaryFile stage(target.absoluteDir().filePath(".hyprcapture-shot-XXXXXX"));
+    QTemporaryFile stage(target.absoluteDir().filePath(".plasmashot-shot-XXXXXX"));
     if (!stage.open() || stage.write(png) != png.size() || !stage.flush() || fsync(stage.handle()))
         return diagnostic(2, "Could not stage the complete PNG.");
     if (::rename(QFile::encodeName(stage.fileName()).constData(), QFile::encodeName(target.absoluteFilePath()).constData()))
@@ -78,7 +78,7 @@ int runShotCli(int argc, char **argv) {
     channel.giveFileDescriptor(pair[0]);
     peer.giveFileDescriptor(pair[1]);
     {
-        auto call = QDBusMessage::createMethodCall("org.kde.KWin", "/org/hyprcapture/Plasma", "org.hyprcapture.Plasma1", "StartShot");
+        auto call = QDBusMessage::createMethodCall("org.kde.KWin", "/org/plasmashot/Plasma", "org.plasmashot.Plasma1", "StartShot");
         call << mode << edit << QVariant::fromValue(peer);
         QDBusReply<QString> reply = QDBusConnection::sessionBus().call(call, QDBus::Block, timeoutMs < 0 ? 20000 : std::min(timeoutMs, 20000));
         if (deadline.hasExpired()) return diagnostic(124, "Capture timed out.");

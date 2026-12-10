@@ -76,9 +76,9 @@ static bool attachLimitPixel(QWindow *window) {
 int main(int argc, char **argv) {
     const auto home = qEnvironmentVariable("HOME");
     const auto runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
-    if (!home.startsWith(QDir::tempPath() + "/hc-installed-app-") || QFileInfo(home).canonicalFilePath() != home ||
-        runtime != home + "/runtime" || !QFileInfo::exists(runtime + "/hc-hdr-display-ok") ||
-        qEnvironmentVariable("WAYLAND_DISPLAY") != "hc-test" || !qEnvironmentVariableIsEmpty("DISPLAY") ||
+    if (!home.startsWith(QDir::tempPath() + "/ps-installed-app-") || QFileInfo(home).canonicalFilePath() != home ||
+        runtime != home + "/runtime" || !QFileInfo::exists(runtime + "/ps-hdr-display-ok") ||
+        qEnvironmentVariable("WAYLAND_DISPLAY") != "ps-test" || !qEnvironmentVariableIsEmpty("DISPLAY") ||
         qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS") != "unix:path=" + home + "/no-system-bus") return 2;
     QApplication app(argc, argv);
     QWidget marker;
@@ -94,7 +94,7 @@ int main(int argc, char **argv) {
     QObject::connect(&wait, &QTimer::timeout, &app, [&] {
         if (!marker.windowHandle()->isExposed()) return;
         wait.stop();
-        if (attachLimitPixel(marker.windowHandle())) qInfo("HC_TRANSPORT_LIMIT_READY");
+        if (attachLimitPixel(marker.windowHandle())) qInfo("PS_TRANSPORT_LIMIT_READY");
         else app.exit(1);
     });
     wait.start(30);

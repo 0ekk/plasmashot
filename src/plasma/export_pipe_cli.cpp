@@ -14,11 +14,11 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 namespace {
 int fail(QString why) {
     for (auto &c : why) if (!c.isPrint()) c = ' ';
-    fprintf(stderr,"hyprcapture-plasma: %s\n", qPrintable(why));
+    fprintf(stderr,"plasmashot: %s\n", qPrintable(why));
     return 2;
 }
 QJsonObject readRequest(const fifo::Target &from) {
@@ -65,7 +65,7 @@ int runExportPipeCli(int argc, char **argv) {
     QDBusUnixFileDescriptor channel, peer;
     channel.giveFileDescriptor(pair[0]); peer.giveFileDescriptor(pair[1]);
     {
-        auto call = QDBusMessage::createMethodCall("org.kde.KWin", "/org/hyprcapture/Plasma", "org.hyprcapture.Plasma1", "StartExportPipe");
+        auto call = QDBusMessage::createMethodCall("org.kde.KWin", "/org/plasmashot/Plasma", "org.plasmashot.Plasma1", "StartExportPipe");
         call << response.path << QVariant::fromValue(response.pin) << QVariant::fromValue(peer);
         QDBusReply<QString> reply = QDBusConnection::sessionBus().call(call,QDBus::Block,20000);
         if (!reply.isValid()) return fail(reply.error().message());

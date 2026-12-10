@@ -6,14 +6,14 @@ let
     sha256 = "5a7b6347a4a32c6936b81392cd6394250649380202f86c8214042aa645cc385c";
   };
   unpacked = stdenv.mkDerivation {
-    pname = "hyprcapture-ultrahdr-source";
+    pname = "plasmashot-ultrahdr-source";
     version = "2.0.2";
     src = source;
     dontBuild = true;
     installPhase = ''cp -r . "$out"'';
   };
   gainMapHeif = libheif.overrideAttrs (old: {
-    version = "1.19.7-hyprcapture-gainmap";
+    version = "1.19.7-plasmashot-gainmap";
     src = fetchurl {
       name = "libheif-1.19.7-gainmap.tar.gz";
       url = "https://codeload.github.com/strukturag/libheif/tar.gz/4a3f74bc593ebfc29becc1ed5dd0a61cc66d40e1";
@@ -24,7 +24,7 @@ let
     doCheck = false;
   });
 in stdenv.mkDerivation {
-  pname = "hyprcapture-ultrahdr";
+  pname = "plasmashot-ultrahdr";
   version = "2.0.2";
   src = source;
   patches = [ ../cmake/ultrahdr-heic.patch ];

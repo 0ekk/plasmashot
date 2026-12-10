@@ -1,6 +1,6 @@
 {
     "KPlugin": {
-        "Id": "hyprcapture_hdr_probe",
+        "Id": "plasmashot_hdr_probe",
         "Name": "Isolated known-content HDR capture test",
         "EnabledByDefault": false
     }

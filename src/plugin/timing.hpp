@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 // Call only on the compositor main thread, with freshly read host settings.
 // The enabled flag and output path are atomically published for worker readers.
@@ -26,4 +26,4 @@ class ScopedTiming {
     bool                                           m_enabled = false;
 };
 
-} // namespace hyprcapture
+} // namespace plasmashot

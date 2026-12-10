@@ -9,7 +9,7 @@
 #include <span>
 #include <vector>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 // The small cursor image travels with its window's PBO slot. Coordinates are
 // local to that readback and follow the same crop/padding adjustments.
@@ -50,4 +50,4 @@ inline void compositeRecordingCursor(std::span<unsigned char> destination, int w
     }
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

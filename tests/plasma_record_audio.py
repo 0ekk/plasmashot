@@ -39,7 +39,7 @@ def check_audio(data, mode):
 @contextlib.contextmanager
 def tones(app, home, program, until):
     runtime = Path(app['XDG_RUNTIME_DIR'])
-    if runtime != home / 'runtime' or not home.name.startswith('hc-installed-app-') or (runtime / 'pipewire-0').exists():
+    if runtime != home / 'runtime' or not home.name.startswith('ps-installed-app-') or (runtime / 'pipewire-0').exists():
         raise RuntimeError('Synthetic recording sources require a fresh private session')
     env = dict(app, PULSE_SERVER='unix:' + str(runtime / 'pulse/native'), PIPEWIRE_REMOTE='pipewire-0')
     def pactl(*args):
@@ -50,18 +50,18 @@ def tones(app, home, program, until):
             if name == 'pipewire':
                 until(lambda: (runtime / 'pipewire-0').is_socket(), 'private PipeWire socket')
         until(lambda: (runtime / 'pulse/native').is_socket(), 'private Pulse socket')
-        for sink in ('hc_system', 'hc_mic_bus'):
+        for sink in ('ps_system', 'ps_mic_bus'):
             pactl('load-module', 'module-null-sink', 'sink_name=' + sink)
-        until(lambda: {'hc_system.monitor', 'hc_mic_bus.monitor'} <=
+        until(lambda: {'ps_system.monitor', 'ps_mic_bus.monitor'} <=
               {x['name'] for x in json.loads(pactl('-f', 'json', 'list', 'sources'))}, 'synthetic null sinks')
-        pactl('load-module', 'module-remap-source', 'master=hc_mic_bus.monitor', 'source_name=hc_microphone')
-        pactl('set-default-sink', 'hc_system')
-        pactl('set-default-source', 'hc_microphone')
-        for hz, sink in zip(FREQUENCIES, ('hc_system', 'hc_mic_bus')):
+        pactl('load-module', 'module-remap-source', 'master=ps_mic_bus.monitor', 'source_name=ps_microphone')
+        pactl('set-default-sink', 'ps_system')
+        pactl('set-default-source', 'ps_microphone')
+        for hz, sink in zip(FREQUENCIES, ('ps_system', 'ps_mic_bus')):
             stack.enter_context(program(['ffmpeg', '-nostdin', '-v', 'error', '-re', '-f', 'lavfi', '-i',
                                          f'sine=frequency={hz}:sample_rate=48000', '-ac', '2', '-f', 'pulse',
                                          '-device', sink, 'Synthetic tone'], env, home / (sink + '.log')))
-        for source, mode in [('hc_system.monitor', 'system'), ('hc_microphone', 'microphone')]:
+        for source, mode in [('ps_system.monitor', 'system'), ('ps_microphone', 'microphone')]:
             raw = subprocess.check_output(['ffmpeg', '-nostdin', '-v', 'error', '-f', 'pulse', '-i', source,
                                            '-t', '0.8', '-ar', '48000', '-ac', '1', '-f', 'f32le', '-'], env=env, timeout=7)
             print(f'Independent {source} calibration at 440/730 Hz {check_audio(raw, mode)}', flush=True)

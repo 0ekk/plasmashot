@@ -4,7 +4,7 @@
 
 #include <QString>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 
 // A zero delivery timeout launches asynchronously (normal screenshot feedback).
 // A positive timeout bounds each command's wait for delivery acknowledgement.
@@ -19,4 +19,4 @@ bool showScreenshotNotification(const CaptureDefaults& defaults,
                                 const FilenameMetadata& metadata,
                                 const QString& savedPath);
 
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

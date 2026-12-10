@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=HyprCapture
+Name=PlasmaShot
 GenericName=Screenshot and Screen Recorder
 GenericName[de]=Bildschirmfotos und Bildschirmaufzeichnung
 GenericName[es]=Captura y grabación de pantalla
@@ -17,7 +17,7 @@ Comment[ja]=スクリーンショットまたは録画の対象となるウィ�
 Comment[ko]=캡처하거나 녹화할 창, 영역 또는 디스플레이 선택
 Comment[zh_CN]=选择要截图或录制的窗口、区域或显示器
 Comment[zh_TW]=選擇要截圖或錄影的視窗、區域或顯示器
-Exec=hyprcapture-plasma
+Exec=plasmashot
 Icon=camera-photo
 Terminal=false
 StartupNotify=false

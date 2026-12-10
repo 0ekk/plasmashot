@@ -6,7 +6,7 @@
 #include <limits>
 
 int main() {
-    using namespace hyprcapture;
+    using namespace plasmashot;
     for (int transform = 0; transform < 8; ++transform) {
         for (auto size : {128, 1280, 2400}) {
             const auto plan = planWindowStreamFramebuffer(1920, 1080, size, 720, transform);

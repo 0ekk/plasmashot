@@ -14,10 +14,10 @@ int main() {
         try {
             const auto request = Json::parse(line);
             if (request.contains("guess")) {
-                std::cout << Json{{"paddlex", hyprcapture::detail::ocrApiGuessPaddlex(request.at("guess").get<std::string>())}}.dump() << std::endl;
+                std::cout << Json{{"paddlex", plasmashot::detail::ocrApiGuessPaddlex(request.at("guess").get<std::string>())}}.dump() << std::endl;
                 continue;
             }
-            hyprcapture::OcrConfig config;
+            plasmashot::OcrConfig config;
             config.mode = "capture"; config.engine = "paddleocr";
             config.apiUrl = request.at("url"); config.apiKey = request.value("key", "");
             config.timeout = request.value("timeout", 5);
@@ -31,7 +31,7 @@ int main() {
                 if (!done.stop_requested()) stop.request_stop();
             });
             const auto start = std::chrono::steady_clock::now();
-            const auto result = hyprcapture::runOcrEngine(request.at("image").get<std::string>(), config, stop.get_token());
+            const auto result = plasmashot::runOcrEngine(request.at("image").get<std::string>(), config, stop.get_token());
             timer.request_stop();
             Json words = Json::array();
             for (const auto& line : result.results) {
@@ -39,7 +39,7 @@ int main() {
                 for (const auto& word : line.words) row.push_back({{"text", word.text}, {"points", word.poly.size()}, {"conf", word.conf ? Json(*word.conf) : Json(nullptr)}});
                 words.push_back(std::move(row));
             }
-            std::cout << Json{{"words", words}, {"warning", result.warning}, {"error", result.error}, {"text", hyprcapture::joinOcrText(result.results)},
+            std::cout << Json{{"words", words}, {"warning", result.warning}, {"error", result.error}, {"text", plasmashot::joinOcrText(result.results)},
                 {"count", result.results.size()}, {"ms", std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count()}}.dump() << std::endl;
         } catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }
     }

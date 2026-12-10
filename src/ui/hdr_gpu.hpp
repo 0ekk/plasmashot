@@ -4,7 +4,7 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 // Opaque linear BT.2020 pixels; 1.0 = 80 nits, matching PQ fallback units.
 // Immutable upload result. GPU storage is recycled only after the consumer
 // drops it (the Wayland consumer must first observe wl_buffer.release).
@@ -26,7 +26,7 @@ public:
   State state() const;
   std::shared_ptr<const HdrGpuFrame> result() const;
   bool waitUntil(std::chrono::steady_clock::time_point) const;
-#ifdef HYPRCAPTURE_HDR_TESTING
+#ifdef PLASMASHOT_HDR_TESTING
   // Deterministic stalled-driver injection, compiled only in test builds.
   static std::shared_ptr<HdrUpload> pendingForTest(const QImage &);
   void failForTest();
@@ -42,4 +42,4 @@ private:
   explicit HdrUpload(std::shared_ptr<Impl>);
   std::shared_ptr<Impl> m;
 };
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

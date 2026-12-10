@@ -3,7 +3,7 @@
 #include <QString>
 #include <QStringList>
 
-namespace hyprcapture::audio::aec {
+namespace plasmashot::audio::aec {
 constexpr int policyVersion = 1;
 constexpr int processingDelayUs = 80000; // measured Stream48 (40 ms) + SPA queue (40 ms)
 struct ModelFile { const char* name; const char* sha256; };
@@ -21,4 +21,4 @@ QJsonObject readCache(const QString& backend);
 bool writeCache(const QString& backend, QJsonObject value);
 QJsonObject selection(int policy, const QString& backend);
 QString description(const QJsonObject& decision, int policy);
-} // namespace hyprcapture::audio::aec
+} // namespace plasmashot::audio::aec

@@ -14,7 +14,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace hyprcapture::detail {
+namespace plasmashot::detail {
 namespace {
 using Json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
@@ -63,7 +63,7 @@ class Cache {
         if (const char* value = std::getenv("XDG_CACHE_HOME"); value && *value) base = value;
         else if (const char* home = std::getenv("HOME")) base = std::filesystem::path(home) / ".cache";
         if (!base.is_absolute()) return;
-        location = (base / "hyprcapture").string();
+        location = (base / "plasmashot").string();
         std::error_code ec;
         std::filesystem::create_directories(base, ec);
         if (ec) return;
@@ -355,4 +355,4 @@ OcrResponse runOcrApi(const std::filesystem::path& image, const OcrConfig& confi
     }
     return {{}, "OCR API format detection failed"};
 }
-} // namespace hyprcapture::detail
+} // namespace plasmashot::detail

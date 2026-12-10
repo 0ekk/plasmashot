@@ -15,7 +15,7 @@
 #include <sys/un.h>
 #include <vector>
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 CHyprSignalListener lockListener;
 wl_event_source* acceptSource = nullptr;
@@ -86,11 +86,11 @@ void onSessionLock() {
 
 void initializeSessionLock() {
     if (!g_pSessionLockManager || !g_pCompositor)
-        throw std::runtime_error("HyprCapture requires session lock management");
+        throw std::runtime_error("PlasmaShot requires session lock management");
     generation = std::chrono::steady_clock::now().time_since_epoch().count();
     socketPath = sessionLockSocketPath();
     if (socketPath.empty() || socketPath.size() >= sizeof(sockaddr_un{}.sun_path))
-        throw std::runtime_error("HyprCapture lock socket directory unavailable");
+        throw std::runtime_error("PlasmaShot lock socket directory unavailable");
     listenFd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
     sockaddr_un address{};
     address.sun_family = AF_UNIX;
@@ -100,13 +100,13 @@ void initializeSessionLock() {
         if (listenFd >= 0) close(listenFd);
         listenFd = -1;
         socketPath.clear();
-        throw std::runtime_error("HyprCapture lock socket bind failed");
+        throw std::runtime_error("PlasmaShot lock socket bind failed");
     }
     if (chmod(socketPath.c_str(), 0600) == 0 && listen(listenFd, 16) == 0)
         acceptSource = wl_event_loop_add_fd(g_pCompositor->m_wlEventLoop, listenFd, WL_EVENT_READABLE, acceptHelpers, nullptr);
     if (!acceptSource) {
         shutdownSessionLock();
-        throw std::runtime_error("HyprCapture lock socket watch failed");
+        throw std::runtime_error("PlasmaShot lock socket watch failed");
     }
     lockListener = g_pSessionLockManager->m_events.lock.listen(onSessionLock);
 }
@@ -126,4 +126,4 @@ void shutdownSessionLock() {
     if (!socketPath.empty()) unlink(socketPath.c_str());
     socketPath.clear();
 }
-} // namespace hyprcapture
+} // namespace plasmashot

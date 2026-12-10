@@ -49,9 +49,9 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 namespace {
-constexpr auto objectPath = "/org/hyprcapture/Plasma";
+constexpr auto objectPath = "/org/plasmashot/Plasma";
 
 bool idlePeer(int fd) {
     char byte;
@@ -81,7 +81,7 @@ QProcessEnvironment editorEnvironment() {
     const auto startup = KWin::kwinApp()->processStartupEnvironment();
     QProcessEnvironment env;
     for (const auto &name : startup.keys()) {
-        if (name == QStringLiteral("HYPRCAPTURE_LANGUAGE") || desktopEnvironmentNameAllowed(name.toStdString()))
+        if (name == QStringLiteral("PLASMASHOT_LANGUAGE") || desktopEnvironmentNameAllowed(name.toStdString()))
             env.insert(name, startup.value(name));
     }
     env.insert(QStringLiteral("WAYLAND_DISPLAY"), KWin::waylandServer()->socketName());
@@ -139,7 +139,7 @@ struct Helper {
 // command handler, request a specific rectangle, choose a path or read pixels.
 class CaptureService final : public QObject {
     Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", "org.hyprcapture.Plasma1")
+    Q_CLASSINFO("D-Bus Interface", "org.plasmashot.Plasma1")
 public:
     CaptureService() {
         m_shotTimeout.setSingleShot(true);
@@ -151,7 +151,7 @@ public:
         m_registered = QDBusConnection::sessionBus().registerObject(QString::fromLatin1(objectPath), this,
                                                                     QDBusConnection::ExportScriptableSlots);
         // Status bars read the v1 recording state from the same socket as with the Hyprland plugin.
-        if (std::string error; !m_recordingState.start({}, &error)) qWarning("HyprCapture recording state socket: %s", error.c_str());
+        if (std::string error; !m_recordingState.start({}, &error)) qWarning("PlasmaShot recording state socket: %s", error.c_str());
     }
 
     ~CaptureService() override {
@@ -177,7 +177,7 @@ public Q_SLOTS:
             return effectText("Invalid screenshot request.");
         if (action == "quick") {
             const QDir config(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
-            QSettings settings(config.filePath(QStringLiteral("hyprcapture-plasma.ini")), QSettings::IniFormat);
+            QSettings settings(config.filePath(QStringLiteral("plasmashot.ini")), QSettings::IniFormat);
             if (settings.value(QStringLiteral("Capture/allow_quick")).toString().compare(QStringLiteral("true"), Qt::CaseInsensitive) != 0)
                 return effectText("Quick capture is disabled. Enable allow_quick in the Capture settings.");
         }
@@ -222,8 +222,8 @@ private:
         using namespace KWin;
         if (m_child) return effectText("A screenshot is already active.");
         refreshEffectLanguage();
-        const auto editor = security::trustedExecutablePath(HYPRCAPTURE_PLASMA_EDITOR_PATH);
-        if (!editor) return effectText("Install the matching HyprCapture editor and start a new Plasma session.");
+        const auto editor = security::trustedExecutablePath(PLASMASHOT_EDITOR_PATH);
+        if (!editor) return effectText("Install the matching PlasmaShot editor and start a new Plasma session.");
         // The default-enabled effect can be constructed before Wayland starts.
         if (!m_authority) {
             m_authority = std::make_unique<CaptureAuthority>();
@@ -383,7 +383,7 @@ private:
     QString startPin(const QDBusUnixFileDescriptor &png, const QRect &geometry) {
         if (!m_authority->canSelectWindow(m_generation) || !geometry.isValid() || !ipc::isSealedPng(png.fileDescriptor()))
             return effectText("Invalid or cancelled pin request.");
-        const auto executable = security::trustedExecutablePath(HYPRCAPTURE_PLASMA_EDITOR_PATH);
+        const auto executable = security::trustedExecutablePath(PLASMASHOT_EDITOR_PATH);
         if (!executable) return effectText("The installed screenshot helper is unavailable.");
         auto *child = trackHelper(png);
         if (!child) return effectText("Could not create the pin's private guard.");
@@ -444,7 +444,7 @@ private:
         const auto &png = packet.fd;
         const auto &options = packet.message;
         if (!m_authority->valid(m_generation)) return;
-        const auto executable = security::trustedExecutablePath(HYPRCAPTURE_PLASMA_EDITOR_PATH);
+        const auto executable = security::trustedExecutablePath(PLASMASHOT_EDITOR_PATH);
         if (!executable) return;
         int sockets[2];
         if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK, 0, sockets)) return;
@@ -527,7 +527,7 @@ private:
         }
         m_cursor = {};
         const QDir config(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
-        QSettings settings(config.filePath(QStringLiteral("hyprcapture-plasma.ini")), QSettings::IniFormat);
+        QSettings settings(config.filePath(QStringLiteral("plasmashot.ini")), QSettings::IniFormat);
         if (settings.value(QStringLiteral("Capture/include_cursor"), false).toBool()) {
             const auto error = freezeCaptureCursor(m_cursor);
             if (!error.isEmpty()) return error;
@@ -1052,7 +1052,7 @@ private:
     qsizetype m_windowBudget = 0;
     bool m_windowsListed = false;
     bool m_registered = false;
-    hyprcapture::RecordingStateServer m_recordingState;
+    plasmashot::RecordingStateServer m_recordingState;
     bool m_awaitOpen = false;
     QElapsedTimer m_settling;
     std::unique_ptr<CaptureAuthority> m_authority;
@@ -1067,16 +1067,16 @@ private:
     QSet<KWin::Window *> m_pinWindows;
     QMetaObject::Connection m_windowAdded;
 };
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma
 
 namespace KWin {
-class HyprCaptureEffect final : public Effect {
+class PlasmaShotEffect final : public Effect {
 public:
     bool isActive() const override { return false; }
 private:
-    hyprcapture::plasma::CaptureService service;
+    plasmashot::plasma::CaptureService service;
 };
-KWIN_EFFECT_FACTORY_SUPPORTED(HyprCaptureEffect, "effect.json",
+KWIN_EFFECT_FACTORY_SUPPORTED(PlasmaShotEffect, "effect.json",
     return QCoreApplication::applicationVersion() == KWIN_VERSION_STRING && waylandServer();)
 } // namespace KWin
 #include "effect.moc"

@@ -8,7 +8,7 @@
 class Pattern final : public QWidget {
 public:
     explicit Pattern(const QString &role) : role(role) {
-        setWindowTitle(QStringLiteral("HC pattern ") + role);
+        setWindowTitle(QStringLiteral("PS pattern ") + role);
         if (role != "decor") setWindowFlag(Qt::FramelessWindowHint);
         setAttribute(Qt::WA_TranslucentBackground);
         resize(256, 192);

@@ -6,7 +6,7 @@
 #include <QProcess>
 #include <QUuid>
 
-namespace hyprcapture::audio {
+namespace plasmashot::audio {
 struct EchoSource::Impl {
     QProcess worker;
     QString sourceName;
@@ -19,7 +19,7 @@ struct EchoSource::Impl {
 EchoSource::EchoSource() : m(std::make_unique<Impl>()) {}
 EchoSource::~EchoSource() = default;
 bool EchoSource::start(const QString& microphone, const QString& output, int model, const QString& backend, QString& error) {
-    m->sourceName = QString("hyprcapture-aec-%1-%2").arg(QCoreApplication::applicationPid()).arg(QUuid::createUuid().toString(QUuid::Id128));
+    m->sourceName = QString("plasmashot-aec-%1-%2").arg(QCoreApplication::applicationPid()).arg(QUuid::createUuid().toString(QUuid::Id128));
     m->worker.setProcessChannelMode(QProcess::ForwardedErrorChannel);
     m->worker.start(aec::workerPath(), {"--serve", microphone, output, QString::number(model), backend, m->sourceName});
     if (!m->worker.waitForStarted(500)) { error = "DTLN worker unavailable"; return false; }

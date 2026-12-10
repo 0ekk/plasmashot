@@ -13,7 +13,7 @@ def run(mode, config, home, shots, log, launch, click, button, until, alive, scr
     from gi.repository import Atspi, Gio
 
     def configure(*, copy='heic', drag='heic', pair=True, thumbnail=False, destination=shots):
-        (config / 'hyprcapture-plasma.ini').write_text(
+        (config / 'plasmashot.ini').write_text(
             f'[Capture]\nscreenshot_mode=hdr\nsave=true\nclipboard=true\nshow_thumbnail={str(thumbnail).lower()}\n'
             f'screenshot_notification=false\nthumbnail_timeout_ms=30000\nfilename_template=Pair.heic\nsave_dir={destination}\n'
             f'hdr_clipboard_format={copy}\nhdr_drag_format={drag}\nhdr_save_sdr={str(pair).lower()}\n')
@@ -25,7 +25,7 @@ def run(mode, config, home, shots, log, launch, click, button, until, alive, scr
         launch()
         action = until(lambda: button('Save'), 'editable HDR region in the installed app')
         pid = action.get_process_id()
-        until(lambda: f'HC_APP_PANEL={pid} ' in log.read_text(), 'mapped HDR editor on the private output')
+        until(lambda: f'PS_APP_PANEL={pid} ' in log.read_text(), 'mapped HDR editor on the private output')
         return panel_input(log, pid)
 
     def closed(description):
@@ -126,7 +126,7 @@ def run(mode, config, home, shots, log, launch, click, button, until, alive, scr
     seen = set()
 
     def drop():
-        [pid] = until(lambda: set(re.findall(r'^HC_APP_RESULT=(\d+)$', log.read_text(), re.MULTILINE)) - seen, 'new HDR thumbnail')
+        [pid] = until(lambda: set(re.findall(r'^PS_APP_RESULT=(\d+)$', log.read_text(), re.MULTILINE)) - seen, 'new HDR thumbnail')
         seen.add(pid)
         pointer = panel_input(log, int(pid))
         ledger = home / f'{pid}-uri'
@@ -136,7 +136,7 @@ def run(mode, config, home, shots, log, launch, click, button, until, alive, scr
             def mapped():
                 if child.poll() is not None:
                     raise RuntimeError(f'GTK URI drop receiver exited: {receiver_log.read_text()}')
-                return 'HC_DROP_READY' in receiver_log.read_text()
+                return 'PS_DROP_READY' in receiver_log.read_text()
             until(mapped, 'independent GTK receiver on private HDR output')
             (left, top, width, height), _ = pointer.send('sample')
             x, y = left + width // 2, top + height // 2

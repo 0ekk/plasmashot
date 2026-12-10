@@ -11,7 +11,7 @@ extern "C" {
 #include <libavutil/mem.h>
 }
 
-namespace hyprcapture {
+namespace plasmashot {
 int writeRecordingBytes(int fd, std::span<const unsigned char> bytes, std::stop_token stop) {
     bool socket = true;
     while (!bytes.empty()) {
@@ -132,4 +132,4 @@ std::vector<std::string> timestampedRgbaOutputArgs() {
 std::int64_t recordingTailPts(std::int64_t lastPtsUs, std::int64_t endUs, int fps) {
     return std::max(lastPtsUs, endUs - std::max<std::int64_t>(1, 1'000'000 / std::max(1, fps)));
 }
-} // namespace hyprcapture
+} // namespace plasmashot

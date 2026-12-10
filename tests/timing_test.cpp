@@ -11,7 +11,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-using namespace hyprcapture;
+using namespace plasmashot;
 
 namespace {
 std::string contents(const std::filesystem::path& path) {
@@ -21,14 +21,14 @@ std::string contents(const std::filesystem::path& path) {
 } // namespace
 
 int main() {
-    unsetenv("HYPRCAPTURE_TIMING");
-    unsetenv("HYPRCAPTURE_TIMING_FILE");
+    unsetenv("PLASMASHOT_TIMING");
+    unsetenv("PLASMASHOT_TIMING_FILE");
     assert(!timingEnabled());
-    char temporary[] = "/tmp/hyprcapture-timing-test.XXXXXX";
+    char temporary[] = "/tmp/plasmashot-timing-test.XXXXXX";
     assert(mkdtemp(temporary));
     const auto root = std::filesystem::path(temporary);
     assert(setenv("TMPDIR", temporary, 1) == 0);
-    const auto privateRoot = root / ("hyprcapture-" + std::to_string(geteuid()));
+    const auto privateRoot = root / ("plasmashot-" + std::to_string(geteuid()));
     assert(std::filesystem::create_directory(privateRoot));
     assert(chmod(privateRoot.c_str(), 0700) == 0);
     const auto first = privateRoot / "first.log";
@@ -73,7 +73,7 @@ int main() {
     disabled.join();
     assert(contents(second) == before);
 
-    assert(setenv("HYPRCAPTURE_TIMING_FILE", second.c_str(), 1) == 0);
+    assert(setenv("PLASMASHOT_TIMING_FILE", second.c_str(), 1) == 0);
     refreshTimingConfig(false, "");
     assert(timingEnabled());
     traceTiming("environment.path");
@@ -82,11 +82,11 @@ int main() {
     refreshTimingConfig(false, first.string());
     traceTiming("configured.path");
     assert(contents(first).find("event=configured.path") != std::string::npos);
-    unsetenv("HYPRCAPTURE_TIMING_FILE");
-    assert(setenv("HYPRCAPTURE_TIMING", "1", 1) == 0);
+    unsetenv("PLASMASHOT_TIMING_FILE");
+    assert(setenv("PLASMASHOT_TIMING", "1", 1) == 0);
     refreshTimingConfig(false, first.string());
     assert(timingEnabled());
-    unsetenv("HYPRCAPTURE_TIMING");
+    unsetenv("PLASMASHOT_TIMING");
     refreshTimingConfig(false, "");
     assert(!timingEnabled());
     std::filesystem::remove_all(root);

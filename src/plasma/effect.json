@@ -1,7 +1,7 @@
 {
     "KPlugin": {
-        "Id": "hyprcapture_plasma_effect",
-        "Name": "HyprCapture",
+        "Id": "plasmashot_effect",
+        "Name": "PlasmaShot",
         "Description": "Interactive window, region and display screenshots with protected window filtering",
         "Category": "Tools",
         "EnabledByDefault": true,

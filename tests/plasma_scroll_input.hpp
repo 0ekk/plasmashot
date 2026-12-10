@@ -19,7 +19,7 @@
 namespace KWin {
 // The caller already verified the exact private two-output geometry, socket, HOME and unlocked session.
 inline void scrollCommands(FixtureMouse &mouse) {
-    QFile request(qEnvironmentVariable("XDG_RUNTIME_DIR") + "/hc-scroll-input");
+    QFile request(qEnvironmentVariable("XDG_RUNTIME_DIR") + "/ps-scroll-input");
     if (!request.open(QIODevice::ReadOnly)) return;
     int id, x, y;
     QString op;
@@ -30,7 +30,7 @@ inline void scrollCommands(FixtureMouse &mouse) {
     bool pageMapped = false;
     for (auto *w : workspace()->windows()) {
         if (w->isDeleted() || !w->readyForPainting() || !w->output() || !w->surface() || !w->surface()->isMapped()) continue;
-        const bool page = w->isFullScreen() && QFileInfo(QStringLiteral("/proc/%1/exe").arg(w->pid())).canonicalFilePath() == qEnvironmentVariable("HC_GEOMETRY_PATTERN");
+        const bool page = w->isFullScreen() && QFileInfo(QStringLiteral("/proc/%1/exe").arg(w->pid())).canonicalFilePath() == qEnvironmentVariable("PS_GEOMETRY_PATTERN");
         if (!page && fixtureAppMode(w->pid()) != "--editor") continue;
         pageMapped |= page;
         if (page && op == "place") {
@@ -68,6 +68,6 @@ inline void scrollCommands(FixtureMouse &mouse) {
         } else if (op != "move") return;
         Q_EMIT mouse.pointerFrame(&mouse);
     }
-    qInfo().noquote() << "HC_SCROLL_REPLY" << id << QJsonDocument(windows).toJson(QJsonDocument::Compact).constData();
+    qInfo().noquote() << "PS_SCROLL_REPLY" << id << QJsonDocument(windows).toJson(QJsonDocument::Compact).constData();
 }
 }

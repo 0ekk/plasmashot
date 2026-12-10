@@ -12,8 +12,8 @@
 #include <QTest>
 #include <sys/socket.h>
 
-using namespace hyprcapture;
-using namespace hyprcapture::plasma;
+using namespace plasmashot;
+using namespace plasmashot::plasma;
 
 namespace {
 void require(bool value, const char *description) {
@@ -51,7 +51,7 @@ int main(int argc, char **argv) {
     qputenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=" + QFile::encodeName(home.filePath("no-bus")));
     qputenv("DBUS_SYSTEM_BUS_ADDRESS", qgetenv("DBUS_SESSION_BUS_ADDRESS"));
     if (mode == "disabled" || mode == "notify-only") {
-        QFile settings(home.filePath("hyprcapture-plasma.ini"));
+        QFile settings(home.filePath("plasmashot.ini"));
         require(settings.open(QIODevice::WriteOnly), "Open test settings");
         settings.write("[Capture]\nshow_thumbnail=false\nscreenshot_notification=");
         settings.write(notify ? "true\n" : "false\n");
@@ -63,7 +63,7 @@ int main(int argc, char **argv) {
     if (preferences || hdrChoices) {
         stamp.fill(QColor(255, 0, 255, 128));
         require(stamp.save(home.filePath("mark.png")), "Create a semitransparent test watermark");
-        QSettings settings(home.filePath("hyprcapture-plasma.ini"), QSettings::IniFormat);
+        QSettings settings(home.filePath("plasmashot.ini"), QSettings::IniFormat);
         settings.beginGroup("Capture");
         settings.setValue("save", combined);
         settings.setValue("clipboard", combined);
@@ -85,12 +85,12 @@ int main(int argc, char **argv) {
     ui::SessionLockGuard guard(lease[1]);
     if (mode == "scroll-window-hdr") {
         if (!ui::hdrHeicAvailable()) return 77;
-        QSettings settings(home.filePath("hyprcapture-plasma.ini"), QSettings::IniFormat);
+        QSettings settings(home.filePath("plasmashot.ini"), QSettings::IniFormat);
         settings.setValue("Capture/screenshot_mode", "hdr");
         settings.setValue("Capture/hdr_clipboard_format", "heic");
     }
     if (mode == "record-client") {
-        QSettings settings(home.filePath("hyprcapture-plasma.ini"), QSettings::IniFormat);
+        QSettings settings(home.filePath("plasmashot.ini"), QSettings::IniFormat);
         settings.beginGroup("Capture");
         settings.setValue("record_audio_mix", "manual");
         settings.setValue("record_audio_system_gain", -8);
@@ -163,12 +163,12 @@ int main(int argc, char **argv) {
             require(m.value("companion").toBool() == hdrChoices, "Request companions only for negotiated HDR saves");
             const auto destination = QFileInfo(QStringLiteral("/proc/self/fd/%1").arg(packet->fd.fileDescriptor())).canonicalFilePath();
             require(destination.startsWith(home.path() + '/'), "Use the isolated destination");
-            stagePath = destination + "/.hyprcapture-test";
+            stagePath = destination + "/.plasmashot-test";
             require(QDir().mkdir(stagePath, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner), "Create a private stage");
             if (displaySet) require(QDir(stagePath).mkdir("set"), "Create staged display set");
             QDBusUnixFileDescriptor stage;
             stage.giveFileDescriptor(open(QFile::encodeName(stagePath), O_DIRECTORY | O_CLOEXEC));
-            require(ipc::send(wire[0], {{"kind", "stage"}, {"error", ""}, {"directory", ".hyprcapture-test"}}, stage.fileDescriptor()), "Return stage");
+            require(ipc::send(wire[0], {{"kind", "stage"}, {"error", ""}, {"directory", ".plasmashot-test"}}, stage.fileDescriptor()), "Return stage");
         } else {
             const auto kind = pin ? "pin" : preview ? "preview" : copy ? "copy" : "publish";
             require(m.value("kind") == kind && !published, "One publication per user action");

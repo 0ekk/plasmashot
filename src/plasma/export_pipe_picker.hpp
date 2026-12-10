@@ -8,7 +8,7 @@
 #include <QVBoxLayout>
 #include <functional>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 // The accessible button remains labeled and discoverable, but programmatic click(),
 // AT-SPI Invoke, mnemonic, default-dialog Return and synthesized Qt events never grant consent.
 class PipeConsentButton final : public QPushButton {
@@ -37,7 +37,7 @@ private:
 class PipePicker final : public QDialog {
 public:
     PipePicker(const QStringList &outputs, const QString &destination, std::function<void()> consent, std::function<void()> cancel) {
-        setWindowTitle(tr("HyprCapture"));
+        setWindowTitle(tr("PlasmaShot"));
         setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
         auto *layout = new QVBoxLayout(this);
         layout->setAlignment(Qt::AlignCenter);

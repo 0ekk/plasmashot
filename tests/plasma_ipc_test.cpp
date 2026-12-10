@@ -9,7 +9,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-using namespace hyprcapture::plasma;
+using namespace plasmashot::plasma;
 class PlasmaIpcTest : public QObject {
     Q_OBJECT
     int channels[2];

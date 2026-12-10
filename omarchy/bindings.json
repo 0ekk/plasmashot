@@ -1,19 +1,19 @@
 [
   {
     "key": "PRINT",
-    "lua": "hl.plugin.hyprcapture.open_editor",
-    "description": "Screenshot with HyprCapture",
+    "lua": "hl.plugin.plasmashot.open_editor",
+    "description": "Screenshot with PlasmaShot",
     "replaces": ["Screenshot"]
   },
   {
     "key": "SHIFT + PRINT",
-    "lua": "function() hl.plugin.hyprcapture.open(\"fullscreen\") end",
-    "description": "Screenshot full screen with HyprCapture"
+    "lua": "function() hl.plugin.plasmashot.open(\"fullscreen\") end",
+    "description": "Screenshot full screen with PlasmaShot"
   },
   {
     "key": "ALT + PRINT",
-    "lua": "hl.plugin.hyprcapture.record_toggle",
-    "description": "Screen recording with HyprCapture",
+    "lua": "hl.plugin.plasmashot.record_toggle",
+    "description": "Screen recording with PlasmaShot",
     "replaces": ["Screenrecording"]
   }
 ]

@@ -13,19 +13,19 @@ source_root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 (cd "$models" && sha256sum --check "$source_root/resources/aec/models.sha256")
 mkdir -p "$output"
 cmake --install "$build" --prefix "$output"
-mkdir -p "$output/share/hyprcapture/aec/models" "$output/share/licenses/hyprcapture/runtime"
+mkdir -p "$output/share/plasmashot/aec/models" "$output/share/licenses/plasmashot/runtime"
 while read -r digest name; do
-    install -m644 "$models/$name" "$output/share/hyprcapture/aec/models/$name"
+    install -m644 "$models/$name" "$output/share/plasmashot/aec/models/$name"
 done < "$source_root/resources/aec/models.sha256"
-install -m755 "$runtime/libtensorflowlite_c.so" "$output/lib/hyprcapture/libtensorflowlite_c.so"
-cp -r "$runtime/licenses" "$output/share/licenses/hyprcapture/runtime/"
-install -m644 "$runtime/TensorFlow-LICENSE.txt" "$output/share/licenses/hyprcapture/runtime/"
-install -m644 "$source_root/LICENSE" "$output/share/licenses/hyprcapture/"
+install -m755 "$runtime/libtensorflowlite_c.so" "$output/lib/plasmashot/libtensorflowlite_c.so"
+cp -r "$runtime/licenses" "$output/share/licenses/plasmashot/runtime/"
+install -m644 "$runtime/TensorFlow-LICENSE.txt" "$output/share/licenses/plasmashot/runtime/"
+install -m644 "$source_root/LICENSE" "$output/share/licenses/plasmashot/"
 install -m644 "$source_root/resources/aec/README.md" "$output/AEC-ASSETS.md"
 install -m644 "$source_root/resources/aec/ACCEPTANCE.md" "$output/ACCEPTANCE.md"
 # No cache or user preferences in a distributable artifact. Check on target host.
 printf '%s\n' 'DTLN-AEC release candidate; not a portable ABI-independent build.' \
-    'Run bin/hyprcapture-aec --check on the target machine before testing.' \
+    'Run bin/plasmashot-aec --check on the target machine before testing.' \
     'The optional NPU module requires a compatible system OpenVINO installation.' \
     'Do not load the compositor plugin into a different Hyprland ABI.' > "$output/CANDIDATE.txt"
 (cd "$output" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)

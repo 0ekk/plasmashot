@@ -9,7 +9,7 @@
 #include <QWindow>
 #include <utility>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 
 // One synchronized, color-managed subsurface below the Qt controls. The parent
 // keeps painting its SDR image until the child has a buffer and a color description.
@@ -97,4 +97,4 @@ private:
     bool composite = false, busy = false;
 };
 
-} // namespace hyprcapture::plasma
+} // namespace plasmashot::plasma

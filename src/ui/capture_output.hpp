@@ -6,7 +6,7 @@
 
 class QDir;
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 QString uniqueCapturePath(const QDir& dir, const QString& filename, const QString& extension);
 struct CaptureOutputResult {
     QString savedPath;
@@ -35,4 +35,4 @@ struct CaptureSave {
     QString error;
     bool save();
 };
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

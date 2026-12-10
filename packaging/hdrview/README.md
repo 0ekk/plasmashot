@@ -31,7 +31,7 @@ Validation performed on the development desktop:
 - `makepkg` check decodes the synthetic HEIC fixture and verifies BT.2020,
   100/203/630/4000-nit sample values and alpha. The fixture contains only test colors.
 - Native Wayland startup on DP-4 reports 173-nit SDR white and a 630-nit HDR ceiling.
-- The installed viewer successfully decoded the repaired HyprCapture HEIC via its
+- The installed viewer successfully decoded the repaired PlasmaShot HEIC via its
   gain map. This verifies the decode and HDR rendering path, not a physical display
   luminance measurement.
 - namcap reports no errors; pacman file verification reports no altered files.

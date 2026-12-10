@@ -17,8 +17,8 @@
 #include <vector>
 
 using namespace std::chrono_literals;
-using hyprcapture::WindowGpuPacket;
-using hyprcapture::gpuwire::Frame;
+using plasmashot::WindowGpuPacket;
+using plasmashot::gpuwire::Frame;
 
 namespace {
 const char* eglError() {
@@ -137,13 +137,13 @@ int main() {
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &beforeDraw); glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &beforeRead); glGetIntegerv(GL_TEXTURE_BINDING_2D, &beforeTexture);
 
     auto metadata = validMetadata();
-    hyprcapture::WindowGpuExportCache cache;
+    plasmashot::WindowGpuExportCache cache;
     auto packet = cache.exportFrame(sourceFbo, metadata);
     assert(packet && packet->imageFd >= 0 && packet->fenceFd >= 0);
     GLint afterDraw = 0, afterRead = 0, afterTexture = 0;
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &afterDraw); glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &afterRead); glGetIntegerv(GL_TEXTURE_BINDING_2D, &afterTexture);
     assert(afterDraw == beforeDraw && afterRead == beforeRead && afterTexture == beforeTexture);
-    Frame decoded{}; assert(hyprcapture::gpuwire::decode(packet->header.data(), packet->header.size(), decoded));
+    Frame decoded{}; assert(plasmashot::gpuwire::decode(packet->header.data(), packet->header.size(), decoded));
     assert(decoded.imageWidth == width && decoded.imageHeight == height && decoded.cropWidth == width && decoded.cropHeight == height);
     assert(decoded.fourcc == 0x34324241U && decoded.stride >= width * 4 && decoded.offset <= 0x7fffffffULL);
     pollfd fence{packet->fenceFd, POLLIN, 0}; assert(poll(&fence, 1, 1000) == 1 && (fence.revents & POLLIN));
@@ -184,7 +184,7 @@ int main() {
     assert(cache.imageBuilds() == 1 && cache.capabilityQueries() == 1);
     second.reset();
 
-    auto invalid = hyprcapture::exportWindowGpuFrame(0, metadata); assert(!invalid);
+    auto invalid = plasmashot::exportWindowGpuFrame(0, metadata); assert(!invalid);
     auto invalidCrop = metadata; invalidCrop.cropWidth = 0; assert(!cache.exportFrame(sourceFbo, invalidCrop));
     destroyImage(egl.display(), image); glDeleteFramebuffers(1, &importedFbo); glDeleteTextures(1, &importedTexture);
     // Release old imports before replacing storage. reset is required even
@@ -197,7 +197,7 @@ int main() {
     metadata.logicalHeight = metadata.cropHeight = 64;
     auto resized = cache.exportFrame(sourceFbo, metadata);
     assert(resized); waitFence(*resized);
-    assert(hyprcapture::gpuwire::decode(resized->header.data(), resized->header.size(), decoded));
+    assert(plasmashot::gpuwire::decode(resized->header.data(), resized->header.size(), decoded));
     assert(decoded.imageWidth == 128 && decoded.imageHeight == 64 && cache.imageBuilds() == 2);
     resized.reset();
     cache.reset();
@@ -226,7 +226,7 @@ int main() {
         for (int i = 0; i < 120; ++i) {
             ++metadata.sequence;
             const auto start = std::chrono::steady_clock::now();
-            auto p = reuse ? cache.exportFrame(sourceFbo, metadata) : hyprcapture::exportWindowGpuFrame(sourceFbo, metadata);
+            auto p = reuse ? cache.exportFrame(sourceFbo, metadata) : plasmashot::exportWindowGpuFrame(sourceFbo, metadata);
             const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
             if (!p) { std::fprintf(stderr, "export failed reuse=%d iteration=%d GL=%x EGL=%s\n", reuse, i, glGetError(), eglError()); std::abort(); }
             waitFence(*p);

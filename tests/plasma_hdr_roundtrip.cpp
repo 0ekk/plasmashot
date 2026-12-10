@@ -8,7 +8,7 @@
 #include <QSpinBox>
 #include <QToolButton>
 
-using namespace hyprcapture;
+using namespace plasmashot;
 namespace {
 bool fail(const char *stage) { qWarning("HDR round trip: %s", stage); return false; }
 

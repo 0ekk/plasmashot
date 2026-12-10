@@ -68,7 +68,7 @@ class PinSurface final : public QWidget {
   public:
     PinSurface(std::shared_ptr<PinState> state, QScreen* screen, QWidget* owner = nullptr)
         : QWidget(owner, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint), m_state(std::move(state)) {
-        setObjectName(QStringLiteral("hyprcapturePinnedImage"));
+        setObjectName(QStringLiteral("plasmashotPinnedImage"));
         setWindowTitle(pinText("Pinned image"));
         setAttribute(Qt::WA_TranslucentBackground);
         setAttribute(Qt::WA_ShowWithoutActivating);
@@ -239,7 +239,7 @@ class PinSurface final : public QWidget {
         windowHandle()->setScreen(m_screen);
         if (auto* layer = LayerShellQt::Window::get(windowHandle())) {
             layer->setScreen(m_screen);
-            layer->setScope(QStringLiteral("hyprcapture-pin"));
+            layer->setScope(QStringLiteral("plasmashot-pin"));
             layer->setLayer(LayerShellQt::Window::LayerOverlay);
             layer->setAnchors(LayerShellQt::Window::Anchors{LayerShellQt::Window::AnchorTop} |
                               LayerShellQt::Window::AnchorBottom | LayerShellQt::Window::AnchorLeft | LayerShellQt::Window::AnchorRight);
@@ -281,7 +281,7 @@ void PinState::close() {
 }
 
 bool consumeImageSource(const QString& path, const struct stat& opened) {
-    if (!hyprcapture::ui::isPrivateRuntimePath(path) || opened.st_uid != geteuid())
+    if (!plasmashot::ui::isPrivateRuntimePath(path) || opened.st_uid != geteuid())
         return false;
     struct stat current {};
     const QByteArray native = QFile::encodeName(path);

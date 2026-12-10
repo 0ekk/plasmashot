@@ -4,7 +4,7 @@
 #include <array>
 #include <cstdint>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 enum class OcrPixelFormat { Gray8, Rgba8 };
 // Non-owning, top-down pixels of the exact engine input, in physical pixels.
@@ -26,4 +26,4 @@ std::vector<OcrWord> estimatedOcrWords(const OcrResult& line);
 // pixel refinement succeeds. Invalid/ambiguous lines retain their input intact.
 void refineOcrWordBoxes(OcrImageView image, OcrResponse& response);
 
-} // namespace hyprcapture
+} // namespace plasmashot

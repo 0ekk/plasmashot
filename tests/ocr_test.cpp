@@ -16,7 +16,7 @@
 #include <thread>
 #include <unistd.h>
 
-using namespace hyprcapture;
+using namespace plasmashot;
 using Json = nlohmann::json;
 namespace fs = std::filesystem;
 namespace {
@@ -324,7 +324,7 @@ void apiParser() {
 void apiCache() {
     Temp root;
     Env cacheEnv("XDG_CACHE_HOME", root.path.string());
-    const auto cacheFile = root.path / "hyprcapture/ocr-api-format.json";
+    const auto cacheFile = root.path / "plasmashot/ocr-api-format.json";
     const auto image = root.path / "probe.png"; write(image, "sample");
     std::int64_t now = 1800000000;
     for (bool official : {false, true}) {
@@ -499,8 +499,8 @@ void runner() {
     check(r.results.size() == 1 && r.results[0].textOnly() && !ocrSupportsTextLayer(r.results), "explicit text-only result");
     check(r.results[0].text == image.string() + "\npre" + image.string() + "post\na b\n$HOME\n$(touch injected)\n", "argv preserved");
     check(!fs::exists("injected"), "no shell interpretation");
-    write(t.path / "environment-engine", "#!/bin/sh\nprintf '%s' \"${HYPRCAPTURE_OCR_TEST_SECRET-unset}\"\n", true);
-    Env secret("HYPRCAPTURE_OCR_TEST_SECRET", "must-not-leak");
+    write(t.path / "environment-engine", "#!/bin/sh\nprintf '%s' \"${PLASMASHOT_OCR_TEST_SECRET-unset}\"\n", true);
+    Env secret("PLASMASHOT_OCR_TEST_SECRET", "must-not-leak");
     c.command = "environment-engine"; r = runOcrEngine(image, c); success(r, "filtered environment");
     check(r.results[0].text == "unset", "arbitrary variables not inherited");
     write(t.path / "json-engine", "#!/bin/sh\ncat <<'JSON'\n" + item().dump() + "\nJSON\n", true);
@@ -583,7 +583,7 @@ void join() {
     check(joinOcrText(r.results) == "Hello world", "no duplicate separator");
 }
 int live(const std::string& engine) {
-    if (std::string(std::getenv("HYPRCAPTURE_OCR_LIVE") ? std::getenv("HYPRCAPTURE_OCR_LIVE") : "") != "1") return 77;
+    if (std::string(std::getenv("PLASMASHOT_OCR_LIVE") ? std::getenv("PLASMASHOT_OCR_LIVE") : "") != "1") return 77;
     Temp t;
     // A generated 320x96 grayscale PNG with bitmap text "OCR 123".
     // Deterministic recognition expectations stay in the offline fixtures.

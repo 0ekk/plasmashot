@@ -15,12 +15,12 @@ public:
         if (outputs.size() != 1 || !outputs.front()->backendOutput() ||
             outputs.front()->name() != QStringLiteral("Virtual-0") || outputs.front()->backendOutput()->highDynamicRange())
             return;
-        const auto frame = hyprcapture::plasma::captureHdrOutput(outputs.front());
+        const auto frame = plasmashot::plasma::captureHdrOutput(outputs.front());
         if (!frame.image.isNull() || frame.error.isEmpty()) {
             qCritical("Unexpected frame or missing rejection in the SDR-only test compositor");
             return;
         }
-        qInfo().noquote() << "HC_NEGATIVE_RESULT:" << frame.error;
+        qInfo().noquote() << "PS_NEGATIVE_RESULT:" << frame.error;
     }
     bool isActive() const override { return false; }
 };

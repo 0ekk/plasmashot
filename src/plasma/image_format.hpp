@@ -3,7 +3,7 @@
 #include <QByteArrayView>
 #include <QtEndian>
 
-namespace hyprcapture::plasma {
+namespace plasmashot::plasma {
 // Inspect only the bounded FileTypeBox. Image decoding belongs to the editor.
 inline bool heicHeader(QByteArrayView bytes) {
     if (bytes.size() < 16 || bytes.sliced(4, 4) != "ftyp") return false;

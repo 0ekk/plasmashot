@@ -4,7 +4,7 @@
 #include <initializer_list>
 #include <optional>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 struct RecordingCursorBox {
     double x, y, width, height;
@@ -40,4 +40,4 @@ inline std::optional<RecordingCursorBox> planRecordingCursor(
     return box;
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

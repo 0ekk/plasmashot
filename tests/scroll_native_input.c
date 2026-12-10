@@ -15,7 +15,7 @@ static void global(void *data, struct wl_registry *r, uint32_t name,
 }
 static void removed(void *data, struct wl_registry *r, uint32_t name) {}
 int main(int argc, char **argv) {
-  if (argc != 6 || !getenv("HYPRCAPTURE_SCROLL_LIVE_TEST"))
+  if (argc != 6 || !getenv("PLASMASHOT_SCROLL_LIVE_TEST"))
     return 2;
   struct wl_display *display = wl_display_connect(NULL);
   if (!display)
@@ -36,7 +36,7 @@ int main(int argc, char **argv) {
   zwlr_virtual_pointer_v1_frame(pointer);
   wl_display_roundtrip(display);
   int delta = atoi(argv[5]);
-  const int finger = getenv("HYPRCAPTURE_SCROLL_NATIVE_FINGER") != NULL;
+  const int finger = getenv("PLASMASHOT_SCROLL_NATIVE_FINGER") != NULL;
   if (finger)
     zwlr_virtual_pointer_v1_axis(pointer, ms + 1, WL_POINTER_AXIS_VERTICAL_SCROLL, wl_fixed_from_double(delta));
   else
@@ -47,7 +47,7 @@ int main(int argc, char **argv) {
   zwlr_virtual_pointer_v1_frame(pointer);
   wl_display_roundtrip(display);
   // Keep the source alive through initial-frame acknowledgement and replay.
-  if (getenv("HYPRCAPTURE_SCROLL_POINTER_MOTION")) {
+  if (getenv("PLASMASHOT_SCROLL_POINTER_MOTION")) {
     for (int i = 0; i < 150; ++i) {
       usleep(4000);
       clock_gettime(CLOCK_MONOTONIC, &time);

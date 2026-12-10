@@ -11,12 +11,12 @@
 #include <chrono>
 #include <cstring>
 #include <algorithm>
-#ifdef HYPRCAPTURE_HAVE_ULTRAHDR
+#ifdef PLASMASHOT_HAVE_ULTRAHDR
 #include "hdr_reference_patches.hpp"
 #include <QFile>
 #include <QImageReader>
 #endif
-using namespace hyprcapture;
+using namespace plasmashot;
 int main(int argc, char** argv) {
     const auto inspect = [](const char* arg) {
         return std::strcmp(arg, "--inspect-file") == 0 || std::strcmp(arg, "--self-check-reference-patches") == 0;
@@ -27,7 +27,7 @@ int main(int argc, char** argv) {
         qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
     if (argc >= 2 && inspect(argv[1])) {
-#ifdef HYPRCAPTURE_HAVE_ULTRAHDR
+#ifdef PLASMASHOT_HAVE_ULTRAHDR
         if (std::strcmp(argv[1], "--inspect-file") == 0 && (argc == 3 || argc == 4 || argc == 6)) {
             bool valid = true;
             const bool patches = argc >= 4 && std::strcmp(argv[3], "--reference-patches") == 0;
@@ -143,7 +143,7 @@ int main(int argc, char** argv) {
     QString error;
     const auto path = directory.filePath("test.heic");
     assert(!ui::saveHdrHeic(sdr, path, &error)); // never promote an 8-bit input to HDR
-#ifdef HYPRCAPTURE_HAVE_ULTRAHDR
+#ifdef PLASMASHOT_HAVE_ULTRAHDR
     if (ui::hdrHeicAvailable()) {
         if (hdrtest::selfCheckReferencePatches() != 0) return 1;
         // Include HDR saturated primaries, P3 green and gray highlights. A

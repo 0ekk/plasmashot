@@ -35,19 +35,19 @@ private:
             // The 480×640 upright grid occupies 320×427 logical pixels. Outward half-open
             // rounding maps [97,262) × [97,230) to [145,393) × [145,345).
             const QRect logical(97, 97, 165, 133), native(145, 145, 248, 200);
-            const auto display = hyprcapture::plasma::captureSdrOutput(output);
+            const auto display = plasmashot::plasma::captureSdrOutput(output);
             if (display.image.size() != QSize(480, 640)) return;
             const auto expected = display.image.copy(native);
             if (expected.pixelColor(0, 0) == expected.pixelColor(160, 120)) return;
-            const auto scroll = hyprcapture::plasma::captureScrollRegion(output, logical, false, QCoreApplication::applicationPid());
+            const auto scroll = plasmashot::plasma::captureScrollRegion(output, logical, false, QCoreApplication::applicationPid());
             if (scroll.image != expected) {
                 timer.stop();
-                qWarning() << "HC_BLUR_WINDOW_CROP_FAIL rotated scroll" << output->geometry() << scroll.image.size() << scroll.error;
+                qWarning() << "PS_BLUR_WINDOW_CROP_FAIL rotated scroll" << output->geometry() << scroll.image.size() << scroll.error;
             } else if (previousScroll.isNull()) {
                 previousScroll = scroll.image;
             } else if (scroll.image != previousScroll) {
                 timer.stop();
-                qInfo("HC_BLUR_ROTATED_SCROLL_OK two distinct 248x200 native frames matched the fractional crop after the window moved");
+                qInfo("PS_BLUR_ROTATED_SCROLL_OK two distinct 248x200 native frames matched the fractional crop after the window moved");
             }
             return;
         }
@@ -60,28 +60,28 @@ private:
             return;
         }
         const QRect bounds(140, 130, 100, 80);
-        const auto display = hyprcapture::plasma::captureSdrOutput(output);
+        const auto display = plasmashot::plasma::captureSdrOutput(output);
         if (display.image.isNull()) return;
         const auto expected = display.image.copy(bounds);
         const QColor sample = expected.pixelColor(10, 10);
         // All three surfaces must contribute: red backing, green blurred underlay, blue selected window.
         if (sample.red() < 150 || sample.green() < 15 || sample.blue() < 15) return;
-        hyprcapture::plasma::EditorFrame frame;
+        plasmashot::plasma::EditorFrame frame;
         QString captureError;
         timer.stop();
         const QRect local(3, 9, 89, 61);
-        const auto scroll = hyprcapture::plasma::captureScrollWindow(selected, local, QStringLiteral("real"), false, false, false,
+        const auto scroll = plasmashot::plasma::captureScrollWindow(selected, local, QStringLiteral("real"), false, false, false,
                                                                     QCoreApplication::applicationPid());
         if (scroll.image != expected.copy(local)) {
-            qWarning() << "HC_BLUR_WINDOW_CROP_FAIL scroll subregion" << scroll.image.size() << scroll.error;
-        } else if (!hyprcapture::plasma::captureWindowFrame(selected, QStringLiteral("real"), false, false, frame, captureError) ||
+            qWarning() << "PS_BLUR_WINDOW_CROP_FAIL scroll subregion" << scroll.image.size() << scroll.error;
+        } else if (!plasmashot::plasma::captureWindowFrame(selected, QStringLiteral("real"), false, false, frame, captureError) ||
             frame.logicalGeometry != bounds || frame.sdr.size() != bounds.size()) {
-            qWarning() << "HC_BLUR_WINDOW_CROP_FAIL" << frame.logicalGeometry << frame.sdr.size() << captureError;
+            qWarning() << "PS_BLUR_WINDOW_CROP_FAIL" << frame.logicalGeometry << frame.sdr.size() << captureError;
         } else if (frame.sdr != expected) {
-            qWarning() << "HC_BLUR_WINDOW_CROP_FAIL display corner" << expected.pixelColor(1, 1)
+            qWarning() << "PS_BLUR_WINDOW_CROP_FAIL display corner" << expected.pixelColor(1, 1)
                        << "window corner" << frame.sdr.pixelColor(1, 1);
         } else {
-            qInfo("HC_BLUR_WINDOW_CROP_OK all 8000 pixels matched the display with stock blur across all four edges");
+            qInfo("PS_BLUR_WINDOW_CROP_OK all 8000 pixels matched the display with stock blur across all four edges");
             OutputConfiguration layout;
             const auto change = layout.changeSet(output->backendOutput());
             change->transform = OutputTransform::Rotate90;
@@ -97,8 +97,8 @@ private:
         Window *selected = nullptr;
         for (auto *w : workspace()->windows()) {
             if (w->isDeleted()) continue;
-            if (w->captionNormal() == QStringLiteral("HC private blur marker")) marker = w;
-            if (w->captionNormal() == QStringLiteral("HC selected window")) selected = w;
+            if (w->captionNormal() == QStringLiteral("PS private blur marker")) marker = w;
+            if (w->captionNormal() == QStringLiteral("PS selected window")) selected = w;
             if (w->surface() && !w->surface()->blurRegion().isEmpty() && w->windowItem() &&
                 std::ranges::any_of(w->windowItem()->childItems(), [](Item *i) { return qobject_cast<BackgroundEffectItem *>(i); })) {
                 blurPanel = w;
@@ -106,7 +106,7 @@ private:
         }
         if (!blurPanel || !marker) {
             const QString reason = QStringLiteral("Waiting for mapped clients: blur=%1 marker=%2").arg(blurPanel != nullptr).arg(!marker.isNull());
-            if (reason != error) { error = reason; qInfo().noquote() << "HC_BLUR_CAPTURE:" << error; }
+            if (reason != error) { error = reason; qInfo().noquote() << "PS_BLUR_CAPTURE:" << error; }
             return;
         }
         if (!effects->isEffectActive(QStringLiteral("blur"))) return;
@@ -121,25 +121,25 @@ private:
             }
             if (defocused && (!effects->isEffectActive(QStringLiteral("translucency")) || workspace()->activeWindow() == marker)) return;
         }
-        const auto result = hyprcapture::plasma::captureSdrOutput(outputs.front());
+        const auto result = plasmashot::plasma::captureSdrOutput(outputs.front());
         if (result.image.isNull()) {
             if (testCase == "brightness" && defocused && result.error.contains(QStringLiteral("translucency"), Qt::CaseInsensitive)) {
-                qInfo().noquote() << "HC_BLUR_BRIGHTNESS_REJECTED" << result.error;
+                qInfo().noquote() << "PS_BLUR_BRIGHTNESS_REJECTED" << result.error;
                 timer.stop();
             }
-            if (error != result.error) { error = result.error; qInfo().noquote() << "HC_BLUR_CAPTURE:" << error; }
+            if (error != result.error) { error = result.error; qInfo().noquote() << "PS_BLUR_CAPTURE:" << error; }
             return;
         }
         const QColor panel = result.image.pixelColor(320, 440);
         const QColor backdrop = result.image.pixelColor(320, 150);
         const QString samples = QStringLiteral("%1 %2").arg(panel.name(), backdrop.name());
-        if (samples != error) { error = samples; qInfo().noquote() << "HC_BLUR_CAPTURE:" << samples; }
+        if (samples != error) { error = samples; qInfo().noquote() << "PS_BLUR_CAPTURE:" << samples; }
         if (panel.green() <= 60 || backdrop.green() >= 10) return;
         if (!excluded) {
             if (marker->excludeFromCapture() || panel.red() <= 50) return;
             if (testCase != "blur" && !defocused) {
                 if (backdrop.red() < 250 || effects->isEffectActive(QStringLiteral("translucency"))) return;
-                qInfo("HC_BLUR_FOCUSED panel=%d,%d,%d background=%d,%d,%d", panel.red(), panel.green(), panel.blue(), backdrop.red(), backdrop.green(), backdrop.blue());
+                qInfo("PS_BLUR_FOCUSED panel=%d,%d,%d background=%d,%d,%d", panel.red(), panel.green(), panel.blue(), backdrop.red(), backdrop.green(), backdrop.blue());
                 // Load after both clients are mapped so startup focus changes cannot dim the panel.
                 if (!effects->loadEffect(QStringLiteral("translucency"))) {
                     qWarning("Could not load the private translucency fixture");
@@ -152,11 +152,11 @@ private:
             }
             if (testCase == "brightness") return;
             if (testCase == "opacity" ? std::abs(backdrop.red() - 128) > 2 : backdrop.red() <= 200) return;
-            qInfo("HC_BLUR_VISIBLE panel=%d,%d,%d background=%d,%d,%d", panel.red(), panel.green(), panel.blue(), backdrop.red(), backdrop.green(), backdrop.blue());
+            qInfo("PS_BLUR_VISIBLE panel=%d,%d,%d background=%d,%d,%d", panel.red(), panel.green(), panel.blue(), backdrop.red(), backdrop.green(), backdrop.blue());
             marker->setExcludeFromCapture(true);
             excluded = true;
         } else if (marker->excludeFromCapture() && panel.red() < 8 && backdrop.red() < 8) {
-            qInfo("HC_BLUR_EXCLUDED panel=%d,%d,%d background=%d,%d,%d", panel.red(), panel.green(), panel.blue(), backdrop.red(), backdrop.green(), backdrop.blue());
+            qInfo("PS_BLUR_EXCLUDED panel=%d,%d,%d background=%d,%d,%d", panel.red(), panel.green(), panel.blue(), backdrop.red(), backdrop.green(), backdrop.blue());
             timer.stop();
         }
     }
@@ -164,11 +164,11 @@ private:
     QPointer<Window> marker;
     QImage previousScroll;
     QString error;
-    const QByteArray testCase = qgetenv("HC_BLUR_CASE");
+    const QByteArray testCase = qgetenv("PS_BLUR_CASE");
     bool placed = false;
     bool defocused = false;
     bool excluded = false;
 };
-KWIN_EFFECT_FACTORY_SUPPORTED_ENABLED(BlurProbe, "plasma_blur_probe.json", return QCoreApplication::arguments().contains(QStringLiteral("--virtual")) && qgetenv("HC_BLUR_TEST") == "1";, return false;)
+KWIN_EFFECT_FACTORY_SUPPORTED_ENABLED(BlurProbe, "plasma_blur_probe.json", return QCoreApplication::arguments().contains(QStringLiteral("--virtual")) && qgetenv("PS_BLUR_TEST") == "1";, return false;)
 } // namespace KWin
 #include "plasma_blur_probe.moc"

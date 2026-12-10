@@ -6,7 +6,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
  endif()
  if(UHDR_ENABLE_HEIF)
 -  if(NOT UHDR_BUILD_DEPS)
-+  if(NOT UHDR_BUILD_DEPS AND NOT HYPRCAPTURE_BUILD_HEIF)
++  if(NOT UHDR_BUILD_DEPS AND NOT PLASMASHOT_BUILD_HEIF)
      find_package(libheif QUIET)
      if(LIBHEIF_FOUND AND NOT LIBHEIF_HAS_GAIN_MAP)
        message(WARNING "System libheif found but lacks ISO 21496-1 gain map API (PR 1503). "
@@ -15,7 +15,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      endif()
    endif()
 -  if(NOT LIBHEIF_FOUND AND UHDR_BUILD_DEPS)
-+  if(NOT LIBHEIF_FOUND AND (UHDR_BUILD_DEPS OR HYPRCAPTURE_BUILD_HEIF))
++  if(NOT LIBHEIF_FOUND AND (UHDR_BUILD_DEPS OR PLASMASHOT_BUILD_HEIF))
      find_package(Git QUIET)
      set(LIBHEIF_TARGET_NAME libheif)
      set(LIBHEIF_PREFIX_DIR ${CMAKE_CURRENT_BINARY_DIR}/${LIBHEIF_TARGET_NAME})
@@ -30,14 +30,14 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
 -      set(LIBHEIF_PATCH_CMD git checkout 4a3f74bc593ebfc29becc1ed5dd0a61cc66d40e1 -- .
 -                            COMMAND git apply --ignore-space-change --whitespace=nowarn ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/libheif_pr1503.patch)
 +    set(LIBHEIF_PATCH_CMD patch -p1 -i ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/libheif_pr1503.patch)
-+    if(NOT DEFINED HYPRCAPTURE_LIBHEIF_URL)
-+      set(HYPRCAPTURE_LIBHEIF_URL https://codeload.github.com/strukturag/libheif/tar.gz/4a3f74bc593ebfc29becc1ed5dd0a61cc66d40e1)
++    if(NOT DEFINED PLASMASHOT_LIBHEIF_URL)
++      set(PLASMASHOT_LIBHEIF_URL https://codeload.github.com/strukturag/libheif/tar.gz/4a3f74bc593ebfc29becc1ed5dd0a61cc66d40e1)
      endif()
 
      ExternalProject_Add(${LIBHEIF_TARGET_NAME}
 -        GIT_REPOSITORY https://github.com/strukturag/libheif.git
 -        GIT_TAG 4a3f74bc593ebfc29becc1ed5dd0a61cc66d40e1
-+        URL ${HYPRCAPTURE_LIBHEIF_URL}
++        URL ${PLASMASHOT_LIBHEIF_URL}
 +        URL_HASH SHA256=b497316d557b8a5683066b446dc0df500a6d19da36ecf03753f40f22ac4c05d3
          PATCH_COMMAND ${LIBHEIF_PATCH_CMD}
          PREFIX ${LIBHEIF_PREFIX_DIR}

@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 bool desktopEnvironmentNameAllowed(std::string_view name) {
     static constexpr std::string_view allowed[] = {
@@ -12,9 +12,9 @@ bool desktopEnvironmentNameAllowed(std::string_view name) {
         "WAYLAND_DISPLAY", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "PULSE_SERVER", "PULSE_COOKIE",
         "QT_QPA_PLATFORM", "QT_QPA_PLATFORMTHEME", "QT_SCALE_FACTOR",
         "QT_AUTO_SCREEN_SCALE_FACTOR", "QT_ENABLE_HIGHDPI_SCALING",
-        "HYPRCAPTURE_TIMING", "HYPRCAPTURE_LOCK_GENERATION", "HYPRLAND_INSTANCE_SIGNATURE",
+        "PLASMASHOT_TIMING", "PLASMASHOT_LOCK_GENERATION", "HYPRLAND_INSTANCE_SIGNATURE",
     };
     return std::find(std::begin(allowed), std::end(allowed), name) != std::end(allowed) || name.starts_with("LC_");
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

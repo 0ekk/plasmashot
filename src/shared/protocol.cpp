@@ -11,7 +11,7 @@
 #include <sstream>
 #include <utility>
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 
 using Json = nlohmann::ordered_json;
@@ -652,4 +652,4 @@ std::optional<RecordingRequest> decodeRecordingRequestJson(const std::string& js
     return request;
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

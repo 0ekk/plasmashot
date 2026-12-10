@@ -9,7 +9,7 @@
 #include <unicode/utext.h>
 #include <unicode/utf8.h>
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 double length(OcrPoint a, OcrPoint b) { return std::hypot(a.x-b.x, a.y-b.y); }
 double cross(OcrPoint a, OcrPoint b, OcrPoint c) {
@@ -295,4 +295,4 @@ void refineOcrWordBoxes(OcrImageView image,OcrResponse& response) {
     std::size_t alignmentBudget=8*1024*1024;
     for (auto& line : response.results) refineLine(image,line,budget,alignmentBudget);
 }
-} // namespace hyprcapture
+} // namespace plasmashot

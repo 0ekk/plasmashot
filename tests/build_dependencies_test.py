@@ -5,14 +5,14 @@ import subprocess
 import tempfile
 
 repo = pathlib.Path(__file__).resolve().parents[1]
-with tempfile.TemporaryDirectory(prefix="hyprcapture-dependencies-") as folder:
+with tempfile.TemporaryDirectory(prefix="plasmashot-dependencies-") as folder:
     root = pathlib.Path(folder)
     modules = root / "modules"
     modules.mkdir()
     (modules / "FindPkgConfig.cmake").write_text("""
 set(PkgConfig_FOUND TRUE)
 macro(pkg_check_modules prefix)
-  if(NOT HYPRCAPTURE_BUILD_HYPRLAND AND ("${prefix}" STREQUAL "HYPR_DEPS" OR "${prefix}" STREQUAL "LUA"))
+  if(NOT PLASMASHOT_BUILD_HYPRLAND AND ("${prefix}" STREQUAL "HYPR_DEPS" OR "${prefix}" STREQUAL "LUA"))
     message(FATAL_ERROR "Plasma-only configuration probed ${prefix}")
   endif()
   set(${prefix}_FOUND TRUE)
@@ -39,16 +39,16 @@ endforeach()
     (root / "CMakeLists.txt").write_text(f"""
 cmake_minimum_required(VERSION 3.19)
 project(dependency-diagnostics NONE)
-option(HYPRCAPTURE_BUILD_HYPRLAND "Build Hyprland integration" ON)
+option(PLASMASHOT_BUILD_HYPRLAND "Build Hyprland integration" ON)
 list(PREPEND CMAKE_MODULE_PATH "{modules.as_posix()}")
 include("{(repo / 'cmake/Dependencies.cmake').as_posix()}")
-if(HYPRCAPTURE_BUILD_HYPRLAND AND (NOT TARGET PkgConfig::PULSE OR NOT TARGET PkgConfig::FFTW OR
+if(PLASMASHOT_BUILD_HYPRLAND AND (NOT TARGET PkgConfig::PULSE OR NOT TARGET PkgConfig::FFTW OR
    NOT HYPR_DEPS_INCLUDE_DIRS STREQUAL "fixture-include"))
   message(FATAL_ERROR "Dependency results were lost outside the checker")
 endif()
 """)
-    use_system_opencv = "-DHYPRCAPTURE_USE_SYSTEM_OPENCV=ON"
-    plasma_only = ["-DHYPRCAPTURE_BUILD_HYPRLAND=OFF", "-DHYPRCAPTURE_BUILD_PLASMA=ON"]
+    use_system_opencv = "-DPLASMASHOT_USE_SYSTEM_OPENCV=ON"
+    plasma_only = ["-DPLASMASHOT_BUILD_HYPRLAND=OFF", "-DPLASMASHOT_BUILD_PLASMA=ON"]
     cases = [
         (plasma_only, []),
         ([*plasma_only, use_system_opencv, "-DCMAKE_DISABLE_FIND_PACKAGE_OpenCV=TRUE"],
@@ -73,8 +73,8 @@ endif()
         output = result.stdout + result.stderr
         if expected:
             assert result.returncode != 0, output
-            assert "HyprCapture: missing required build dependencies:" in output, output
-            assert ("hyprpm update -v" in output) == ("-DHYPRCAPTURE_BUILD_HYPRLAND=OFF" not in options), output
+            assert "PlasmaShot: missing required build dependencies:" in output, output
+            assert ("hyprpm update -v" in output) == ("-DPLASMASHOT_BUILD_HYPRLAND=OFF" not in options), output
             for value in expected:
                 assert value in output, output
         else:
@@ -92,7 +92,7 @@ include("{(repo / 'cmake/PlasmaKWin.cmake').as_posix()}")
         assert (result.returncode == 0) == accepted, result.stdout + result.stderr
         if not accepted:
             assert f"Unreviewed KWin SDK: {version}" in result.stderr, result.stderr
-metadata = (repo / "packaging/hyprcapture-plasma/.SRCINFO").read_text()
+metadata = (repo / "packaging/plasmashot/.SRCINFO").read_text()
 runtime_deps = re.findall(r"^\s*depends\s*=\s*(\S+)", metadata, re.MULTILINE)
 assert [d for d in runtime_deps if re.split(r"[<>=]", d)[0] == "kwin"] == ["kwin"], runtime_deps
 assert {"ffmpeg", "libpulse"}.issubset(runtime_deps), runtime_deps
