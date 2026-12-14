@@ -43,7 +43,7 @@ The effect then uses private KWin interfaces that nobody has checked for that ve
 ## Publish a release on the AUR
 
 1. Raise `pkgver` (and the other version strings), reset `pkgrel=1`, test, commit and push `master`.
-2. Create and push a signed tag: `git tag -s v$pkgver`, then `git push origin v$pkgver`.
+2. Create and push a signed tag: `git tag -s v$pkgver`, then `git push origin v$pkgver`. Publish its release notes with `gh release create v$pkgver --verify-tag --title "PlasmaShot $pkgver" --notes-file NOTES.md`.
 3. In an empty directory, run `updpkgsums` on a copy of the PKGBUILD so it downloads the tag archive, and copy the new checksum into this PKGBUILD.
 4. Regenerate `.SRCINFO` with `makepkg --printsrcinfo > .SRCINFO`, then commit and push both files.
 5. Copy `PKGBUILD` and `.SRCINFO` into a clone of `ssh://aur@aur.archlinux.org/plasmashot.git`, commit and push its `master` branch.
