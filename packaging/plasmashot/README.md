@@ -1,6 +1,6 @@
 # Plasma Wayland package
 
-Run these commands on Arch Linux with `base-devel` installed. The effect uses private KWin interfaces; build it against a reviewed SDK (6.8.3 or 6.8.4). A binary built for one cannot be loaded by the other.
+The same PKGBUILD is published as [`plasmashot` on the AUR](https://aur.archlinux.org/packages/plasmashot). To build it from this checkout, run these commands on Arch Linux with `base-devel` installed. The effect uses private KWin interfaces; build it against a reviewed SDK (6.8.3 or 6.8.4). A binary built for one cannot be loaded by the other.
 
 ```sh
 cd packaging/plasmashot
@@ -29,6 +29,16 @@ Starting with `0.7.0-6`, the Arch runtime dependency is `kwin`, without a versio
 If a future KWin version arrives before PlasmaShot supports it, the system can still upgrade. KWin checks the exact plugin interface ID before loading the effect. Capture stays unavailable until a matching, reviewed build is installed; the application does not switch to an unguarded screenshot backend. There is no privilege-requiring build hook or automatic change to desktop settings.
 
 ### Load an update without signing out
+
+## Publish a release on the AUR
+
+1. Raise `pkgver` (and the other version strings), reset `pkgrel=1`, test, commit and push `master`.
+2. Create and push a signed tag: `git tag -s v$pkgver`, then `git push origin v$pkgver`.
+3. In an empty directory, run `updpkgsums` on a copy of the PKGBUILD so it downloads the tag archive, and copy the new checksum into this PKGBUILD.
+4. Regenerate `.SRCINFO` with `makepkg --printsrcinfo > .SRCINFO`, then commit and push both files.
+5. Copy `PKGBUILD` and `.SRCINFO` into a clone of `ssh://aur@aur.archlinux.org/plasmashot.git`, commit and push its `master` branch.
+
+For a packaging-only fix, raise `pkgrel` and skip the tag.
 
 Release `0.8.0-1` is the first release built from a GitHub tag. Its code is the same as `0.7.0-47`; only the version changes. The KWin effect's code is unchanged from `0.7.0-42`: finish or cancel any open capture and install the package.
 
