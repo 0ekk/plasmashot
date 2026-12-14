@@ -1,0 +1,32 @@
+# AUR release
+
+## Request
+
+On 2026-12-14 the user asked to publish the Plasma package on the Arch User Repository (AUR). The user chose these options:
+
+- Version **0.8.0**, tagged as `v0.8.0`.
+- Only the stable `plasmashot` package, without a `plasmashot-git` package.
+- The Git commit identity (name and email) as the PKGBUILD maintainer line.
+
+The user had no AUR account yet.
+
+## Decisions
+
+- **Version 0.8.0, pkgrel 1:** every local build so far was `0.7.0-N`, and source changes were released by raising `pkgrel`. Arch reserves `pkgrel` for packaging changes, and the AUR source must be an immutable upstream release. 0.8.0 is the first tagged PlasmaShot release. It sorts above the installed `0.7.0-47`, so `pacman` treats the change as an upgrade. The CMake project, the Hyprland plugin metadata, `manifest.json` and `nix/package.nix` carry the same version, because the tag covers the whole repository.
+- **Source from the tag:** the first source entry is `$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz`. GitHub names the archive's top directory `plasmashot-$pkgver`, which `prepare` and `build` already use. The archive holds the whole repository. The build still selects only the Plasma edition (`PLASMASHOT_BUILD_HYPRLAND=OFF`). The checksum of a tag archive cannot be committed in the tagged commit itself, so a commit after the tag records it. The AUR receives that PKGBUILD and its `.SRCINFO`.
+- **Building a checkout:** `source-archive.sh` still packages the checkout under the same file name. `makepkg` prefers an existing file over the download, so a local build records its own checksum with `updpkgsums`, and that checksum is not committed. The script now reads `pkgver` from the PKGBUILD instead of hard-coding the archive name.
+- **Licenses:** the package statically includes OpenCV and libultrahdr (Apache-2.0), libheif (LGPL-3.0-or-later) and Material Symbols icons (Apache-2.0), so `license` lists `GPL-3.0-only`, `Apache-2.0` and `LGPL-3.0-or-later`. The license texts were already installed.
+- **No `-git` package:** each AUR release is a tested tag.
+- **KWin versions:** the effect builds only against reviewed KWin SDKs (currently 6.8.3 and 6.8.4; Arch `extra` has 6.8.4). When Arch moves to a newer KWin, the AUR build fails until a release adds that SDK. This follows the existing policy of not pinning `kwin` for users.
+- **Account:** publishing needs the user's own AUR account and SSH key. Registration and key upload happen in the AUR web interface. The push uses a dedicated key configured for `aur.archlinux.org` in `~/.ssh/config`.
+
+## Impact
+
+- `packaging/plasmashot/PKGBUILD`: maintainer line, `pkgver=0.8.0`, `pkgrel=1`, license list and download source. `.SRCINFO` is regenerated.
+- `packaging/plasmashot/source-archive.sh` takes the version from the PKGBUILD.
+- `packaging/plasmashot/README.md` describes building the tagged release and building a checkout.
+- Version strings in `CMakeLists.txt`, `src/plugin/main.cpp`, `manifest.json` and `nix/package.nix` become 0.8.0.
+- No GitHub Release or changelog site entry is created; the changelog site still describes Hyprland releases.
+
+## Implementation record
+

@@ -1,11 +1,12 @@
-# Maintainer: PlasmaShot contributors
+# Maintainer: Paul Klein <paulddq@gmail.com>
 pkgname=plasmashot
-pkgver=0.7.0
-pkgrel=47
+pkgver=0.8.0
+pkgrel=1
 pkgdesc='Capture and record windows, regions and displays on Plasma Wayland with HDR screenshot export'
 arch=('x86_64')
 url='https://github.com/0ekk/plasmashot'
-license=('GPL-3.0-only')
+# The package bundles OpenCV and libultrahdr (Apache-2.0), libheif (LGPL) and Material Symbols (Apache-2.0).
+license=('GPL-3.0-only' 'Apache-2.0' 'LGPL-3.0-or-later')
 # The result thumbnail launches xdg-open for files and as a file-manager fallback.
 depends=('kwin' 'qt6-base' 'qt6-svg' 'layer-shell-qt' 'kcoreaddons' 'glib2' 'xdg-utils'
          'libepoxy' 'wayland' 'libdrm' 'mesa' 'libglvnd' 'glibc' 'libgcc' 'libstdc++'
@@ -22,12 +23,12 @@ options=('!lto')
 _uhdr=e5f5a022fe96fc4dc2ee35c19f733a50df807abe
 _heif=4a3f74bc593ebfc29becc1ed5dd0a61cc66d40e1
 _opencv=5.1.0
-source=("plasmashot-$pkgver.tar.gz"
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
         "libultrahdr-$_uhdr.tar.gz::https://codeload.github.com/google/libultrahdr/tar.gz/$_uhdr"
         "libheif-$_heif.tar.gz::https://codeload.github.com/strukturag/libheif/tar.gz/$_heif"
         "opencv-$_opencv.tar.gz::https://codeload.github.com/opencv/opencv/tar.gz/refs/tags/$_opencv")
 noextract=("libheif-$_heif.tar.gz")
-sha256sums=('16974d5b6597ad3aca5e1ac751276ff0e6441bd9069147b5df813b2c22d4081e'
+sha256sums=('83c810964ee1750ddddb2947b1968552059bcf00e88a38d97aa862a4799241fe'
             '5a7b6347a4a32c6936b81392cd6394250649380202f86c8214042aa645cc385c'
             'b497316d557b8a5683066b446dc0df500a6d19da36ecf03753f40f22ac4c05d3'
             '638c1dae7e37e45afea21aa217dc667ad7cf57acc66cdf652c074f1e0e5ad6d2')
