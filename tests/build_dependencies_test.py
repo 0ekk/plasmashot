@@ -1,4 +1,5 @@
 """Configure a tiny project to exercise missing-dependency diagnostics offline."""
+import os
 import pathlib
 import re
 import subprocess
@@ -79,21 +80,26 @@ endif()
                 assert value in output, output
         else:
             assert result.returncode == 0, output
-    # The distribution may update KWin independently. Only reviewed SDKs may build a native effect.
+    # The distribution may update KWin independently. Only reviewed SDKs build a native effect unless the builder opts in.
     (root / "CMakeLists.txt").write_text(f'''cmake_minimum_required(VERSION 3.25)
 project(kwin-abi NONE)
 include("{(repo / 'cmake/PlasmaKWin.cmake').as_posix()}")
 ''')
     (modules / "KWinConfig.cmake").write_text("set(KWin_FOUND TRUE)\n")
-    for version, accepted in (("6.8.3", True), ("6.8.4", True), ("6.8.5", False), ("6.9.0", False)):
+    plain_env = {k: v for k, v in os.environ.items() if k != "PLASMASHOT_ALLOW_UNREVIEWED_KWIN"}
+    cases = [("6.8.3", None, True), ("6.8.4", None, True), ("6.8.5", None, False), ("6.9.0", None, False),
+             ("6.8.5", "yes", False), ("6.8.5", "1", True), ("6.9.0", "1", True), ("6.8.4", "1", True)]
+    for index, (version, allow, accepted) in enumerate(cases):
         (modules / "KWinConfigVersion.cmake").write_text(f'set(PACKAGE_VERSION "{version}")\n')
-        result = subprocess.run(["cmake", "-S", str(root), "-B", str(root / f"kwin-{version}"),
-                                 f"-DKWin_DIR={modules}"], capture_output=True, text=True, timeout=30, check=False)
+        env = plain_env if allow is None else {**plain_env, "PLASMASHOT_ALLOW_UNREVIEWED_KWIN": allow}
+        result = subprocess.run(["cmake", "-S", str(root), "-B", str(root / f"kwin-{index}"),
+                                 f"-DKWin_DIR={modules}"], capture_output=True, text=True, timeout=30, check=False, env=env)
         assert (result.returncode == 0) == accepted, result.stdout + result.stderr
-        if not accepted:
-            assert f"Unreviewed KWin SDK: {version}" in result.stderr, result.stderr
+        unreviewed = version not in ("6.8.3", "6.8.4")
+        assert (f"Unreviewed KWin SDK: {version}" in result.stderr) == (unreviewed and not accepted), result.stderr
+        assert (f"unreviewed KWin SDK {version}" in result.stderr) == (unreviewed and accepted), result.stderr
 metadata = (repo / "packaging/plasmashot/.SRCINFO").read_text()
 runtime_deps = re.findall(r"^\s*depends\s*=\s*(\S+)", metadata, re.MULTILINE)
 assert [d for d in runtime_deps if re.split(r"[<>=]", d)[0] == "kwin"] == ["kwin"], runtime_deps
 assert {"ffmpeg", "libpulse"}.issubset(runtime_deps), runtime_deps
-print("PASS: dependency diagnostics, reviewed KWin SDKs and Arch runtime dependencies")
+print("PASS: dependency diagnostics, reviewed KWin SDKs, the unreviewed-SDK opt-in and Arch runtime dependencies")
