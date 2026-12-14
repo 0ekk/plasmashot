@@ -778,7 +778,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         .name = "PlasmaShot",
         .description = "Hyprland-only screenshot overlay",
         .author = "wilf",
-        .version = "0.8.0",
+        .version = "0.8.1",
     };
 }
 

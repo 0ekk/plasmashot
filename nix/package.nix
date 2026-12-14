@@ -41,7 +41,7 @@ let
   '';
 in hyprlandPlugins.mkHyprlandPlugin {
   pluginName = "plasmashot";
-  version = "0.8.0";
+  version = "0.8.1";
   inherit src;
 
   nativeBuildInputs = [

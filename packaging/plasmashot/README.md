@@ -30,6 +30,16 @@ If a future KWin version arrives before PlasmaShot supports it, the system can s
 
 ### Load an update without signing out
 
+## Build for an unreviewed KWin
+
+When Arch ships a KWin version that no PlasmaShot release has reviewed yet, the build stops with `Unreviewed KWin SDK`. To build anyway at your own risk, run this in a clone of the AUR repository or in this directory:
+
+```sh
+PLASMASHOT_ALLOW_UNREVIEWED_KWIN=1 makepkg --cleanbuild -si
+```
+
+The effect then uses private KWin interfaces that nobody has checked for that version. Capture can fail, show windows that should be excluded, or crash KWin. Replace the package with a release that lists your KWin version once one exists. A binary built this way still loads only into the exact KWin version it was built against.
+
 ## Publish a release on the AUR
 
 1. Raise `pkgver` (and the other version strings), reset `pkgrel=1`, test, commit and push `master`.
@@ -39,6 +49,8 @@ If a future KWin version arrives before PlasmaShot supports it, the system can s
 5. Copy `PKGBUILD` and `.SRCINFO` into a clone of `ssh://aur@aur.archlinux.org/plasmashot.git`, commit and push its `master` branch.
 
 For a packaging-only fix, raise `pkgrel` and skip the tag.
+
+Release `0.8.1-1` lets you [build against an unreviewed KWin](#build-for-an-unreviewed-kwin) at your own risk. The editor and effect code is unchanged from `0.8.0-1`; the upgrade reloads the effect as usual.
 
 Release `0.8.0-1` is the first release built from a GitHub tag. Its code is the same as `0.7.0-47`; only the version changes. The KWin effect's code is unchanged from `0.7.0-42`: finish or cancel any open capture and install the package.
 
