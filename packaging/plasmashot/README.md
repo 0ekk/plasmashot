@@ -1,15 +1,24 @@
 # Plasma Wayland package
 
-Run these commands from the repository root on Arch Linux with `base-devel` and Git installed. The effect uses private KWin interfaces; build it against a reviewed SDK (6.8.3 or 6.8.4). A binary built for one cannot be loaded by the other.
+Run these commands on Arch Linux with `base-devel` installed. The effect uses private KWin interfaces; build it against a reviewed SDK (6.8.3 or 6.8.4). A binary built for one cannot be loaded by the other.
+
+```sh
+cd packaging/plasmashot
+makepkg --cleanbuild -s
+```
+
+`makepkg` downloads the tagged release source from GitHub and verifies the recorded SHA-256 for it, the two pinned codec archives and the OpenCV source used for scrolling screenshots before building. Once the archives are cached, the build works offline.
+
+To build this checkout instead, including unreleased changes and new source files:
 
 ```sh
 cd packaging/plasmashot
 bash source-archive.sh
-makepkg --verifysource
+updpkgsums
 makepkg --cleanbuild -s
 ```
 
-The first command in this directory creates `plasmashot-0.7.0.tar.gz` from the build inputs in this checkout, including new source files. It normalizes file order, timestamps and ownership. `makepkg` verifies the recorded SHA-256 for the project, the two pinned codec archives and the OpenCV source used for scrolling screenshots before building. Once the archives are cached, the build works offline. A modified checkout produces a different project checksum. Package maintainers should review the code changes before updating that checksum and regenerating `.SRCINFO` with `makepkg --printsrcinfo`.
+`source-archive.sh` writes `plasmashot-$pkgver.tar.gz` from the build inputs in this checkout. It normalizes file order, timestamps and ownership. `makepkg` uses that file instead of downloading the tag, so `updpkgsums` (from `pacman-contrib`) must first record its checksum. Do not commit that checksum: the PKGBUILD's checksum belongs to the tagged release. Package maintainers regenerate `.SRCINFO` with `makepkg --printsrcinfo` after updating the PKGBUILD.
 
 Install the resulting `plasmashot` package with `pacman -U`. Launch PlasmaShot from the applications menu or with **Alt+Shift+A**. Change its global shortcuts under **PlasmaShot** in KDE System Settings → Keyboard → Shortcuts, and the editor's keys with **Configure Shortcuts…** in its right-click menu in the application launcher.
 
@@ -20,6 +29,8 @@ Starting with `0.7.0-6`, the Arch runtime dependency is `kwin`, without a versio
 If a future KWin version arrives before PlasmaShot supports it, the system can still upgrade. KWin checks the exact plugin interface ID before loading the effect. Capture stays unavailable until a matching, reviewed build is installed; the application does not switch to an unguarded screenshot backend. There is no privilege-requiring build hook or automatic change to desktop settings.
 
 ### Load an update without signing out
+
+Release `0.8.0-1` is the first release built from a GitHub tag. Its code is the same as `0.7.0-47`; only the version changes. The KWin effect's code is unchanged from `0.7.0-42`: finish or cancel any open capture and install the package.
 
 Release `0.7.0-47` adds a window for the editor's keys. Open it with **More → Shortcuts** in the editor, where it opens inside the preview and keeps the capture, with **Configure Shortcuts…** in PlasmaShot's right-click menu in the application launcher, or with `plasmashot --shortcuts`. Its **Global Shortcuts…** button opens PlasmaShot's page in System Settings. The KWin effect's code is unchanged from `-42`: finish or cancel any open capture and install the package.
 
