@@ -30,3 +30,8 @@ The user had no AUR account yet.
 
 ## Implementation record
 
+- **Before tagging (local archive):** KWin 6.8.3 compatibility 69/69 (135.61 sec), KWin 6.8.4 release suite 102/102 (178.47 sec), namcap reports only the known `xdg-utils` warning, and all 92 Hyprland outcomes match 0.7.0-44.
+- **Tag:** `v0.8.0` is a GPG-signed tag on the merge commit in `master`. GitHub's archive of the tag has SHA-256 `a224d9b71310832961ec089166300f6f823e9f54b730548929de77b8e59dfb9e`. Its 626 files include all 159 tested build inputs, byte for byte. In an empty directory, `makepkg --verifysource` downloaded all four sources and verified them.
+- **Package from the tag archive:** `makepkg --cleanbuild` from that archive, then the KWin 6.8.4 release suite: 102/102 (179.66 sec). namcap reports only `xdg-utils`. Package SHA-256 `7cf663dc7d75368e1a0e09151c4b70be84f6f016258b4a6e3f3c77cb54ae5ba7`.
+- **Host:** upgraded from 0.7.0-47 to 0.8.0-1 (25 files, 0 altered). The effect reloaded, `Start` answered, and Alt+Shift+A still belongs to PlasmaShot.
+- **Not tested:** a clean-chroot build (`devtools` is not installed), so missing `makedepends` would only show on a system without them.
