@@ -37,7 +37,8 @@ class LiveTextLayer final : public QWidget {
     bool available() const { return m_allowed && m_config.mode != "off"; }
     bool copyOnly() const;
     bool fallback() const;
-    QString tooltip() const;
+    // key is the editor shortcut shown after the label.
+    QString tooltip(const QString& key) const;
     void selectAll();
     void copySelection(bool all = false);
     // Copy, Copy text and Select all; the only mouse path that copies text.

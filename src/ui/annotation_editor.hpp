@@ -1,10 +1,15 @@
 #pragma once
 
+#include <QHash>
 #include <QImage>
+#include <QKeySequence>
+#include <QList>
 #include <QRect>
 #include <QRegion>
 #include <QWidget>
+#include <array>
 #include <memory>
+#include <span>
 #include <functional>
 #include <string_view>
 #include "ui/scroll_stitcher.hpp"
@@ -12,6 +17,7 @@
 #include "shared/config.hpp"
 
 class QPushButton;
+class QSettings;
 struct AnnotationSnapshot;
 struct HdrAnnotationPreview {
     QImage pixels;
@@ -26,6 +32,19 @@ class AnnotationEditor final : public QWidget {
 
   public:
     enum class OutputActions { BuiltIn, ProvidedByHost };
+    // An editor action, its default keys ("Z, Ctrl+Z") and its label: one or two catalog texts joined with " · ".
+    struct ShortcutAction {
+        const char* id;
+        const char* keys;
+        std::array<const char*, 2> label;
+    };
+    // The actions in settings order. [Shortcuts] in settingsPath() overrides their keys.
+    static std::span<const ShortcutAction> shortcutActions();
+    // The keys each action gets: configured actions claim keys before the defaults, and the first claim wins.
+    static QHash<QString, QList<QKeySequence>> loadShortcuts(const QSettings& settings);
+    // Esc, Enter and Return keep their fixed meaning and cannot be assigned.
+    static bool reservedShortcut(QKeyCombination key);
+    static QString settingsPath();
     explicit AnnotationEditor(QWidget* parent = nullptr);
     AnnotationEditor(OutputActions actions, QWidget* parent);
     ~AnnotationEditor() override;
@@ -55,7 +74,10 @@ class AnnotationEditor final : public QWidget {
     enum class Placement { Toolbar, Primary, MoreMenu };
     // The button shows only the named Material Symbol; its text becomes the hover label.
     // Add the host button before connecting its export handler so pending ink is finalized first.
-    void addOutputButton(QPushButton* button, Placement placement, std::string_view icon);
+    // shortcut names a [Shortcuts] action ("save" or "copy") whose keys press the button.
+    void addOutputButton(QPushButton* button, Placement placement, std::string_view icon, std::string_view shortcut = {});
+    // The first key of a [Shortcuts] action, for host tooltips; empty when unbound.
+    QString shortcutText(std::string_view action) const;
     bool hdrEnabled() const;
     void setRegionResizeBounds(const QRect& bounds);
     void replaceCaptureImage(const QImage& image, const QRect& displayRect);

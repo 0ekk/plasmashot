@@ -545,7 +545,10 @@ class AnnotationEditorTest final : public QObject {
         const auto upscaledBitmap = icon.pixmap(QSize(24, 24), 1.0).toImage().scaled(48, 48, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         QVERIFY(highResolution != upscaledBitmap);
     }
-    void init() { defaults(); }
+    void init() {
+        QTest::failOnWarning(QRegularExpression("^Missing icon "));
+        defaults();
+    }
 
     void transparentExportAndNativeCoordinates() {
         AnnotationEditor editor;
@@ -1366,6 +1369,73 @@ class AnnotationEditorTest final : public QObject {
         selectTool(restored, 5);
         drag(restored, QPoint(20, 30), QPoint(100, 70));
         QCOMPARE(restored.resultImage().pixelColor(60, 50), QColor("#4d94ff"));
+    }
+
+    void configuredShortcutsReplaceDefaults() {
+        {
+            QSettings settings(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/plasmashot/editor.ini", QSettings::IniFormat);
+            settings.setValue("Shortcuts/rectangle", "D");
+            settings.setValue("Shortcuts/undo", QString());
+            settings.setValue("Shortcuts/redo", QStringList{"Ctrl+Shift+Z", "Bogus+Key"});
+            settings.setValue("Shortcuts/color", "Shift+Q");
+        }
+        QTest::ignoreMessage(QtWarningMsg, "Editor shortcut redo: ignoring invalid key \"Bogus+Key\"");
+        QTest::ignoreMessage(QtWarningMsg, "Editor shortcut pen: \"D\" is already in use");
+        AnnotationEditor editor;
+        initialize(editor, image());
+        auto* canvas = editor.findChild<QWidget*>("annotationCanvas");
+        auto* rectangle = editor.findChild<QToolButton*>("annotationTool1");
+        auto* pen = editor.findChild<QToolButton*>("annotationTool5");
+        canvas->setFocus();
+        QTest::keyClick(canvas, Qt::Key_D);
+        QVERIFY(rectangle->isChecked()); // The configured key wins over the pen default.
+        QVERIFY(rectangle->toolTip().endsWith(" (D)"));
+        QVERIFY(!pen->toolTip().contains('('));
+        QCOMPARE(pen->width(), 36);
+        drag(editor, QPoint(20, 30), QPoint(100, 70));
+        const QImage edited = editor.resultImage();
+        QVERIFY(edited != image());
+        canvas->setFocus();
+        QTest::keyClick(canvas, Qt::Key_Z);
+        QTest::keyClick(canvas, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(editor.resultImage(), edited); // Undo is unbound.
+        auto* undo = editor.findChild<QPushButton*>("annotationUndo");
+        QCOMPARE(undo->toolTip(), QString("Undo"));
+        undo->click();
+        QCOMPARE(editor.resultImage(), image());
+        canvas->setFocus();
+        QTest::keyClick(canvas, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(editor.resultImage(), edited);
+        QCOMPARE(editor.findChild<QPushButton*>("annotationRedo")->toolTip(), QString("Redo (Ctrl+Shift+Z)"));
+        auto* color = editor.findChild<QToolButton*>("annotationColorTrigger");
+        QVERIFY(color->toolTip().endsWith(" (Shift+Q)"));
+        QVERIFY(color->width() > 64); // The label grows to fit the key.
+    }
+
+    void hostButtonsFollowShortcutActions() {
+        {
+            QSettings settings(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/plasmashot/editor.ini", QSettings::IniFormat);
+            settings.setValue("Shortcuts/save", "none");
+        }
+        AnnotationEditor editor(AnnotationEditor::OutputActions::ProvidedByHost, nullptr);
+        initialize(editor, image());
+        auto* copy = new QPushButton("Copy");
+        auto* save = new QPushButton("Save");
+        editor.addOutputButton(save, AnnotationEditor::Placement::Toolbar, "save", "save");
+        editor.addOutputButton(copy, AnnotationEditor::Placement::Primary, "content_copy", "copy");
+        QSignalSpy copied(copy, &QPushButton::clicked), saved(save, &QPushButton::clicked);
+        QCOMPARE(copy->toolTip(), QString("Copy (Ctrl+C)"));
+        QCOMPARE(save->toolTip(), QString("Save"));
+        QCOMPARE(editor.shortcutText("copy"), QString("Ctrl+C"));
+        auto* canvas = editor.findChild<QWidget*>("annotationCanvas");
+        canvas->setFocus();
+        QTest::keyClick(canvas, Qt::Key_C, Qt::ControlModifier);
+        QTest::keyClick(canvas, Qt::Key_S, Qt::ControlModifier);
+        QCOMPARE(copied.count(), 1);
+        QCOMPARE(saved.count(), 0); // save=none unbinds Ctrl+S.
+        copy->setEnabled(false);
+        QTest::keyClick(canvas, Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(copied.count(), 1); // A disabled button ignores its key.
     }
 };
 

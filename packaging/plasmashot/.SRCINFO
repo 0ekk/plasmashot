@@ -1,7 +1,7 @@
 pkgbase = plasmashot
 	pkgdesc = Capture and record windows, regions and displays on Plasma Wayland with HDR screenshot export
 	pkgver = 0.7.0
-	pkgrel = 42
+	pkgrel = 47
 	url = https://github.com/0ekk/plasmashot
 	arch = x86_64
 	license = GPL-3.0-only
@@ -46,7 +46,7 @@ pkgbase = plasmashot
 	source = libultrahdr-e5f5a022fe96fc4dc2ee35c19f733a50df807abe.tar.gz::https://codeload.github.com/google/libultrahdr/tar.gz/e5f5a022fe96fc4dc2ee35c19f733a50df807abe
 	source = libheif-4a3f74bc593ebfc29becc1ed5dd0a61cc66d40e1.tar.gz::https://codeload.github.com/strukturag/libheif/tar.gz/4a3f74bc593ebfc29becc1ed5dd0a61cc66d40e1
 	source = opencv-5.1.0.tar.gz::https://codeload.github.com/opencv/opencv/tar.gz/refs/tags/5.1.0
-	sha256sums = dab244ac207ff4b38f93c41c6191f225bca2b4ed2b485afef18b3620810069b9
+	sha256sums = 16974d5b6597ad3aca5e1ac751276ff0e6441bd9069147b5df813b2c22d4081e
 	sha256sums = 5a7b6347a4a32c6936b81392cd6394250649380202f86c8214042aa645cc385c
 	sha256sums = b497316d557b8a5683066b446dc0df500a6d19da36ecf03753f40f22ac4c05d3
 	sha256sums = 638c1dae7e37e45afea21aa217dc667ad7cf57acc66cdf652c074f1e0e5ad6d2

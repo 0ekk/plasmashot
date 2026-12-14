@@ -20,6 +20,8 @@ set_target_properties(plasmashot-plasma PROPERTIES OUTPUT_NAME plasmashot)
 install(TARGETS plasmashot-plasma RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT plasma)
 install(TARGETS plasmashot_effect LIBRARY DESTINATION "${QT6_INSTALL_PLUGINS}/kwin/effects/plugins" COMPONENT plasma)
 install(FILES org.plasmashot.Plasma.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications" COMPONENT plasma)
+# KDE registers the entry's X-KDE-Shortcuts as global shortcuts from this directory, as Spectacle does.
+install(FILES org.plasmashot.Plasma.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/kglobalaccel" COMPONENT plasma)
 install(FILES "${PROJECT_SOURCE_DIR}/LICENSE" DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/plasmashot" COMPONENT plasma)
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/resources/licenses/" DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/plasmashot" COMPONENT plasma)
 if(PLASMASHOT_OPENCV_LICENSE)

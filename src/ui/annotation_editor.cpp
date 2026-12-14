@@ -43,6 +43,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QShortcut>
+#include <QSet>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QToolButton>
@@ -1893,7 +1894,7 @@ void paintStripButton(QWidget* widget, const QString& hint, const QIcon& icon, b
     }
     if (!widget->isEnabled())
         painter.setOpacity(0.38);
-    const int labelWidth = hint.isEmpty() || widget->width() < 64 ? 0 : 25;
+    const int labelWidth = hint.isEmpty() || widget->width() < 64 ? 0 : widget->width() - 39;
     const int contentWidth = labelWidth + (labelWidth ? 2 : 0) + 22;
     const int left = (widget->width() - contentWidth) / 2;
     if (labelWidth) {
@@ -1915,12 +1916,34 @@ void paintStripButton(QWidget* widget, const QString& hint, const QIcon& icon, b
     }
 }
 
+int stripButtonWidth(const QString& hint) {
+    if (hint.isEmpty()) return 36;
+    QFont font = QApplication::font();
+    font.setPixelSize(14);
+    return 39 + std::max(25, QFontMetrics(font).horizontalAdvance(hint + ":") + 2);
+}
+
+// [Shortcuts] in editor.ini overrides these defaults; an empty value or "none" unbinds the action.
+// The first key is the one shown on the button and in its tooltip. Esc, Enter and Return stay fixed.
+// save and copy press the Save and Copy buttons when the editor has them; copy copies selected text first.
+constexpr AnnotationEditor::ShortcutAction kEditorShortcuts[] = {
+    {"select", "V", {"Select"}}, {"rectangle", "R", {"Rectangle"}}, {"ellipse", "E", {"Ellipse"}},
+    {"arrow", "A", {"Arrow"}}, {"pen", "D", {"Pen"}}, {"line", "W", {"Line"}}, {"highlighter", "H", {"Highlighter"}},
+    {"text", "T", {"Text"}}, {"number", "B", {"Number"}}, {"mosaic", "G", {"Mosaic"}},
+    {"rounded_rectangle", "Shift+R", {"Rounded", "Rectangle"}}, {"filled_ellipse", "Shift+E", {"Ellipse", "Filled"}},
+    {"curved_arrow", "Shift+A", {"Curved", "Arrow"}}, {"filled_rectangle", "Shift+D", {"Rectangle", "Filled"}},
+    {"spotlight", "Shift+B", {"Spotlight"}}, {"double_arrow", "Shift+W", {"Double curved"}}, {"color", "Q", {"Color"}},
+    {"live_text", "O", {"Live text"}}, {"undo", "Z, Ctrl+Z", {"Undo"}}, {"redo", "X, Ctrl+Shift+Z, Ctrl+Y", {"Redo"}},
+    {"pin", "P, Ctrl+P", {"Pin"}}, {"fit", "Ctrl+0", {"Fit"}}, {"save", "Ctrl+S", {"Save"}}, {"copy", "Ctrl+C", {"Copy"}},
+};
+
+
 class StripToolButton final : public QToolButton {
   public:
     StripToolButton(QString hint, QWidget* parent) : QToolButton(parent), hint(std::move(hint)) {
         setAttribute(Qt::WA_Hover);
         setCursor(Qt::ArrowCursor);
-        setFixedSize(this->hint.isEmpty() ? 36 : 64, 36);
+        setFixedSize(stripButtonWidth(this->hint), 36);
     }
     QString hint;
     bool dark = true;
@@ -1933,7 +1956,7 @@ class StripActionButton final : public QPushButton {
     StripActionButton(QString hint, QWidget* parent) : QPushButton(parent), hint(std::move(hint)) {
         setAttribute(Qt::WA_Hover);
         setCursor(Qt::ArrowCursor);
-        setFixedSize(this->hint.isEmpty() ? 36 : 64, 36);
+        setFixedSize(stripButtonWidth(this->hint), 36);
     }
     QString hint;
     bool dark = true;
@@ -2082,6 +2105,31 @@ struct AnnotationEditor::Impl {
     QRect captureGeometry;
     QRect clusterGeometry;
     QSettings* settings = nullptr;
+    QHash<QString, QList<QKeySequence>> keys;
+    QString keyText(std::string_view id) const {
+        const auto list = keys.value(QString::fromLatin1(id));
+        return list.isEmpty() ? QString() : list.first().toString(QKeySequence::NativeText);
+    }
+    void shortcut(const QList<QKeySequence>& sequences, std::function<void()> callback) {
+        auto* key = new QShortcut(owner);
+        key->setKeys(sequences);
+        key->setContext(Qt::WidgetWithChildrenShortcut);
+        QObject::connect(key, &QShortcut::activated, owner, [this, callback = std::move(callback)] {
+            // Color width and text dialogs must retain normal text entry.
+            if ((textPanel && textPanel->isVisible()) || QApplication::activeModalWidget() || qobject_cast<QSpinBox*>(QApplication::focusWidget()) || qobject_cast<QPlainTextEdit*>(QApplication::focusWidget()))
+                return;
+            callback();
+        });
+    }
+    void bind(std::string_view id, std::function<void()> callback) {
+        if (const auto list = keys.value(QString::fromLatin1(id)); !list.isEmpty()) shortcut(list, std::move(callback));
+    }
+    void bindButton(std::string_view id, QAbstractButton* button) {
+        bind(id, [this, target = QPointer<QAbstractButton>(button), copy = id == "copy"] {
+            if (copy && !liveText->selectedText().isEmpty()) liveText->copySelection();
+            else if (target && !target->isHidden() && target->isEnabled()) target->click();
+        });
+    }
     QPointer<QWidget> textPanel, textControls, textFonts, textPalette;
     std::function<void(bool)> finishText;
     void finishTextEditing(bool accept) {
@@ -2159,7 +2207,7 @@ struct AnnotationEditor::Impl {
             button->setIcon(toolIcon(displayed, variant, dark, canvas->color));
             button->setChecked(!liveText->isOn() && (group ? selectedGroup == id : canvas->tool == displayed));
             button->setAccessibleName(toolName(displayed));
-            button->setToolTip(toolName(displayed) + " (" + button->hint + ")");
+            button->setToolTip(button->hint.isEmpty() ? toolName(displayed) : toolName(displayed) + " (" + button->hint + ")");
         }
         for (auto& choice : choices) {
             choice.button->dark = dark;
@@ -2409,18 +2457,18 @@ struct AnnotationEditor::Impl {
             button->setAccessibleName(label);
             button->setToolTip(key.isEmpty() ? label : label + " (" + key + ")");
         };
-        ocr->setToolTip(liveText->tooltip());
-        ocr->setAccessibleName(liveText->tooltip());
-        actionLabel(color, owner->tr("Color"), "Q");
+        ocr->setToolTip(liveText->tooltip(keyText("live_text")));
+        ocr->setAccessibleName(liveText->tooltip(keyText("live_text")));
+        actionLabel(color, owner->tr("Color"), keyText("color"));
         actionLabel(customColor, owner->tr("Color"), {});
-        actionLabel(undo, owner->tr("Undo"), "Z");
-        actionLabel(redo, owner->tr("Redo"), "X");
-        actionLabel(save, owner->tr("Save"), {});
+        actionLabel(undo, owner->tr("Undo"), keyText("undo"));
+        actionLabel(redo, owner->tr("Redo"), keyText("redo"));
+        actionLabel(save, owner->tr("Save"), keyText("save"));
         actionLabel(confirm, owner->tr("Capture"), "Enter");
         actionLabel(cancel, owner->tr("Cancel"), "Esc");
-        actionLabel(pin, owner->tr("Pin"), "P");
+        actionLabel(pin, owner->tr("Pin"), keyText("pin"));
         actionLabel(clear, owner->tr("Clear"), {});
-        actionLabel(fit, owner->tr("Fit"), "Ctrl+0");
+        actionLabel(fit, owner->tr("Fit"), keyText("fit"));
         actionLabel(reselect, owner->tr("Reselect"), {});
         const auto moreActions = owner->tr("Fit") + " · " + owner->tr("Clear") + " · " + owner->tr("Reselect");
         actionLabel(more, compact ? owner->tr("More") : (pin->isEnabled() ? owner->tr("Pin") + " · " + moreActions : moreActions), {});
@@ -2448,7 +2496,8 @@ AnnotationEditor::AnnotationEditor(OutputActions actions, QWidget* parent) : QWi
     ui.canvas = new AnnotationCanvas(this, ui.compact);
     ui.liveText = new plasmashot::ui::LiveTextLayer(ui.canvas, ui.compact);
     if (ui.compact) ui.canvas->previewText = ui.liveText;
-    ui.settings = new QSettings(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/plasmashot/editor.ini", QSettings::IniFormat, this);
+    ui.settings = new QSettings(settingsPath(), QSettings::IniFormat, this);
+    ui.keys = loadShortcuts(*ui.settings);
     const QColor savedColor(ui.settings->value("color", "#ff5252").toString());
     if (savedColor.isValid())
         ui.canvas->color = savedColor;
@@ -2466,12 +2515,13 @@ AnnotationEditor::AnnotationEditor(OutputActions actions, QWidget* parent) : QWi
     ui.colorPanel->hide();
     ui.morePanel->hide();
 
-    ui.color = new StripToolButton("Q", ui.toolbar);
+    ui.color = new StripToolButton(ui.keyText("color"), ui.toolbar);
     ui.color->setObjectName("annotationColorTrigger");
     ui.strip.push_back(ui.color);
-    const std::vector<std::pair<int, QString>> mainTools = {{0, "V"}, {1, "R"}, {2, "E"}, {3, "A"}, {5, "D"}, {7, "T"}, {9, "G"}, {8, "B"}};
-    for (const auto& [id, key] : mainTools) {
-        auto* button = new StripToolButton(key, ui.toolbar);
+    const std::vector<std::pair<int, const char*>> mainTools = {{0, "select"}, {1, "rectangle"}, {2, "ellipse"}, {3, "arrow"},
+                                                                {5, "pen"}, {7, "text"}, {9, "mosaic"}, {8, "number"}};
+    for (const auto& [id, shortcut] : mainTools) {
+        auto* button = new StripToolButton(ui.keyText(shortcut), ui.toolbar);
         button->setObjectName(QString("annotationTool%1").arg(id));
         button->setCheckable(true);
         ui.toolButtons[id] = button;
@@ -2483,7 +2533,7 @@ AnnotationEditor::AnnotationEditor(OutputActions actions, QWidget* parent) : QWi
                 m_impl->activateTool(static_cast<Tool>(id), Variant::Outline);
         });
     }
-    ui.ocr = new StripToolButton("O", ui.toolbar);
+    ui.ocr = new StripToolButton(ui.keyText("live_text"), ui.toolbar);
     ui.ocr->setObjectName("annotationLiveText");
     ui.ocr->setCheckable(true);
     ui.ocr->hide();
@@ -2499,7 +2549,7 @@ AnnotationEditor::AnnotationEditor(OutputActions actions, QWidget* parent) : QWi
         ui.ocr->setVisible(ui.liveText->available());
         ui.ocr->setCheckable(!ui.liveText->copyOnly());
         ui.ocr->setChecked(!ui.liveText->copyOnly() && ui.liveText->isOn());
-        ui.ocr->setToolTip(ui.liveText->tooltip()); ui.ocr->setAccessibleName(ui.liveText->tooltip());
+        ui.ocr->setToolTip(ui.liveText->tooltip(ui.keyText("live_text"))); ui.ocr->setAccessibleName(ui.liveText->tooltip(ui.keyText("live_text")));
         ui.ocr->update(); ui.updateTools(); ui.positionToolbar();
         if (!ui.liveText->isOn() && (!ui.compact || wasOn)) ui.canvas->setFocus(Qt::ShortcutFocusReason);
     });
@@ -2513,8 +2563,8 @@ AnnotationEditor::AnnotationEditor(OutputActions actions, QWidget* parent) : QWi
         ui.strip.push_back(button);
         return button;
     };
-    ui.undo = action("Z", "annotationUndo");
-    ui.redo = action("X", "annotationRedo");
+    ui.undo = action(ui.keyText("undo"), "annotationUndo");
+    ui.redo = action(ui.keyText("redo"), "annotationRedo");
     ui.cancel = action({}, "annotationCancel");
     ui.save = action({}, "annotationSave");
     ui.confirm = action({}, "annotationConfirm");
@@ -2970,36 +3020,24 @@ AnnotationEditor::AnnotationEditor(OutputActions actions, QWidget* parent) : QWi
     connect(ui.pin, &QPushButton::clicked, this, [this] { m_impl->prepareOutput(); emit pinRequested(); });
     connect(ui.reselect, &QPushButton::clicked, this, [this] { m_impl->prepareOutput(); emit reselectRequested(); });
 
-    const auto shortcut = [this](const QKeySequence& sequence, std::function<void()> callback) {
-        auto* key = new QShortcut(sequence, this);
-        key->setContext(Qt::WidgetWithChildrenShortcut);
-        connect(key, &QShortcut::activated, this, [this, callback = std::move(callback)] {
-            // Color width and text dialogs must retain normal text entry.
-            if ((m_impl->textPanel && m_impl->textPanel->isVisible()) || QApplication::activeModalWidget() || qobject_cast<QSpinBox*>(QApplication::focusWidget()) || qobject_cast<QPlainTextEdit*>(QApplication::focusWidget()))
-                return;
-            callback();
-        });
-    };
-    shortcut(QKeySequence("O"), [this] { if (m_impl->liveText->available()) m_impl->ocr->click(); });
-    shortcut(QKeySequence::Undo, [this] { undo(); });
-    shortcut(QKeySequence("Ctrl+Shift+Z"), [this] { redo(); });
-    shortcut(QKeySequence("Ctrl+Y"), [this] { redo(); });
-    shortcut(QKeySequence("Ctrl+P"), [this] { m_impl->pin->click(); });
-    shortcut(QKeySequence("P"), [this] { m_impl->pin->click(); });
+    const auto shortcut = [&](const QList<QKeySequence>& keys, std::function<void()> callback) { ui.shortcut(keys, std::move(callback)); };
+    const auto bind = [&](const char* id, std::function<void()> callback) { ui.bind(id, std::move(callback)); };
+    bind("live_text", [this] { if (m_impl->liveText->available()) m_impl->ocr->click(); });
+    bind("undo", [this] { undo(); });
+    bind("redo", [this] { redo(); });
+    bind("pin", [this] { m_impl->pin->click(); });
     if (actions == OutputActions::BuiltIn) {
-        shortcut(QKeySequence(Qt::Key_Return), [this] { m_impl->confirm->click(); });
-        shortcut(QKeySequence(Qt::Key_Enter), [this] { m_impl->confirm->click(); });
+        shortcut({QKeySequence(Qt::Key_Return), QKeySequence(Qt::Key_Enter)}, [this] { m_impl->confirm->click(); });
+        ui.bindButton("save", ui.save);
     } else {
         for (auto* button : {ui.save, ui.confirm, ui.pin}) {
             button->hide();
             button->setEnabled(false);
         }
     }
-    shortcut(QKeySequence("Ctrl+0"), [this] { fitImage(); });
-    shortcut(QKeySequence("Q"), [this] { m_impl->toggleColor(); });
-    shortcut(QKeySequence("Z"), [this] { undo(); });
-    shortcut(QKeySequence("X"), [this] { redo(); });
-    shortcut(QKeySequence(Qt::Key_Escape), [this] {
+    bind("fit", [this] { fitImage(); });
+    bind("color", [this] { m_impl->toggleColor(); });
+    shortcut({QKeySequence(Qt::Key_Escape)}, [this] {
         if (m_impl->liveText->isOn()) m_impl->liveText->turnOff();
         else if (m_impl->variantPanel->isVisible() || m_impl->colorPanel->isVisible() || m_impl->morePanel->isVisible() ||
                  (m_impl->widthPanel && m_impl->widthPanel->isVisible()))
@@ -3007,23 +3045,23 @@ AnnotationEditor::AnnotationEditor(OutputActions actions, QWidget* parent) : QWi
         else
             m_impl->cancel->click();
     });
-    const auto toolShortcut = [&](const QString& key, Tool tool, Variant variant = Variant::Outline) {
-        shortcut(QKeySequence(key), [this, tool, variant] { m_impl->activateTool(tool, variant); });
+    const auto toolShortcut = [&](const char* id, Tool tool, Variant variant = Variant::Outline) {
+        bind(id, [this, tool, variant] { m_impl->activateTool(tool, variant); });
     };
-    toolShortcut("V", Tool::Select);
-    for (const auto& [key, group] : std::vector<std::pair<QString, int>>{{"R", 1}, {"E", 2}, {"A", 3}, {"D", 5}})
-        shortcut(QKeySequence(key), [this, group] { m_impl->activateGroup(group, false); });
-    toolShortcut("W", Tool::Line);
-    toolShortcut("H", Tool::Highlighter);
-    toolShortcut("T", Tool::Text);
-    toolShortcut("B", Tool::Number);
-    toolShortcut("G", Tool::Mosaic);
-    toolShortcut("Shift+R", Tool::Rectangle, Variant::Rounded);
-    toolShortcut("Shift+E", Tool::Ellipse, Variant::Filled);
-    toolShortcut("Shift+A", Tool::Arrow, Variant::Curved);
-    toolShortcut("Shift+D", Tool::Rectangle, Variant::Filled);
-    toolShortcut("Shift+B", Tool::Spotlight);
-    toolShortcut("Shift+W", Tool::Arrow, Variant::DoubleCurved);
+    toolShortcut("select", Tool::Select);
+    for (const auto& [id, group] : std::vector<std::pair<const char*, int>>{{"rectangle", 1}, {"ellipse", 2}, {"arrow", 3}, {"pen", 5}})
+        bind(id, [this, group] { m_impl->activateGroup(group, false); });
+    toolShortcut("line", Tool::Line);
+    toolShortcut("highlighter", Tool::Highlighter);
+    toolShortcut("text", Tool::Text);
+    toolShortcut("number", Tool::Number);
+    toolShortcut("mosaic", Tool::Mosaic);
+    toolShortcut("rounded_rectangle", Tool::Rectangle, Variant::Rounded);
+    toolShortcut("filled_ellipse", Tool::Ellipse, Variant::Filled);
+    toolShortcut("curved_arrow", Tool::Arrow, Variant::Curved);
+    toolShortcut("filled_rectangle", Tool::Rectangle, Variant::Filled);
+    toolShortcut("spotlight", Tool::Spotlight);
+    toolShortcut("double_arrow", Tool::Arrow, Variant::DoubleCurved);
     ui.retranslate();
     ui.applyTheme();
     ui.undo->setEnabled(false);
@@ -3138,9 +3176,51 @@ void AnnotationEditor::replaceFrozenCrop(const QImage& image, QPoint previousOri
 QRect AnnotationEditor::canvasGeometry() const { return m_impl->canvas->displayRect(); }
 QWidget* AnnotationEditor::toolbarWidget() const { return m_impl->toolbar; }
 QRect AnnotationEditor::toolbarGeometry() const { return m_impl->toolbar->geometry(); }
-void AnnotationEditor::addOutputButton(QPushButton* button, Placement placement, std::string_view icon) {
+std::span<const AnnotationEditor::ShortcutAction> AnnotationEditor::shortcutActions() { return kEditorShortcuts; }
+
+bool AnnotationEditor::reservedShortcut(QKeyCombination key) {
+    return key.keyboardModifiers() == Qt::NoModifier &&
+           (key.key() == Qt::Key_Escape || key.key() == Qt::Key_Return || key.key() == Qt::Key_Enter);
+}
+
+QString AnnotationEditor::settingsPath() {
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/plasmashot/editor.ini";
+}
+
+QHash<QString, QList<QKeySequence>> AnnotationEditor::loadShortcuts(const QSettings& settings) {
+    QHash<QString, QList<QKeySequence>> result;
+    QSet<int> taken;
+    // Configured actions claim their keys before the defaults do; the first claim on a key wins.
+    for (const bool configured : {true, false}) {
+        for (const auto& action : kEditorShortcuts) {
+            const QString name = QStringLiteral("Shortcuts/") + QLatin1String(action.id);
+            if (settings.contains(name) != configured) continue;
+            QList<QKeySequence> keys;
+            for (const auto& item : configured ? settings.value(name).toStringList() : QString::fromLatin1(action.keys).split(',')) {
+                const auto text = item.trimmed();
+                if (text.isEmpty() || text.compare(QLatin1String("none"), Qt::CaseInsensitive) == 0) continue;
+                const auto sequence = QKeySequence::fromString(text, QKeySequence::PortableText);
+                if (sequence.count() != 1 || sequence[0].key() == Qt::Key_unknown || !sequence[0].key())
+                    qWarning("Editor shortcut %s: ignoring invalid key \"%s\"", action.id, qUtf8Printable(text));
+                else if (reservedShortcut(sequence[0]) || taken.contains(sequence[0].toCombined()))
+                    qWarning("Editor shortcut %s: \"%s\" is already in use", action.id, qUtf8Printable(text));
+                else {
+                    taken.insert(sequence[0].toCombined());
+                    keys.push_back(sequence);
+                }
+            }
+            result.insert(QString::fromLatin1(action.id), keys);
+        }
+    }
+    return result;
+}
+
+QString AnnotationEditor::shortcutText(std::string_view action) const { return m_impl->keyText(action); }
+void AnnotationEditor::addOutputButton(QPushButton* button, Placement placement, std::string_view icon, std::string_view shortcut) {
     auto& ui = *m_impl;
     if (button->toolTip().isEmpty()) button->setToolTip(button->text());
+    if (const auto key = ui.keyText(shortcut); !shortcut.empty() && !key.isEmpty()) button->setToolTip(button->toolTip() + " (" + key + ")");
+    if (!shortcut.empty()) ui.bindButton(shortcut, button);
     if (button->accessibleName().isEmpty()) button->setAccessibleName(button->text());
     button->setText({});
     button->setFlat(true);

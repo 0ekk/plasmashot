@@ -80,8 +80,9 @@ bool LiveTextLayer::fallback() const {
     return (m_config.mode == "text_layer" || m_config.mode == "both") && m_config.engine == "command" && m_config.output == "text";
 }
 bool LiveTextLayer::copyOnly() const { return m_config.mode == "capture" || fallback(); }
-QString LiveTextLayer::tooltip() const {
-    return fallback() ? uiText("Copy all text (engine has no text positions)") : uiText("Live text (O)");
+QString LiveTextLayer::tooltip(const QString& key) const {
+    if (fallback()) return uiText("Copy all text (engine has no text positions)");
+    return key.isEmpty() ? uiText("Live text") : uiText("Live text") + " (" + key + ")";
 }
 void LiveTextLayer::configure(const OcrConfig& config, NotificationBackend backend, bool allowed) {
     const bool changed = configKey(config) != configKey(m_config);

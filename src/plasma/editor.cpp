@@ -1,5 +1,6 @@
 #include "editor.hpp"
 #include "editor_hdr_preview.hpp"
+#include "shortcut_settings.hpp"
 #include "record_controls.hpp"
 #include "media_encoder.hpp"
 #include "shared/ocr_engine.hpp"
@@ -374,7 +375,7 @@ struct EditorSession::Impl {
         void syncPresentation() {
             const bool wasReady = nativeReady;
             const bool wantHdr = !session.scriptShot() && frame.hdrOutput && (page ? heicSelected : session.defaults.screenshotFormat != "png");
-            if (!wantHdr || chooser || scrollPanel || recordControls || session.closed) {
+            if (!wantHdr || panelDialog || scrollPanel || recordControls || session.closed) {
                 nativeReady = preview.present({}, 0, {}, {});
             } else if (adjustment && adjustmentCanvas) {
                 const auto dest = QRect(adjustmentCanvas->mapTo(this, QPoint{}), adjustmentCanvas->size());
@@ -477,7 +478,7 @@ struct EditorSession::Impl {
         void mousePressEvent(QMouseEvent *event) override {
             if (event->button() != Qt::LeftButton || session.closed || adjustment) return;
             if (page) {
-                if (editor->isEnabled() && !chooser) panelGrab = event->position();
+                if (editor->isEnabled() && !panelDialog) panelGrab = event->position();
                 return;
             }
             if (session.selected || (session.scriptShot() && session.pickerMode == CaptureMode::Fullscreen)) return;
@@ -607,7 +608,7 @@ struct EditorSession::Impl {
             QWidget::resizeEvent(event);
             if (pickerBar) pickerBar->move(qMax(0, (width() - pickerBar->width()) / 2), 6);
             if (page) page->setGeometry(rect());
-            if (chooser) chooser->setGeometry(rect());
+            if (panelDialog) panelDialog->setGeometry(rect());
             if (scrollPanel) scrollPanel->setGeometry(rect());
             if (recordControls) recordControls->setGeometry(rect());
             if (adjustment) adjustment->setGeometry(rect());
@@ -1020,11 +1021,12 @@ struct EditorSession::Impl {
             connect(editor, &AnnotationEditor::pinRequested, this, [this] { submit(EditorAction::Pin, {}, false); });
             connect(editor, &AnnotationEditor::captureRectChangeRequested, this, &Window::finishAdjustment);
             using Placement = AnnotationEditor::Placement;
-            const auto button = [&](const QString &label, const char *name, Placement placement, std::string_view icon, auto callback) {
+            const auto button = [&](const QString &label, const char *name, Placement placement, std::string_view icon, auto callback,
+                                    std::string_view shortcut = {}) {
                 auto *b = new QPushButton(label, page);
                 b->setObjectName(QString::fromLatin1(name));
                 b->setAccessibleName(label);
-                editor->addOutputButton(b, placement, icon);
+                editor->addOutputButton(b, placement, icon, shortcut);
                 connect(b, &QPushButton::clicked, this, callback);
                 return b;
             };
@@ -1035,12 +1037,13 @@ struct EditorSession::Impl {
                 return;
             }
             // The editor's Pin precedes these; Copy, the most frequent action, ends the toolbar.
-            auto *save = button(tr("Save"), "plasmaSave", Placement::Toolbar, "save", [this] { saveDefault(false); });
-            auto *copy = button(tr("Copy"), "plasmaCopy", Placement::Primary, "content_copy", [this] { submit(EditorAction::Copy, {}, false); });
+            auto *save = button(tr("Save"), "plasmaSave", Placement::Toolbar, "save", [this] { saveDefault(false); }, "save");
+            auto *copy = button(tr("Copy"), "plasmaCopy", Placement::Primary, "content_copy", [this] { submit(EditorAction::Copy, {}, false); }, "copy");
             const auto updateCopyFormat = [this, copy] {
                 const bool heic = session.hdrOutputSupported && heicSelected && !hdrCrop.isNull() &&
                                   session.defaults.hdrClipboardFormat == "heic";
-                copy->setToolTip(heic ? tr("Copy as HDR HEIC") : tr("Copy as SDR PNG"));
+                const auto key = editor->shortcutText("copy");
+                copy->setToolTip((heic ? tr("Copy as HDR HEIC") : tr("Copy as SDR PNG")) + (key.isEmpty() ? QString() : " (" + key + ")"));
             };
             if (format) connect(format, &QComboBox::currentIndexChanged, copy, [this, format, updateCopyFormat] {
                 heicSelected = format->currentData().toBool();
@@ -1065,6 +1068,7 @@ struct EditorSession::Impl {
                 finish = button(tr("Finish"), "plasmaFinish", Placement::MoreMenu, "done_all", [this] { finishConfigured(); });
                 finish->setToolTip(tr("Apply the configured output actions (Enter)"));
             }
+            button(tr("Shortcuts"), "plasmaShortcuts", Placement::MoreMenu, "keyboard", [this] { openShortcuts(); });
             const bool missingEncoder = hasLinear && !haveHeic && session.defaults.screenshotFormat == "heic";
             if (!missing.isEmpty() || missingEncoder) {
                 showStatus(missing.isEmpty() ? tr("The HDR HEIC encoder is unavailable.") : tr("HDR frame unavailable. %1").arg(missing.join(QLatin1Char('\n'))));
@@ -1118,18 +1122,11 @@ struct EditorSession::Impl {
             else submit(EditorAction::Save, path, false, alsoCopy);
         }
         void choosePath() {
-            if (session.pending || session.closed || chooser) return;
-            if (pendingPanelOffset) panelOffset = placePanel(size(), *pendingPanelOffset);
-            pendingPanelOffset.reset();
-            panelGrab.reset();
+            if (session.pending || session.closed || panelDialog) return;
             const bool heic = heicSelected;
-            // Embed the chooser in the layer surface. It follows this output and
-            // gets hidden immediately when the session guard revokes the editor.
-            chooser = eachDisplay ? new NewFolderDialog(this, tr("Save displays in a new folder")) : new QFileDialog(this, tr("Save As"));
+            QPointer<QFileDialog> chooser = eachDisplay ? new NewFolderDialog(this, tr("Save displays in a new folder")) : new QFileDialog(this, tr("Save As"));
             chooser->setOption(QFileDialog::DontUseNativeDialog);
             chooser->setOption(QFileDialog::DontConfirmOverwrite);
-            chooser->setWindowFlags(Qt::Widget);
-            chooser->setAutoFillBackground(true);
             chooser->setAcceptMode(QFileDialog::AcceptSave);
             if (eachDisplay) {
                 chooser->setOption(QFileDialog::ReadOnly);
@@ -1143,10 +1140,10 @@ struct EditorSession::Impl {
                 chooser->setDirectory(suggested.absolutePath());
                 chooser->selectFile(suggested.fileName());
             }
-            connect(chooser, &QDialog::rejected, this, [this] { closeChooser(); });
-            connect(chooser, &QDialog::accepted, this, [this, heic] {
+            connect(chooser, &QDialog::rejected, this, [this] { closePanelDialog(); });
+            connect(chooser, &QDialog::accepted, this, [this, chooser, heic] {
                 const auto path = chooser->selectedFiles().value(0);
-                closeChooser();
+                closePanelDialog();
                 if (session.closed || path.isEmpty()) return;
                 const QFileInfo file(path);
                 if (eachDisplay) {
@@ -1162,17 +1159,35 @@ struct EditorSession::Impl {
                 if (!file.exists() && !file.isSymLink()) { submit(EditorAction::SaveAs, path, false); return; }
                 confirmReplacement(path);
             });
-            page->hide();
-            sizePanel(previewSize.expandedTo(chooser->minimumSizeHint()).expandedTo(QSize(560, 300)));
-            chooser->setGeometry(rect());
-            chooser->show();
-            chooser->raise();
+            showPanelDialog(chooser, QSize(560, 300));
         }
-        void closeChooser() {
-            if (!chooser) return;
-            chooser->hide();
-            chooser->deleteLater();
-            chooser = nullptr;
+        // The settings sit in this surface like Save As, so the capture stays open; the next capture loads the new keys.
+        void openShortcuts() {
+            if (session.pending || session.closed || panelDialog) return;
+            auto *settings = createShortcutSettings(this);
+            connect(settings, &QDialog::finished, this, [this] { closePanelDialog(); });
+            showPanelDialog(settings, QSize(460, 560));
+        }
+        // Dialogs are embedded in the layer surface. They follow this output and
+        // get hidden immediately when the session guard revokes the editor.
+        void showPanelDialog(QDialog *dialog, QSize minimum) {
+            if (pendingPanelOffset) panelOffset = placePanel(size(), *pendingPanelOffset);
+            pendingPanelOffset.reset();
+            panelGrab.reset();
+            panelDialog = dialog;
+            dialog->setWindowFlags(Qt::Widget);
+            dialog->setAutoFillBackground(true);
+            page->hide();
+            sizePanel(previewSize.expandedTo(dialog->minimumSizeHint()).expandedTo(minimum));
+            dialog->setGeometry(rect());
+            dialog->show();
+            dialog->raise();
+        }
+        void closePanelDialog() {
+            if (!panelDialog) return;
+            panelDialog->hide();
+            panelDialog->deleteLater();
+            panelDialog = nullptr;
             if (!session.closed) {
                 sizePanel(previewSize);
                 page->show();
@@ -1288,7 +1303,7 @@ struct EditorSession::Impl {
         QPushButton *finish = nullptr, *confirmButton = nullptr;
         QImage rawCrop;
         FilenameMetadata metadata;
-        QPointer<QFileDialog> chooser;
+        QPointer<QDialog> panelDialog; // Save As or Shortcuts
     };
     explicit Impl(EditorSession &owner) : owner(owner) {
         ocr.mode = "text_layer";

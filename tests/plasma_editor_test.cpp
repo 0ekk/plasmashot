@@ -1,5 +1,6 @@
 #include "plasma/editor.hpp"
 #include "plasma/output_preferences.hpp"
+#include "plasma/shortcut_settings.hpp"
 #include "ui/annotation_editor.hpp"
 #include "ui/hdr_image.hpp"
 #include "ui/hdr_backdrop.hpp"
@@ -15,6 +16,7 @@
 #include <QComboBox>
 #include <QFileDialog>
 #include <QFile>
+#include <QKeySequenceEdit>
 #include <QLabel>
 #include <QMenu>
 #include <QPushButton>
@@ -83,6 +85,8 @@ void drag(QWidget *w, QPoint start, QPoint end) {
 class PlasmaEditorTest : public QObject {
     Q_OBJECT
 private slots:
+    void init() { QTest::failOnWarning(QRegularExpression("^Missing icon ")); }
+
     void initTestCase() {
         QCOMPARE(QApplication::screens().size(), 2);
         QVERIFY(std::ranges::any_of(QApplication::screens(), [](const auto *s) { return s->geometry().x() < 0; }));
@@ -274,7 +278,7 @@ private slots:
         if (format) QCOMPARE(format->currentData().toBool(), initialHdr);
         const auto checkCopy = [&](bool hdr) {
             const bool expected = hdr && negotiated && clipboardFormat == "heic";
-            QCOMPARE(copy->toolTip(), expected ? "Copy as HDR HEIC" : "Copy as SDR PNG");
+            QCOMPARE(copy->toolTip(), QString(expected ? "Copy as HDR HEIC" : "Copy as SDR PNG") + " (Ctrl+C)");
             copy->click();
             QCOMPARE(exports.count(), 1);
             const auto request = qvariant_cast<EditorExport>(exports.takeFirst().front());
@@ -473,6 +477,14 @@ private slots:
         QTest::keyClick(editor, Qt::Key_P, Qt::ControlModifier);
         QCOMPARE(pinned.count(), 0);
         QSignalSpy clipboard(QApplication::clipboard(), &QClipboard::dataChanged);
+        QVERIFY(copy->toolTip().endsWith(" (Ctrl+C)") && save->toolTip().endsWith(" (Ctrl+S)"));
+        w->activateWindow();
+        QTRY_VERIFY(w->isActiveWindow());
+        QTest::keyClick(editor, Qt::Key_C, Qt::ControlModifier); // The default copy key presses Copy.
+        QCOMPARE(requests.size(), 1);
+        QCOMPARE(requests.back().action, EditorAction::Copy);
+        ui.complete("Clipboard busy");
+        requests.clear();
         copy->click();
         QCOMPARE(requests.size(), 1);
         QCOMPARE(requests.back().action, EditorAction::Copy);
@@ -548,6 +560,90 @@ private slots:
         QCOMPARE(finished.count(), 1);
         QVERIFY(!w->isVisible());
     }
+    void shortcutSettings() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        const auto config = qgetenv("XDG_CONFIG_HOME");
+        qputenv("XDG_CONFIG_HOME", QFile::encodeName(home.path()));
+        const auto path = home.filePath("plasmashot/editor.ini");
+        QCOMPARE(AnnotationEditor::settingsPath(), path);
+        {
+            QSettings settings(path, QSettings::IniFormat);
+            settings.setValue("Shortcuts/rectangle", "S");
+            settings.setValue("color", "#00ff00");
+        }
+        std::unique_ptr<QDialog> dialog(plasmashot::plasma::createShortcutSettings());
+        const auto edit = [&](const char *id) { return dialog->findChild<QKeySequenceEdit *>(QStringLiteral("shortcut_") + id); };
+        auto *status = dialog->findChild<QLabel *>("shortcutStatus");
+        auto *buttons = dialog->findChild<QDialogButtonBox *>();
+        QVERIFY(edit("rectangle") && edit("copy") && status && buttons && dialog->findChild<QPushButton *>("shortcutGlobal"));
+        QCOMPARE(edit("rectangle")->keySequence(), QKeySequence("S"));
+        QCOMPARE(edit("redo")->keySequence(), QKeySequence::fromString("X, Ctrl+Shift+Z, Ctrl+Y", QKeySequence::PortableText));
+        // A recorded key leaves the action that had it.
+        dialog->show();
+        QVERIFY(QTest::qWaitForWindowExposed(dialog.get()));
+        edit("pen")->setFocus();
+        QTest::keyClick(edit("pen"), Qt::Key_S);
+        QTRY_COMPARE(edit("rectangle")->keySequence(), QKeySequence());
+        QCOMPARE(edit("pen")->keySequence(), QKeySequence("S"));
+        QCOMPARE(status->text(), "S was removed from Rectangle.");
+        // Esc stays with the editor, and each key is one alternative.
+        edit("copy")->setKeySequence(QKeySequence::fromString("Esc, Ctrl+Insert", QKeySequence::PortableText));
+        Q_EMIT edit("copy")->editingFinished();
+        QCOMPARE(edit("copy")->keySequence(), QKeySequence(Qt::CTRL | Qt::Key_Insert));
+        QCOMPARE(status->text(), "Esc, Enter and Return cannot be changed.");
+        edit("undo")->clear();
+        buttons->button(QDialogButtonBox::Save)->click();
+        QCOMPARE(dialog->result(), int(QDialog::Accepted));
+        {
+            QSettings settings(path, QSettings::IniFormat);
+            settings.beginGroup("Shortcuts");
+            QCOMPARE(settings.childKeys().size(), 4);
+            settings.endGroup();
+            const auto keys = AnnotationEditor::loadShortcuts(settings);
+            QCOMPARE(keys["pen"], QList<QKeySequence>{QKeySequence("S")});
+            QVERIFY(keys["rectangle"].isEmpty() && keys["undo"].isEmpty());
+            QCOMPARE(keys["copy"], QList<QKeySequence>{QKeySequence(Qt::CTRL | Qt::Key_Insert)});
+            QCOMPARE(keys["redo"].size(), 3);
+            QCOMPARE(settings.value("color").toString(), "#00ff00");
+        }
+        // Restoring the defaults removes the group and keeps the other settings.
+        dialog.reset(plasmashot::plasma::createShortcutSettings());
+        dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::RestoreDefaults)->click();
+        QCOMPARE(dialog->findChild<QKeySequenceEdit *>("shortcut_rectangle")->keySequence(), QKeySequence("R"));
+        dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Save)->click();
+        qputenv("XDG_CONFIG_HOME", config);
+        QSettings settings(path, QSettings::IniFormat);
+        QVERIFY(!settings.childGroups().contains("Shortcuts"));
+        QCOMPARE(settings.value("color").toString(), "#00ff00");
+    }
+
+    void shortcutSettingsKeepCapture() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        const auto config = qgetenv("XDG_CONFIG_HOME");
+        qputenv("XDG_CONFIG_HOME", QFile::encodeName(home.path()));
+        EditorSession session;
+        QSignalSpy finished(&session, &EditorSession::finished);
+        QVERIFY(session.open(frames(false)));
+        auto *window = overlay("Wide");
+        drag(window, {110, 120}, {310, 220});
+        auto *editor = window->findChild<AnnotationEditor *>();
+        QVERIFY(editor);
+        const QRect panel = window->geometry();
+        // More → Shortcuts opens the settings inside the editor surface; the capture stays open behind them.
+        editor->findChild<QAbstractButton *>("plasmaShortcuts")->click();
+        auto *edit = window->findChild<QKeySequenceEdit *>("shortcut_copy");
+        auto *dialog = window->findChild<QDialog *>();
+        QVERIFY(edit && dialog && edit->isVisible() && edit->window() == window && !editor->isVisible());
+        dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Cancel)->click();
+        QTRY_VERIFY(!window->findChild<QKeySequenceEdit *>());
+        qputenv("XDG_CONFIG_HOME", config);
+        QVERIFY(editor->isVisible());
+        QCOMPARE(window->geometry(), panel);
+        QCOMPARE(finished.count(), 0);
+    }
+
     void iconToolbar() {
         EditorSession session;
         session.setPinSupported(true);
@@ -570,7 +666,7 @@ private slots:
         QVERIFY(more->x() < pin->x() && pin->x() < save->x() && save->x() < copy->x());
         QCOMPARE(pin->toolTip(), QStringLiteral("Pin (P)"));
         QCOMPARE(width->toolTip(), QStringLiteral("Width"));
-        QCOMPARE(save->toolTip(), QStringLiteral("Save"));
+        QCOMPARE(save->toolTip(), QStringLiteral("Save (Ctrl+S)"));
         QVERIFY(copy->toolTip().startsWith("Copy as "));
         QCOMPARE(save->accessibleName(), QStringLiteral("Save"));
         QCOMPARE(copy->accessibleName(), QStringLiteral("Copy"));
@@ -579,17 +675,18 @@ private slots:
         QHelpEvent hover(QEvent::ToolTip, center, save->mapToGlobal(center));
         QApplication::sendEvent(save, &hover);
         const auto labels = editor->findChildren<QLabel *>();
-        QVERIFY(std::ranges::any_of(labels, [](QLabel *l) { return l->isVisible() && l->text() == "Save"; }));        // More lists the host actions by frequency, before Clear, Fit and Reselect.
+        QVERIFY(std::ranges::any_of(labels, [](QLabel *l) { return l->isVisible() && l->text() == "Save (Ctrl+S)"; }));
+        // More lists the host actions by frequency, before Clear, Fit and Reselect.
         QTest::mouseClick(more, Qt::LeftButton);
         std::vector<QAbstractButton *> menu;
-        for (const char *name : {"plasmaSaveAs", "plasmaAdjustCrop", "plasmaFinish", "annotationClear", "annotationFit", "annotationReselect"}) {
+        for (const char *name : {"plasmaSaveAs", "plasmaAdjustCrop", "plasmaFinish", "plasmaShortcuts", "annotationClear", "annotationFit", "annotationReselect"}) {
             auto *button = find(name);
             QVERIFY2(button && button->isVisible() && !button->icon().isNull(), name);
             QVERIFY2(button->parentWidget()->objectName() == "annotationMorePanel", name);
             menu.push_back(button);
         }
         QVERIFY(std::ranges::is_sorted(menu, {}, [](QAbstractButton *b) { return b->x(); }));
-        for (auto *button : {menu[0], menu[1], menu[2]}) QVERIFY(button->text().isEmpty() && !button->toolTip().isEmpty());
+        for (auto *button : {menu[0], menu[1], menu[2], menu[3]}) QVERIFY(button->text().isEmpty() && !button->toolTip().isEmpty());
         QCOMPARE(menu[0]->toolTip(), QStringLiteral("Save As"));    }
     void pinAnnotatedPreview_data() {
         QTest::addColumn<bool>("lostHdr");

@@ -9,6 +9,7 @@
 #include "ipc.hpp"
 #include "result_feedback.hpp"
 #include "save_stage.hpp"
+#include "shortcut_settings.hpp"
 #include "shared/ocr_result.hpp"
 #include "ui/clipboard_utils.hpp"
 #include "ui/hdr_image.hpp"
@@ -17,6 +18,7 @@
 #include "ui/session_lock_guard.hpp"
 
 #include <QBuffer>
+#include <QDialog>
 #include <QDBusInterface>
 #include <QDBusReply>
 #include <QDir>
@@ -29,6 +31,7 @@
 #include <QThreadPool>
 #include <QTimer>
 #include <algorithm>
+#include <memory>
 #include <utility>
 #include <fcntl.h>
 #include <unistd.h>
@@ -535,13 +538,15 @@ int main(int argc, char **argv) {
         puts(plasma::shotUsage);
         puts(plasma::exportPipeUsage);
         puts("Configured output: plasmashot --direct|--quick [region|window|fullscreen]");
+        puts("Editor shortcuts: plasmashot --shortcuts");
         return 0;
     }
     const bool editor = argc == 4 && qstrcmp(argv[1], "--editor") == 0;
     const bool pin = argc == 8 && qstrcmp(argv[1], "--pin") == 0;
     const bool result = argc == 5 && qstrcmp(argv[1], "--result") == 0;
+    const bool shortcuts = argc == 2 && qstrcmp(argv[1], "--shortcuts") == 0;
     const QRect bounds = pin ? plasma::pinBounds(argv + 4) : QRect{};
-    if ((argc != 1 && !editor && !pin && !result) || (pin && !bounds.isValid())) return 2;
+    if ((argc != 1 && !editor && !pin && !result && !shortcuts) || (pin && !bounds.isValid())) return 2;
     int channel = -1, peer = -1, control = -1;
     if (editor || pin || result) {
         const auto descriptor = [](const char *arg) {
@@ -567,6 +572,11 @@ int main(int argc, char **argv) {
     app.setApplicationName(QStringLiteral("plasmashot"));
     app.setDesktopFileName(QStringLiteral("org.plasmashot.Plasma"));
     ui::installUiTranslations(QString::fromStdString(plasma::plasmaOutputDefaults().language));
+    if (shortcuts) {
+        std::unique_ptr<QDialog> dialog(plasma::createShortcutSettings());
+        dialog->exec();
+        return 0;
+    }
     if (!editor && !pin && !result) {
         QDBusInterface service(QStringLiteral("org.kde.KWin"), QStringLiteral("/org/plasmashot/Plasma"),
                                QStringLiteral("org.plasmashot.Plasma1"), QDBusConnection::sessionBus());

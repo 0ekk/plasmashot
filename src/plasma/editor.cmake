@@ -1,6 +1,6 @@
 # A private, in-process view of frozen frames. Only the compositor commits an export.
 add_library(plasmashot-plasma-editor STATIC
-  editor.cpp editor.hpp editor_scroll.cpp result_feedback.cpp output_preferences.cpp
+  editor.cpp editor.hpp editor_scroll.cpp result_feedback.cpp output_preferences.cpp shortcut_settings.cpp shortcut_settings.hpp
   editor_recording.cpp record_controls.cpp record_controls.hpp media_encoder.cpp
   "${PROJECT_SOURCE_DIR}/src/plugin/timestamped_rgba.cpp"
   "${PROJECT_SOURCE_DIR}/src/audio/helper.cpp"

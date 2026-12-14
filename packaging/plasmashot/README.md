@@ -11,7 +11,7 @@ makepkg --cleanbuild -s
 
 The first command in this directory creates `plasmashot-0.7.0.tar.gz` from the build inputs in this checkout, including new source files. It normalizes file order, timestamps and ownership. `makepkg` verifies the recorded SHA-256 for the project, the two pinned codec archives and the OpenCV source used for scrolling screenshots before building. Once the archives are cached, the build works offline. A modified checkout produces a different project checksum. Package maintainers should review the code changes before updating that checksum and regenerating `.SRCINFO` with `makepkg --printsrcinfo`.
 
-Install the resulting `plasmashot` package with `pacman -U`. Launch PlasmaShot from the applications menu. To bind a key, assign a shortcut to its application entry in KDE System Settings.
+Install the resulting `plasmashot` package with `pacman -U`. Launch PlasmaShot from the applications menu or with **Alt+Shift+A**. Change its global shortcuts under **PlasmaShot** in KDE System Settings → Keyboard → Shortcuts, and the editor's keys with **Configure Shortcuts…** in its right-click menu in the application launcher.
 
 ### Rolling KWin upgrades
 
@@ -20,6 +20,10 @@ Starting with `0.7.0-6`, the Arch runtime dependency is `kwin`, without a versio
 If a future KWin version arrives before PlasmaShot supports it, the system can still upgrade. KWin checks the exact plugin interface ID before loading the effect. Capture stays unavailable until a matching, reviewed build is installed; the application does not switch to an unguarded screenshot backend. There is no privilege-requiring build hook or automatic change to desktop settings.
 
 ### Load an update without signing out
+
+Release `0.7.0-47` adds a window for the editor's keys. Open it with **More → Shortcuts** in the editor, where it opens inside the preview and keeps the capture, with **Configure Shortcuts…** in PlasmaShot's right-click menu in the application launcher, or with `plasmashot --shortcuts`. Its **Global Shortcuts…** button opens PlasmaShot's page in System Settings. The KWin effect's code is unchanged from `-42`: finish or cancel any open capture and install the package.
+
+Release `0.7.0-44` registers PlasmaShot's global shortcuts with KDE. **Alt+Shift+A** opens the picker; if another application already uses that key, remove it there. Run `kbuildsycoca6` once if the PlasmaShot shortcuts do not appear after installing. **Capture Region Without Editing**, **Capture Window Without Editing** and **Capture Display Without Editing** have no default keys; assign them under **PlasmaShot** in System Settings → Keyboard → Shortcuts. In the editor, **Ctrl+C** copies the image (or the selected recognized text) and **Ctrl+S** saves it. The editor's keys can be changed in a `[Shortcuts]` group in `~/.config/plasmashot/editor.ini`, as described in the [README](../../README.md#kde-plasma-6-wayland-on-arch-linux). The KWin effect's code is unchanged from `-42`: finish or cancel any open capture and install the package.
 
 Release `0.7.0-42` renames the project to PlasmaShot. The package, command, KWin effect, D-Bus service, desktop entry, settings files and environment variables all use the new name, and nothing is migrated. Uninstall the earlier package, then install this one; both packages can be installed side by side, but only one effect should be loaded. Unload the earlier effect in KDE System Settings → Desktop Effects (or sign out), and load **PlasmaShot**. Copy any settings into `~/.config/plasmashot.ini` and `~/.config/plasmashot/` yourself, and assign the application shortcut again.
 

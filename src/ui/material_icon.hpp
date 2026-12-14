@@ -63,6 +63,8 @@ class MaterialIconEngine final : public QIconEngine {
 };
 inline QIcon materialIcon(std::string_view name, const QColor& color, qreal rotation = 0) {
     const auto source = materialSvg(name);
+    // Tests fail on this warning: an icon missing from the catalog paints nothing.
+    if (source.empty() && !name.empty()) qWarning("Missing icon \"%.*s\"", int(name.size()), name.data());
     QByteArray svg(source.data(), static_cast<qsizetype>(source.size()));
     svg.replace("<svg ", QByteArray("<svg fill=\"") + color.name().toUtf8() + "\" ");
     return QIcon(new MaterialIconEngine(std::move(svg), rotation));
