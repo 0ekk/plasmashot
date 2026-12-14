@@ -35,3 +35,4 @@ The user had no AUR account yet.
 - **Package from the tag archive:** `makepkg --cleanbuild` from that archive, then the KWin 6.8.4 release suite: 102/102 (179.66 sec). namcap reports only `xdg-utils`. Package SHA-256 `7cf663dc7d75368e1a0e09151c4b70be84f6f016258b4a6e3f3c77cb54ae5ba7`.
 - **Host:** upgraded from 0.7.0-47 to 0.8.0-1 (25 files, 0 altered). The effect reloaded, `Start` answered, and Alt+Shift+A still belongs to PlasmaShot.
 - **Not tested:** a clean-chroot build (`devtools` is not installed), so missing `makedepends` would only show on a system without them.
+- **AUR:** a signed commit with `PKGBUILD` and `.SRCINFO` was pushed to `ssh://aur@aur.archlinux.org/plasmashot.git` (`master`). The package page shows `plasmashot 0.8.0-1`, first submitted 2026-12-14 08:59 UTC. Right after the push, the AUR RPC interface (used by AUR helpers) still returned no results.
