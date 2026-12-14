@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 struct WindowStreamFramebufferPlan {
     int  framebufferWidth = 0;
@@ -22,4 +22,4 @@ inline WindowStreamFramebufferPlan planWindowStreamFramebuffer(int monitorWidth,
             .cropX = 0, .cropTopY = 0, .dedicatedFramebuffer = true, .supported = true};
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

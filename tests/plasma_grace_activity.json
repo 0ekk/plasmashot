@@ -1,0 +1,6 @@
+{
+    "KPlugin": {
+        "Name": "Private idle grace pointer fixture",
+        "EnabledByDefault": false
+    }
+}

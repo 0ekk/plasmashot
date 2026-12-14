@@ -8,7 +8,7 @@
 #include <unistd.h>
 #include <utility>
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 bool extension(std::string_view list, std::string_view name) {
     size_t offset = 0;

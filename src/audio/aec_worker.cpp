@@ -30,14 +30,14 @@
 #include <cstring>
 #include <csignal>
 
-using namespace hyprcapture::audio;
+using namespace plasmashot::audio;
 namespace {
 using Clock = std::chrono::steady_clock;
 void print(QJsonObject o) { const auto b=QJsonDocument(o).toJson(QJsonDocument::Compact)+'\n'; (void)!write(STDOUT_FILENO,b.constData(),b.size()); }
 std::unique_ptr<dtln::Engine> engine(int size, const QString& backend) {
     if (backend != "cpu" && backend != "npu") throw std::runtime_error("Unsupported AEC backend");
     QString error; if (!aec::modelsValid(size,&error)) throw std::runtime_error(error.toStdString());
-    return std::make_unique<dtln::Engine>(backend=="npu" ? dtln::npuNetwork(aec::modelDirectory().toStdString(),aec::nativeComponent("libhyprcapture-aec-openvino.so").toStdString(),size)
+    return std::make_unique<dtln::Engine>(backend=="npu" ? dtln::npuNetwork(aec::modelDirectory().toStdString(),aec::nativeComponent("libplasmashot-aec-openvino.so").toStdString(),size)
         : dtln::cpuNetwork(aec::modelDirectory().toStdString(),aec::runtimeLibrary().toStdString(),size),size);
 }
 void prime(dtln::Engine& e, int frames) { std::array<float,128> z{},o{}; for(int i=0;i<frames;++i)e.process(z.data(),z.data(),o.data()); }
@@ -137,19 +137,19 @@ int serve(QCoreApplication& app,const QStringList& args){
     if (backend != "cpu" && backend != "npu") throw std::runtime_error("Unsupported AEC backend");
     QString error;if(!aec::modelsValid(size,&error))throw std::runtime_error(error.toStdString());
     const auto library=aec::nativeComponent("libspa-aec-dtln.so");
-    const auto spaDirectory=qEnvironmentVariable("SPA_PLUGIN_DIR",HYPRCAPTURE_SPA_PLUGIN_DIR);
+    const auto spaDirectory=qEnvironmentVariable("SPA_PLUGIN_DIR",PLASMASHOT_SPA_PLUGIN_DIR);
     qputenv("SPA_PLUGIN_DIR",(QFileInfo(library).absolutePath()+":"+spaDirectory).toUtf8());
     pw_init(nullptr,nullptr);auto* loop=pw_main_loop_new(nullptr);
     auto* context=loop?pw_context_new(pw_main_loop_get_loop(loop),pw_properties_new(PW_KEY_CONFIG_NAME,"client-rt.conf",nullptr),0):nullptr;
     if(!context)throw std::runtime_error("PipeWire initialization failed");
     void* handle=dlopen(library.toUtf8().constData(),RTLD_NOW|RTLD_LOCAL);
-    auto health=handle?reinterpret_cast<bool(*)()>(dlsym(handle,"hyprcapture_aec_unhealthy")):nullptr;
+    auto health=handle?reinterpret_cast<bool(*)()>(dlsym(handle,"plasmashot_aec_unhealthy")):nullptr;
     QJsonObject config{{"library.name","libspa-aec-dtln"},{"monitor.mode",true},{"audio.rate",48000},{"audio.position",QJsonArray{"MONO"}},
         {"aec.args",QJsonObject{{"dtln.directory",aec::modelDirectory()},{"dtln.cpu-library",aec::runtimeLibrary()},
-            {"dtln.npu-library",aec::nativeComponent("libhyprcapture-aec-openvino.so")},{"dtln.backend",backend},{"dtln.model",QString::number(size)}}},
+            {"dtln.npu-library",aec::nativeComponent("libplasmashot-aec-openvino.so")},{"dtln.backend",backend},{"dtln.model",QString::number(size)}}},
         {"capture.props",QJsonObject{{"target.object",mic},{"node.dont-fallback",true},{"node.dont-reconnect",true},{"node.passive",true}}},
         {"sink.props",QJsonObject{{"target.object",output},{"node.dont-fallback",true},{"node.dont-reconnect",true},{"node.passive",true}}},
-        {"source.props",QJsonObject{{"node.name",name},{"node.description","HyprCapture DTLN microphone"},{"node.virtual",true},{"priority.session",0},{"priority.driver",0}}}};
+        {"source.props",QJsonObject{{"node.name",name},{"node.description","PlasmaShot DTLN microphone"},{"node.virtual",true},{"priority.session",0},{"priority.driver",0}}}};
     auto bytes=QJsonDocument(config).toJson(QJsonDocument::Compact);auto* module=pw_context_load_module(context,"libpipewire-module-echo-cancel",bytes.constData(),nullptr);
     if(!module||!health){if(module)pw_impl_module_destroy(module);pw_context_destroy(context);pw_main_loop_destroy(loop);if(handle)dlclose(handle);throw std::runtime_error("DTLN PipeWire module failed to start");}
     struct State{pw_impl_module* module;QCoreApplication* app;spa_hook listener{};}state{module,&app};
@@ -163,7 +163,7 @@ int serve(QCoreApplication& app,const QStringList& args){
 }
 int main(int argc,char** argv){
     umask(0077);
-    QCoreApplication app(argc,argv);QCoreApplication::setApplicationName("hyprcapture-aec");
+    QCoreApplication app(argc,argv);QCoreApplication::setApplicationName("plasmashot-aec");
     // No orphan processor after a crashed/killed recording helper.
     const auto parent=getppid();prctl(PR_SET_PDEATHSIG,SIGTERM);if(getppid()!=parent)return 1;
     const auto args=app.arguments();const auto command=args.value(1);const auto backend=args.contains("--npu")?QString("npu"):QString("cpu");
@@ -182,6 +182,6 @@ int main(int argc,char** argv){
             QFile f(args[4]);if(!f.open(QIODevice::WriteOnly)||f.write(reinterpret_cast<const char*>(output.data()),output.size()*4)!=qint64(output.size()*4))return 1;
             print({{"seconds",std::chrono::duration<double>(Clock::now()-start).count()},{"audioSeconds",double(count)/(packet==384?48000.:16000.)},{"backend",args[6]}});return 0;
         }
-        print({{"error","Usage: hyprcapture-aec --install|--check [--force] [--npu]; --status -1|0|1 [--npu]"}});return 2;
+        print({{"error","Usage: plasmashot-aec --install|--check [--force] [--npu]; --status -1|0|1 [--npu]"}});return 2;
     }catch(const std::exception& e){print({{"error",e.what()}});return 1;}
 }

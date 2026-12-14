@@ -14,12 +14,12 @@
 #include <opencv2/imgproc.hpp>
 #include <set>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 namespace {
 class TrackerTiming {
 public:
   explicit TrackerTiming(const char *stage):m_stage(stage),m_start(std::chrono::steady_clock::now()),
-      m_enabled(qEnvironmentVariableIsSet("HYPRCAPTURE_TIMING_FILE")) {}
+      m_enabled(qEnvironmentVariableIsSet("PLASMASHOT_TIMING_FILE")) {}
   ~TrackerTiming() {if(m_enabled) qInfo("scroll.stage name=%s elapsed_us=%lld",m_stage,
       static_cast<long long>(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-m_start).count()));}
 private:
@@ -1447,7 +1447,7 @@ void ScrollStitcher::updateFloating(const QImage &frame, const QImage &original,
       const int edge=std::max(8,c.width()/100);
       if(!top && r.bottom()<c.bottom()-c.height()/8 && r.width()<std::max(32,c.width()/40) &&
          (r.left()<=c.left()+edge || r.right()>=c.right()-edge)) continue;
-      if(qEnvironmentVariableIsSet("HYPRCAPTURE_TIMING_FILE"))
+      if(qEnvironmentVariableIsSet("PLASMASHOT_TIMING_FILE"))
         qInfo("scroll.mask top=%d rect=%d,%d,%d,%d support=%d observations=%d delta=%d",top,
             r.x(),r.y(),r.width(),r.height(),support,observations,d);
       if(top) {
@@ -2298,4 +2298,4 @@ QImage ScrollStitcher::preview(const QSize &bounds, bool hdr) const {
   cached = result;
   return result;
 }
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

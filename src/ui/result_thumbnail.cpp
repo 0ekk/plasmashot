@@ -51,7 +51,7 @@
 
 namespace {
 
-namespace thumbnail = hyprcapture::ui::thumbnail;
+namespace thumbnail = plasmashot::ui::thumbnail;
 
 constexpr int kTranscodeProgressRingSize = 64;
 constexpr double kSwipeCloseThreshold = 120.0;
@@ -208,7 +208,7 @@ class TranscodeProgressOverlay final : public QWidget {
         font.setPointSize(std::clamp(side / 5, 12, 28));
         painter.setFont(font);
         painter.setPen(QColor(255, 255, 255, 245));
-        const QString text = m_failed ? hyprcapture::ui::uiText("Failed") : (m_progress < 0.0 ? QStringLiteral("…") : QStringLiteral("%1%").arg(static_cast<int>(std::round(m_progress * 100.0))));
+        const QString text = m_failed ? plasmashot::ui::uiText("Failed") : (m_progress < 0.0 ? QStringLiteral("…") : QStringLiteral("%1%").arg(static_cast<int>(std::round(m_progress * 100.0))));
         painter.drawText(ring, Qt::AlignCenter, text);
     }
 
@@ -247,7 +247,7 @@ bool canDeleteThumbnailPath(const QString& path, const QString& deleteRoot) {
     const QFileInfo info(path);
     if (path.isEmpty())
         return false;
-    if (hyprcapture::ui::isPrivateRuntimePath(path))
+    if (plasmashot::ui::isPrivateRuntimePath(path))
         return true;
     if (!pathIsUnderDirectory(path, deleteRoot))
         return false;
@@ -327,8 +327,8 @@ std::vector<OpenWithApp> openWithAppsForPath(const QString& path) {
 } // namespace
 
 ResultThumbnail::ResultThumbnail(const QPixmap &pixmap, QString path, QString restoreClipboardPath, QString deleteRoot, int timeoutMs, bool copyFile,
-                                 QScreen *targetScreen, QWidget *parent, const hyprcapture::CaptureDefaults &defaults)
-    : QWidget(parent), m_defaults(hyprcapture::normalizedThumbnailDefaults(defaults)), m_path(std::move(path)),
+                                 QScreen *targetScreen, QWidget *parent, const plasmashot::CaptureDefaults &defaults)
+    : QWidget(parent), m_defaults(plasmashot::normalizedThumbnailDefaults(defaults)), m_path(std::move(path)),
       m_restoreClipboardPath(std::move(restoreClipboardPath)), m_deleteRoot(std::move(deleteRoot)), m_copyFile(copyFile), m_targetScreen(targetScreen) {
     setWindowFlags(Qt::FramelessWindowHint | Qt::Tool | Qt::WindowStaysOnTopHint | Qt::WindowDoesNotAcceptFocus);
     setFocusPolicy(Qt::NoFocus);
@@ -344,7 +344,7 @@ ResultThumbnail::ResultThumbnail(const QPixmap &pixmap, QString path, QString re
     const auto alignment = thumbnail::positionAlignment(m_defaults);
     const auto horizontal = alignment & Qt::AlignHorizontal_Mask;
 
-    setStyleSheet(hyprcapture::ui::thumbnail::resultStyleSheet(QApplication::palette()));
+    setStyleSheet(plasmashot::ui::thumbnail::resultStyleSheet(QApplication::palette()));
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -377,42 +377,50 @@ ResultThumbnail::ResultThumbnail(const QPixmap &pixmap, QString path, QString re
         menuLayout->addWidget(buttonWidget);
         return buttonWidget;
     };
-    m_fileButtons.push_back(addAction(hyprcapture::ui::uiText("Open"), [this] {
+    m_fileButtons.push_back(addAction(plasmashot::ui::uiText("Open"), [this] {
         if (!m_path.isEmpty() && openPath(m_path))
             close();
     }));
-    m_fileButtons.push_back(addAction(hyprcapture::ui::uiText("Open with"), [this] {
+    m_fileButtons.push_back(addAction(plasmashot::ui::uiText("Open with"), [this] {
         if (m_openWithPanel)
             m_openWithPanel->setVisible(!m_openWithPanel->isVisible());
         applyLayerSize();
     }, false));
-    auto* copyButton = addAction(hyprcapture::ui::uiText(m_copyFile ? "Copy file" : "Copy image"), [this] {
-        if (m_copyFile && !m_path.isEmpty())
-            hyprcapture::ui::copyFileUrlToClipboard(m_path);
+    auto* copyButton = addAction(plasmashot::ui::uiText(m_copyFile ? "Copy file" : "Copy image"), [this] {
+        if (m_publishedActions)
+            requestPublishedAction(PublishedAction::Copy);
+        else if (m_copyFile && !m_path.isEmpty())
+            plasmashot::ui::copyFileUrlToClipboard(m_path);
         else if (!m_copyPixmap.isNull())
-            hyprcapture::ui::copyPixmapToClipboard(m_copyPixmap);
+            plasmashot::ui::copyPixmapToClipboard(m_copyPixmap);
     });
-    m_saveButton = addAction(hyprcapture::ui::uiText("Save"), [this] {
+    m_saveButton = addAction(plasmashot::ui::uiText("Save"), [this] {
         if (!m_saveCapture) return;
         if (!m_saveCapture->save()) {
-            hyprcapture::ui::showNotification(m_saveCapture->defaults.notificationBackend,
-                hyprcapture::ui::uiText("Save"), hyprcapture::ui::uiText(m_saveCapture->error));
+            plasmashot::ui::showNotification(m_saveCapture->defaults.notificationBackend,
+                plasmashot::ui::uiText("Save"), plasmashot::ui::uiText(m_saveCapture->error));
             return;
         }
         refreshSaveActions();
-        hyprcapture::ui::showScreenshotNotification(m_saveCapture->defaults, m_saveCapture->defaults.mode,
+        plasmashot::ui::showScreenshotNotification(m_saveCapture->defaults, m_saveCapture->defaults.mode,
                                                    m_saveCapture->metadata, m_path);
         emit captureSaved();
     });
     m_saveButton->setObjectName("thumbnailSave");
     m_saveButton->hide();
-    m_fileButtons.push_back(addAction(hyprcapture::ui::uiText("Show in folder"), [this] {
-        if (!m_path.isEmpty())
-            openPath(QFileInfo(m_path).absolutePath());
+    m_fileButtons.push_back(addAction(plasmashot::ui::uiText("Show in folder"), [this] {
+        if (m_path.isEmpty()) return;
+        if (m_publishedActions) {
+            auto show = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.FileManager1"),
+                QStringLiteral("/org/freedesktop/FileManager1"), QStringLiteral("org.freedesktop.FileManager1"), QStringLiteral("ShowItems"));
+            show << QStringList{QUrl::fromLocalFile(m_path).toString(QUrl::FullyEncoded)} << QString{};
+            if (QDBusConnection::sessionBus().call(show, QDBus::Block, 1000).type() == QDBusMessage::ReplyMessage) return;
+        }
+        openPath(QFileInfo(m_path).absolutePath());
     }));
-    m_deleteButton = addAction(hyprcapture::ui::uiText("Delete"), [this] { deleteAndClose(); });
-    m_deleteButton->setVisible(canDeleteThumbnailPath(m_path, m_deleteRoot));
-    addAction(hyprcapture::ui::uiText("Close"), [this] { close(); });
+    m_deleteButton = addAction(plasmashot::ui::uiText("Delete"), [this] { deleteAndClose(); });
+    m_deleteButton->setVisible(canDeleteResult());
+    addAction(plasmashot::ui::uiText("Close"), [this] { close(); });
     m_menuPanel->setFixedSize(m_menuPanel->sizeHint());
 
     m_openWithPanel = new QWidget(m_menuShell);
@@ -432,7 +440,7 @@ ResultThumbnail::ResultThumbnail(const QPixmap &pixmap, QString path, QString re
         });
         openWithLayout->addWidget(appButton);
     }
-    auto* otherButton = new QPushButton(hyprcapture::ui::uiText("Other applications..."), m_openWithPanel);
+    auto* otherButton = new QPushButton(plasmashot::ui::uiText("Other…"), m_openWithPanel);
     connect(otherButton, &QPushButton::clicked, this, [this] {
         setMenuVisible(false);
         if (!m_path.isEmpty() && openWithPortal(m_path))
@@ -485,8 +493,8 @@ ResultThumbnail::ResultThumbnail(const QPixmap &pixmap, QString path, QString re
     auto* actions = new QHBoxLayout(m_actionRow);
     actions->setContentsMargins(6, 6, 6, 6);
     actions->setSpacing(2);
-    auto* quickCopy = new QPushButton(hyprcapture::ui::uiText("Copy image"), m_actionRow);
-    m_quickSaveButton = new QPushButton(hyprcapture::ui::uiText("Save"), m_actionRow);
+    auto* quickCopy = new QPushButton(plasmashot::ui::uiText("Copy image"), m_actionRow);
+    m_quickSaveButton = new QPushButton(plasmashot::ui::uiText("Save"), m_actionRow);
     m_quickSaveButton->setObjectName("thumbnailQuickSave");
     connect(quickCopy, &QPushButton::clicked, copyButton, &QPushButton::click);
     connect(m_quickSaveButton, &QPushButton::clicked, m_saveButton, &QPushButton::click);
@@ -513,7 +521,7 @@ ResultThumbnail::ResultThumbnail(const QPixmap &pixmap, QString path, QString re
     if (auto* layerWindow = LayerShellQt::Window::get(windowHandle())) {
         if (targetScreen)
             layerWindow->setScreen(targetScreen);
-        layerWindow->setScope("hyprcapture-thumbnail");
+        layerWindow->setScope("plasmashot-thumbnail");
         layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
         layerWindow->setAnchors(
             LayerShellQt::Window::Anchors{alignment.testFlag(Qt::AlignLeft) ? LayerShellQt::Window::AnchorLeft : LayerShellQt::Window::AnchorRight} |
@@ -536,7 +544,7 @@ ResultThumbnail::ResultThumbnail(const QPixmap &pixmap, QString path, QString re
     });
 }
 
-void ResultThumbnail::setSaveCapture(std::shared_ptr<hyprcapture::ui::CaptureSave> capture) {
+void ResultThumbnail::setSaveCapture(std::shared_ptr<plasmashot::ui::CaptureSave> capture) {
     m_saveCapture = std::move(capture);
     refreshSaveActions();
 }
@@ -553,15 +561,15 @@ void ResultThumbnail::refreshSaveActions() {
     if (saved) {
         m_path = m_saveCapture->savedPath;
         m_dragPath.clear();
-        m_deleteRoot = QString::fromStdString(hyprcapture::expandUserPath(m_saveCapture->defaults.saveDir).string());
+        m_deleteRoot = QString::fromStdString(plasmashot::expandUserPath(m_saveCapture->defaults.saveDir).string());
         if (m_saveCapture->defaults.screenshotFormat == "heic" && m_saveCapture->defaults.hdrDragFormat == "sdr") {
             auto defaults = m_saveCapture->defaults;
             defaults.save = true;
-            m_dragPath = hyprcapture::ui::sdrCaptureOutputPath(defaults, m_path);
+            m_dragPath = plasmashot::ui::sdrCaptureOutputPath(defaults, m_path);
         }
     }
     for (auto* button : m_fileButtons) button->setEnabled(saved);
-    m_deleteButton->setVisible(saved && canDeleteThumbnailPath(m_path, m_deleteRoot));
+    m_deleteButton->setVisible(saved && canDeleteResult());
     m_menuPanel->setFixedSize(m_menuPanel->sizeHint());
     applyLayerSize();
 }
@@ -572,7 +580,7 @@ void ResultThumbnail::setHdrImage(const QImage& image) {
     // The independent native HDR surface cannot participate in Qt opacity effects.
     if (image.isNull() || m_defaults.thumbnailOpacity != 100)
         return;
-    m_hdrBackdrop = std::make_unique<hyprcapture::ui::HdrBackdrop>(windowHandle(), true);
+    m_hdrBackdrop = std::make_unique<plasmashot::ui::HdrBackdrop>(windowHandle(), true);
     m_hdrBackdrop->setClipRect(QRect(m_card->mapTo(this, QPoint{}), m_card->size()));
     m_hdrBackdrop->setReadyCallback([this](bool ready) {
         if (ready) m_imageLabel->clear();
@@ -605,7 +613,7 @@ bool ResultThumbnail::eventFilter(QObject* object, QEvent* event) {
 
 void ResultThumbnail::closeEvent(QCloseEvent* event) {
     QWidget::closeEvent(event);
-    hyprcapture::ui::discardClipboardSnapshot(m_restoreClipboardPath);
+    plasmashot::ui::discardClipboardSnapshot(m_restoreClipboardPath);
     m_restoreClipboardPath.clear();
     qApp->quit();
 }
@@ -680,7 +688,7 @@ void ResultThumbnail::wheelEvent(QWheelEvent* event) {
     if (m_swipeOffset.x() >= std::min(kSwipeCloseThreshold, imageWidth * 0.55)) {
         emit swipeActionStarted(false);
         animateSwipeOut(SwipeAction::Close, true);
-    } else if (canDeleteThumbnailPath(m_path, m_deleteRoot) && m_swipeOffset.y() >= std::min(kSwipeDeleteThreshold, imageHeight * 0.55)) {
+    } else if (canDeleteResult() && m_swipeOffset.y() >= std::min(kSwipeDeleteThreshold, imageHeight * 0.55)) {
         emit swipeActionStarted(true);
         animateSwipeOut(SwipeAction::Delete, true);
     } else {
@@ -690,10 +698,10 @@ void ResultThumbnail::wheelEvent(QWheelEvent* event) {
 
 bool ResultThumbnail::openPath(const QString& path) {
     QProcess process;
-    auto environment = hyprcapture::ui::trustedProcessEnvironment();
+    auto environment = plasmashot::ui::trustedProcessEnvironment();
     environment.remove("QT_WAYLAND_SHELL_INTEGRATION");
     process.setProcessEnvironment(environment);
-    const QString program = hyprcapture::ui::trustedSystemProgram(QStringLiteral("xdg-open"));
+    const QString program = plasmashot::ui::trustedSystemProgram(QStringLiteral("xdg-open"));
     if (program.isEmpty())
         return false;
     process.setProgram(program);
@@ -843,9 +851,58 @@ void ResultThumbnail::animateSynchronizedSwipeOut(bool deleteRequested) {
     animateSwipeOut(deleteRequested ? SwipeAction::Delete : SwipeAction::Close, false);
 }
 
+void ResultThumbnail::setPublishedActions(bool canDelete, bool canRestore) {
+    m_publishedActions = true;
+    m_canDeleteOrRestore = canDelete || canRestore;
+    m_deleteButton->setVisible(m_canDeleteOrRestore);
+    m_deleteButton->setText(!canDelete && canRestore ? tr("Restore clipboard") : plasmashot::ui::uiText("Delete"));
+    for (auto* button : m_fileButtons) button->setEnabled(!m_path.isEmpty());
+    m_menuPanel->setFixedSize(m_menuPanel->sizeHint());
+}
+
+bool ResultThumbnail::canDeleteResult() const {
+    return m_publishedActions ? m_canDeleteOrRestore : canDeleteThumbnailPath(m_path, m_deleteRoot);
+}
+
+void ResultThumbnail::requestPublishedAction(PublishedAction action) {
+    if (m_pendingAction) return;
+    m_pendingAction = action;
+    m_closeTimer.stop();
+    if (m_actionError) m_actionError->hide();
+    setEnabled(false);
+    emit publishedActionRequested(action);
+}
+
+void ResultThumbnail::completePublishedAction(const QString& error) {
+    const auto action = std::exchange(m_pendingAction, std::nullopt);
+    if (!action) return;
+    setEnabled(true);
+    if (error.isEmpty() && *action == PublishedAction::Delete) { close(); return; }
+    if (!error.isEmpty()) {
+        if (!m_actionError) {
+            m_actionError = new QLabel(this);
+            m_actionError->setObjectName(QStringLiteral("thumbnailActionError"));
+            m_actionError->setTextFormat(Qt::PlainText);
+            m_actionError->setWordWrap(true);
+            m_actionError->setFixedWidth(std::max(160, m_card->width()));
+            m_actionError->setAutoFillBackground(true);
+            m_actionError->setMargin(6);
+            static_cast<QVBoxLayout*>(layout())->insertWidget(0, m_actionError);
+        }
+        m_actionError->setText(error);
+        m_actionError->show();
+        m_swipeCompleting = false;
+        m_swipeOffset = {};
+        updateSwipeVisual();
+        applyLayerSize();
+    }
+    if (!underMouse() && m_closeTimer.interval() > 0) m_closeTimer.start();
+}
+
 void ResultThumbnail::deleteAndClose() {
-    if (!canDeleteThumbnailPath(m_path, m_deleteRoot))
+    if (!canDeleteResult())
         return;
+    if (m_publishedActions) { requestPublishedAction(PublishedAction::Delete); return; }
     if (!QFile::remove(m_path))
         return;
 
@@ -855,18 +912,19 @@ void ResultThumbnail::deleteAndClose() {
 
 void ResultThumbnail::setOutputPath(const QString& path) {
     m_path = path;
-    m_deleteButton->setVisible(canDeleteThumbnailPath(m_path, m_deleteRoot));
+    m_deleteButton->setVisible(canDeleteResult());
 }
 
 void ResultThumbnail::restoreClipboard() const {
-    hyprcapture::ui::restoreClipboardSnapshot(m_restoreClipboardPath);
+    plasmashot::ui::restoreClipboardSnapshot(m_restoreClipboardPath);
 }
 
 void ResultThumbnail::startFileDrag() {
     if (m_transcodeProgressActive)
         return;
-    const QString dragPath = m_dragPath.isEmpty() ? m_path : m_dragPath;
-    if (!QFileInfo(dragPath).isFile())
+    const QString dragPath = m_dragPathProvider ? m_dragPathProvider() : (m_dragPath.isEmpty() ? m_path : m_dragPath);
+    const QFileInfo file(dragPath);
+    if (!file.isFile() && !(m_publishedActions && file.isDir()))
         return;
 
     m_draggingFile = true;
@@ -887,8 +945,10 @@ void ResultThumbnail::startFileDrag() {
     drag->setMimeData(mimeData);
     const auto action = drag->exec(Qt::CopyAction, Qt::CopyAction);
     m_draggingFile = false;
-    if (action != Qt::IgnoreAction)
+    if (action != Qt::IgnoreAction) {
+        Q_EMIT fileDropped();
         close();
+    }
 }
 
 void ResultThumbnail::enterEvent(QEnterEvent*) {
@@ -896,7 +956,7 @@ void ResultThumbnail::enterEvent(QEnterEvent*) {
 }
 
 void ResultThumbnail::leaveEvent(QEvent*) {
-    if (!m_transcodeProgressActive && m_closeTimer.interval() > 0)
+    if (!m_transcodeProgressActive && !m_pendingAction && m_closeTimer.interval() > 0)
         m_closeTimer.start();
 }
 
@@ -931,4 +991,26 @@ void ResultThumbnail::startCloseTimer(int timeoutMs) {
         m_closeTimer.setInterval(timeoutMs);
         m_closeTimer.start();
     }
+}
+
+std::vector<QScreen*> thumbnailScreens(QString selector, QScreen* active) {
+    selector = selector.trimmed();
+    if (selector.compare(QStringLiteral("all"), Qt::CaseInsensitive) == 0) {
+        const auto screens = QGuiApplication::screens();
+        return {screens.begin(), screens.end()};
+    }
+    if (selector.compare(QStringLiteral("primary"), Qt::CaseInsensitive) == 0) {
+        if (QScreen* primary = QGuiApplication::primaryScreen())
+            return {primary};
+        return {nullptr};
+    }
+    if (!selector.isEmpty() && selector.compare(QStringLiteral("active"), Qt::CaseInsensitive) != 0) {
+        for (QScreen* screen : QGuiApplication::screens()) {
+            if (screen && screen->name().compare(selector, Qt::CaseInsensitive) == 0)
+                return {screen};
+        }
+    }
+    if (active)
+        return {active};
+    return {QGuiApplication::primaryScreen()};
 }

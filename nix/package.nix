@@ -32,7 +32,7 @@
 let
   hdrCodec = callPackage ./hdr-codec.nix { };
   aecRuntime = callPackage ./aec-runtime.nix { };
-  aecModels = runCommand "hyprcapture-dtln-models" { } ''
+  aecModels = runCommand "plasmashot-dtln-models" { } ''
     mkdir -p "$out"
     cp ${fetchurl { url = "https://raw.githubusercontent.com/breizhn/DTLN-aec/9d24e128b4f409db18227b8babb343016625921f/pretrained_models/dtln_aec_256_1.tflite"; sha256 = "4a3a588b69fd79d837bc068b579a26faa92cac39dddbb00001d2dc1c3d869d60"; }} "$out/dtln_aec_256_1.tflite"
     cp ${fetchurl { url = "https://raw.githubusercontent.com/breizhn/DTLN-aec/9d24e128b4f409db18227b8babb343016625921f/pretrained_models/dtln_aec_256_2.tflite"; sha256 = "fa2590243aad1bf893c5be45b20709e8c50feec65e3604d1d52bae6eeddc23d3"; }} "$out/dtln_aec_256_2.tflite"
@@ -40,7 +40,7 @@ let
     cp ${fetchurl { url = "https://raw.githubusercontent.com/breizhn/DTLN-aec/9d24e128b4f409db18227b8babb343016625921f/pretrained_models/dtln_aec_512_2.tflite"; sha256 = "fb423d867ab25d5f4716bd369c7126b6c84926175c019b832e71bf21de0e9907"; }} "$out/dtln_aec_512_2.tflite"
   '';
 in hyprlandPlugins.mkHyprlandPlugin {
-  pluginName = "hyprcapture";
+  pluginName = "plasmashot";
   version = "0.7.0";
   inherit src;
 
@@ -73,38 +73,38 @@ in hyprlandPlugins.mkHyprlandPlugin {
 
   cmakeFlags = [
     "-DBUILD_TESTING=OFF"
-    "-DHYPRCAPTURE_USE_SYSTEM_OPENCV=ON"
-    "-DHYPRCAPTURE_USE_SYSTEM_ULTRAHDR=ON"
+    "-DPLASMASHOT_USE_SYSTEM_OPENCV=ON"
+    "-DPLASMASHOT_USE_SYSTEM_ULTRAHDR=ON"
   ]
   ++ lib.optionals withAec [
-    "-DHYPRCAPTURE_AEC_MODEL_DIR=${aecModels}"
-    "-DHYPRCAPTURE_TFLITE_LIBRARY=${aecRuntime}/lib/libtensorflowlite_c.so"
+    "-DPLASMASHOT_AEC_MODEL_DIR=${aecModels}"
+    "-DPLASMASHOT_TFLITE_LIBRARY=${aecRuntime}/lib/libtensorflowlite_c.so"
   ]
   ++ [
-    "-DHYPRCAPTURE_DEFAULT_HELPER_PATH=${builtins.placeholder "out"}/bin/hyprcapture-ui"
-    "-DHYPRCAPTURE_TRUSTED_BIN_DIRS=${lib.makeBinPath [ hyprland ffmpeg curl ]}"
+    "-DPLASMASHOT_DEFAULT_HELPER_PATH=${builtins.placeholder "out"}/bin/plasmashot-ui"
+    "-DPLASMASHOT_TRUSTED_BIN_DIRS=${lib.makeBinPath [ hyprland ffmpeg curl ]}"
   ];
 
-  # CMake installs hyprcapture-shot and hyprcapture-ocr into $out/bin alongside the Qt helper.
+  # CMake installs plasmashot-shot and plasmashot-ocr into $out/bin alongside the Qt helper.
   postInstall = ''
-    test -x "$out/bin/hyprcapture-shot"
-    test -x "$out/bin/hyprcapture-ocr"
+    test -x "$out/bin/plasmashot-shot"
+    test -x "$out/bin/plasmashot-ocr"
   '';
   doCheck = false;
   preCheck = ''
     # Nix defaults HOME to an unwritable /homeless-shelter. Tests need a
     # private writable home for their clipboard executable fixture.
-    export HOME="$TMPDIR/hyprcapture-test-home"
+    export HOME="$TMPDIR/plasmashot-test-home"
     mkdir -m 700 -p "$HOME"
     export QT_QPA_PLATFORM=offscreen
-    export HYPRCAPTURE_TEST_HOME="$PWD"
+    export PLASMASHOT_TEST_HOME="$PWD"
   '';
 
   meta = {
-    homepage = "https://github.com/gfhdhytghd/HyprCapture";
+    homepage = "https://github.com/0ekk/plasmashot";
     description = "Hyprland-only screenshot and recording tool";
     license = lib.licenses.gpl3Only;
     inherit (hyprland.meta) platforms;
-    mainProgram = "hyprcapture-ui";
+    mainProgram = "plasmashot-ui";
   };
 }

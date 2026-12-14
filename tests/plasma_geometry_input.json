@@ -1,0 +1,6 @@
+{
+    "KPlugin": {
+        "Name": "Isolated mixed-scale output geometry fixture",
+        "EnabledByDefault": false
+    }
+}

@@ -110,7 +110,7 @@ void drag(AnnotationEditor& editor, const QPoint& from, const QPoint& to) {
     QApplication::processEvents();
 }
 void defaults() {
-    QSettings settings(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/hyprcapture/editor.ini", QSettings::IniFormat);
+    QSettings settings(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/plasmashot/editor.ini", QSettings::IniFormat);
     settings.clear();
     settings.sync();
 }
@@ -166,7 +166,7 @@ class AnnotationEditorTest final : public QObject {
         selectTool(editor,5); drag(editor,{31,33},{71,53});
         auto ink=editor.pqPreviewFrameRendererOn(hdr,173)();
         QVERIFY(!ink.damage.isEmpty()); QVERIFY(ink.damage.boundingRect().width()<hdr.width());
-        QCOMPARE(ink.pixels,hyprcapture::ui::hdrToPq10(editor.previewImageOn(hdr),nullptr,173));
+        QCOMPARE(ink.pixels,plasmashot::ui::hdrToPq10(editor.previewImageOn(hdr),nullptr,173));
         auto same=editor.pqPreviewFrameRendererOn(hdr,173)(); QVERIFY(same.damage.isEmpty());
         QCOMPARE(same.pixels.cacheKey(),ink.pixels.cacheKey());
         editor.undo(); auto undo=editor.pqPreviewFrameRendererOn(hdr,173)();
@@ -193,11 +193,11 @@ class AnnotationEditorTest final : public QObject {
         QImage hdr(image().size(),QImage::Format_RGBA16FPx4_Premultiplied); hdr.fill(Qt::white);
         selectTool(editor,5); drag(editor,{31,33},{71,53});
         const auto base=editor.pqPreviewFrameRendererOn(hdr,173,true)();
-        QCOMPARE(base.pixels,hyprcapture::ui::hdrToPq10(hdr,nullptr,173));
+        QCOMPARE(base.pixels,plasmashot::ui::hdrToPq10(hdr,nullptr,173));
         auto composite=editor.pqPreviewFrameRendererOn(hdr,173)();
         QVERIFY(composite.damage.boundingRect().width()<hdr.width());
-        QCOMPARE(composite.pixels,hyprcapture::ui::hdrToPq10(editor.previewImageOn(hdr),nullptr,173));
-        QCOMPARE(base.pixels,hyprcapture::ui::hdrToPq10(hdr,nullptr,173));
+        QCOMPARE(composite.pixels,plasmashot::ui::hdrToPq10(editor.previewImageOn(hdr),nullptr,173));
+        QCOMPARE(base.pixels,plasmashot::ui::hdrToPq10(hdr,nullptr,173));
     }
 
     void cachedPqPreviewMatchesFullRenderer_data() {
@@ -230,7 +230,7 @@ class AnnotationEditorTest final : public QObject {
         const auto verify = [&](float reference = 173) {
             const QImage exported = editor.resultImageOn(hdr);
             const QImage sdr = editor.resultImage();
-            const auto expected = hyprcapture::ui::hdrToPq10(editor.previewImageOn(hdr), nullptr, reference);
+            const auto expected = plasmashot::ui::hdrToPq10(editor.previewImageOn(hdr), nullptr, reference);
             float peak = 0;
             const auto actual = editor.pqPreviewRendererOn(hdr, reference)(&peak);
             if (actual != expected && actual.size() == expected.size()) {
@@ -282,7 +282,7 @@ class AnnotationEditorTest final : public QObject {
         editor.setHdrEnabled(false); verify(); editor.setHdrEnabled(true); verify();
         verify(203); // Reference-white change invalidates cached base/checker.
         hdr.fill(QColor::fromRgbF(0.3, 0.4, 0.5, 0.5));
-        const auto expected = hyprcapture::ui::hdrToPq10(editor.previewImageOn(hdr), nullptr, 173);
+        const auto expected = plasmashot::ui::hdrToPq10(editor.previewImageOn(hdr), nullptr, 173);
         QCOMPARE(editor.pqPreviewRendererOn(hdr, 173)(nullptr), expected);
     }
 
@@ -313,8 +313,8 @@ class AnnotationEditorTest final : public QObject {
             }
             float peak = 0;
             const auto pq = editor.pqPreviewRendererOn(hdr, reference)(&peak);
-            QCOMPARE(pq, hyprcapture::ui::hdrToPq10(hdr, nullptr, reference));
-            const auto levels = hyprcapture::ui::hdrPresentationLuminances(false, peak, reference);
+            QCOMPARE(pq, plasmashot::ui::hdrToPq10(hdr, nullptr, reference));
+            const auto levels = plasmashot::ui::hdrPresentationLuminances(false, peak, reference);
             QCOMPARE(levels.encodingMaximum, 10000U);
             QCOMPARE(levels.reference, uint32_t(reference));
             QVERIFY(levels.masteringMaximum >= reference);
@@ -331,7 +331,7 @@ class AnnotationEditorTest final : public QObject {
             AnnotationEditor editor; initialize(editor, image());
             selectTool(editor, 5); drag(editor, {31, 33}, {101, 81});
             render = editor.pqPreviewRendererOn(hdr, 173);
-            expected = hyprcapture::ui::hdrToPq10(editor.previewImageOn(hdr), nullptr, 173);
+            expected = plasmashot::ui::hdrToPq10(editor.previewImageOn(hdr), nullptr, 173);
             editor.clearAnnotations();
         }
         auto worker = std::async(std::launch::async, [render] { return render(nullptr); });
@@ -359,7 +359,7 @@ class AnnotationEditorTest final : public QObject {
     }
 
     void touchGestureCancelsDraftAndRequiresAllFingersUp() {
-        using G=hyprcapture::ui::TouchGesture;
+        using G=plasmashot::ui::TouchGesture;
         G g;
         QCOMPARE(g.update({{1,{20,20}}}).front().action,G::Action::BeginStroke);
         QCOMPARE(g.update({{1,{30,30}},{2,{50,30}}}).front().action,G::Action::CancelStroke);
@@ -380,7 +380,7 @@ class AnnotationEditorTest final : public QObject {
         QVERIFY(!canvas->accessibleDescription().isEmpty());
     }
     void finalTouchPanIncludesHorizontalMotion() {
-        using Gesture=hyprcapture::ui::TouchGesture;
+        using Gesture=plasmashot::ui::TouchGesture;
         Gesture gesture;
         gesture.update({{1,{10,20}},{2,{30,20}}},false,true);
         const auto motion=gesture.update({{1,{25,20}},{2,{45,20}}},false,true);
@@ -393,7 +393,7 @@ class AnnotationEditorTest final : public QObject {
         AnnotationEditor editor; const QImage source=image({240,160},Qt::white); initialize(editor,source);
         selectTool(editor,5); drag(editor,{60,40},{100,40});
         const auto before=editor.resultImage(); const auto snapshot=editor.snapshot();
-        hyprcapture::ui::ScrollLayout layout{source.rect(),source.size()};
+        plasmashot::ui::ScrollLayout layout{source.rect(),source.size()};
         editor.setScrollImage(source,layout,true);
         layout.minimumY=-80; layout.maximumY=120; layout.viewportY=120;
         QImage output=image({240,360},Qt::white);
@@ -403,7 +403,7 @@ class AnnotationEditorTest final : public QObject {
         editor.restore(snapshot); QCOMPARE(editor.resultImage(),before);
     }
     void annotationsFollowPinnedPanelPrefixAndSeam() {
-        using hyprcapture::ui::ScrollLayout;
+        using plasmashot::ui::ScrollLayout;
         // Model the actual compositor: prefix [-40,30), then viewport at
         // document 30, with its lower part shifted by maximumY-documentY.
         for(bool afterPin : {false,true}) for(int row : {20,60,130}) {
@@ -430,14 +430,14 @@ class AnnotationEditorTest final : public QObject {
             const auto hdr=editor.resultImageOn(linear);
             QVERIFY(!hdr.isNull());QVERIFY(hdr.pixelColor(200,expected).greenF()<.4F);
             QCOMPARE(editor.previewRendererOn(linear)(),hdr);
-            QCOMPARE(editor.pqPreviewRendererOn(linear, 173)(nullptr), hyprcapture::ui::hdrToPq10(hdr, nullptr, 173));
+            QCOMPARE(editor.pqPreviewRendererOn(linear, 173)(nullptr), plasmashot::ui::hdrToPq10(hdr, nullptr, 173));
             editor.undo();QCOMPARE(editor.resultImage(),output);QCOMPARE(editor.resultImageOn(linear),linear);
             editor.redo();QCOMPARE(editor.resultImage(),result);QCOMPARE(editor.resultImageOn(linear),hdr);
             QCOMPARE(editor.annotatedPreview(output,layout),result);
         }
     }
     void releasedPanelInkKeepsItsFrozenSeam() {
-        using hyprcapture::ui::ScrollLayout;
+        using plasmashot::ui::ScrollLayout;
         for(bool afterRelease : {false,true}) {
             AnnotationEditor editor;auto source=image({240,160},Qt::white);initialize(editor,source);
             ScrollLayout layout{QRect(0,0,160,160),source.size()};
@@ -456,7 +456,7 @@ class AnnotationEditorTest final : public QObject {
         }
     }
     void annotationsOnOccludingTitleDoNotBecomeSidebarPrefixInk() {
-        using hyprcapture::ui::ScrollLayout;
+        using plasmashot::ui::ScrollLayout;
         for(int row : {10,30,130}) {
             AnnotationEditor editor;auto source=image({240,160},Qt::white);initialize(editor,source);
             ScrollLayout layout{QRect(0,0,160,160),source.size()};layout.initialContent=source.rect();
@@ -477,7 +477,7 @@ class AnnotationEditorTest final : public QObject {
         selectTool(editor, 5);
         drag(editor, {60,100}, {100,100});
         auto* canvas = editor.findChild<QWidget*>("annotationCanvas");
-        hyprcapture::ui::ScrollLayout layout{source.rect(), source.size()};
+        plasmashot::ui::ScrollLayout layout{source.rect(), source.size()};
         editor.setScrollImage(source, layout, true);
         editor.setAnnotationPresentation(false, 1, 0);
         const auto before = canvas->grab().toImage();
@@ -528,7 +528,7 @@ class AnnotationEditorTest final : public QObject {
         auto* undo=editor.findChild<QPushButton*>("annotationUndo"); if(undo) QVERIFY(!undo->isEnabled());
     }
     void materialIconsRenderAtRequestedDeviceResolution() {
-        const auto icon = hyprcapture::ui::materialIcon("edit", QColor("#26313d"));
+        const auto icon = plasmashot::ui::materialIcon("edit", QColor("#26313d"));
         QVERIFY(!icon.isNull());
         for (qreal scale : {1.0, 1.25, 1.5, 2.0, 3.0}) {
             const QPixmap pixmap = icon.pixmap(QSize(24, 24), scale);
@@ -545,7 +545,10 @@ class AnnotationEditorTest final : public QObject {
         const auto upscaledBitmap = icon.pixmap(QSize(24, 24), 1.0).toImage().scaled(48, 48, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         QVERIFY(highResolution != upscaledBitmap);
     }
-    void init() { defaults(); }
+    void init() {
+        QTest::failOnWarning(QRegularExpression("^Missing icon "));
+        defaults();
+    }
 
     void transparentExportAndNativeCoordinates() {
         AnnotationEditor editor;
@@ -726,7 +729,7 @@ class AnnotationEditorTest final : public QObject {
         QTest::keyClick(input, Qt::Key_Return);
         QTest::keyClicks(input, "second line");
         QCOMPARE(input->toPlainText(), QString("TRED\nsecond line"));
-        const auto screenshot = qEnvironmentVariable("HYPRCAPTURE_TEST_TEXT_SCREENSHOT");
+        const auto screenshot = qEnvironmentVariable("PLASMASHOT_TEST_TEXT_SCREENSHOT");
         if (!screenshot.isEmpty()) {
             editor.update();
             for (auto* widget : editor.findChildren<QWidget*>()) widget->update();
@@ -758,7 +761,7 @@ class AnnotationEditorTest final : public QObject {
         QTest::mouseClick(minus, Qt::LeftButton); QCOMPARE(spin->value(), 4);
         for (auto* child : {static_cast<QWidget*>(spin), static_cast<QWidget*>(minus), static_cast<QWidget*>(plus)})
             QVERIFY(panel->rect().contains(QRect(child->mapTo(panel, QPoint()), child->size())));
-        const auto screenshot = qEnvironmentVariable("HYPRCAPTURE_TEST_PALETTE_SCREENSHOT");
+        const auto screenshot = qEnvironmentVariable("PLASMASHOT_TEST_PALETTE_SCREENSHOT");
         if (!screenshot.isEmpty()) {
             for (bool dark : {false, true}) {
                 QTest::mouseClick(editor.findChild<QToolButton*>(dark ? "annotationThemeDark" : "annotationThemeLight"), Qt::LeftButton);
@@ -839,7 +842,7 @@ class AnnotationEditorTest final : public QObject {
         QTest::mouseClick(paletteButton, Qt::LeftButton);
         QVERIFY(textPalette->isVisible());
         QVERIFY(editor.rect().contains(textPalette->geometry()));
-        const auto paletteScreenshot = qEnvironmentVariable("HYPRCAPTURE_TEST_TEXT_PALETTE_SCREENSHOT");
+        const auto paletteScreenshot = qEnvironmentVariable("PLASMASHOT_TEST_TEXT_PALETTE_SCREENSHOT");
         if (!paletteScreenshot.isEmpty()) {
             editor.update();
             for (auto* child : editor.findChildren<QWidget*>()) child->update();
@@ -894,7 +897,7 @@ class AnnotationEditorTest final : public QObject {
         QCOMPARE(panel->size(), beforeBlank.size());
         QVERIFY(input->document()->firstBlock().layout()->lineCount() > 1);
         const QRect box(input->viewport()->mapTo(&editor, QPoint()), input->viewport()->size());
-        const QString screenshot = qEnvironmentVariable("HYPRCAPTURE_TEST_STYLED_TEXT_SCREENSHOT");
+        const QString screenshot = qEnvironmentVariable("PLASMASHOT_TEST_STYLED_TEXT_SCREENSHOT");
         if (!screenshot.isEmpty()) {
             editor.update();
             for (auto* widget : editor.findChildren<QWidget*>()) widget->update();
@@ -1366,6 +1369,73 @@ class AnnotationEditorTest final : public QObject {
         selectTool(restored, 5);
         drag(restored, QPoint(20, 30), QPoint(100, 70));
         QCOMPARE(restored.resultImage().pixelColor(60, 50), QColor("#4d94ff"));
+    }
+
+    void configuredShortcutsReplaceDefaults() {
+        {
+            QSettings settings(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/plasmashot/editor.ini", QSettings::IniFormat);
+            settings.setValue("Shortcuts/rectangle", "D");
+            settings.setValue("Shortcuts/undo", QString());
+            settings.setValue("Shortcuts/redo", QStringList{"Ctrl+Shift+Z", "Bogus+Key"});
+            settings.setValue("Shortcuts/color", "Shift+Q");
+        }
+        QTest::ignoreMessage(QtWarningMsg, "Editor shortcut redo: ignoring invalid key \"Bogus+Key\"");
+        QTest::ignoreMessage(QtWarningMsg, "Editor shortcut pen: \"D\" is already in use");
+        AnnotationEditor editor;
+        initialize(editor, image());
+        auto* canvas = editor.findChild<QWidget*>("annotationCanvas");
+        auto* rectangle = editor.findChild<QToolButton*>("annotationTool1");
+        auto* pen = editor.findChild<QToolButton*>("annotationTool5");
+        canvas->setFocus();
+        QTest::keyClick(canvas, Qt::Key_D);
+        QVERIFY(rectangle->isChecked()); // The configured key wins over the pen default.
+        QVERIFY(rectangle->toolTip().endsWith(" (D)"));
+        QVERIFY(!pen->toolTip().contains('('));
+        QCOMPARE(pen->width(), 36);
+        drag(editor, QPoint(20, 30), QPoint(100, 70));
+        const QImage edited = editor.resultImage();
+        QVERIFY(edited != image());
+        canvas->setFocus();
+        QTest::keyClick(canvas, Qt::Key_Z);
+        QTest::keyClick(canvas, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(editor.resultImage(), edited); // Undo is unbound.
+        auto* undo = editor.findChild<QPushButton*>("annotationUndo");
+        QCOMPARE(undo->toolTip(), QString("Undo"));
+        undo->click();
+        QCOMPARE(editor.resultImage(), image());
+        canvas->setFocus();
+        QTest::keyClick(canvas, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(editor.resultImage(), edited);
+        QCOMPARE(editor.findChild<QPushButton*>("annotationRedo")->toolTip(), QString("Redo (Ctrl+Shift+Z)"));
+        auto* color = editor.findChild<QToolButton*>("annotationColorTrigger");
+        QVERIFY(color->toolTip().endsWith(" (Shift+Q)"));
+        QVERIFY(color->width() > 64); // The label grows to fit the key.
+    }
+
+    void hostButtonsFollowShortcutActions() {
+        {
+            QSettings settings(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/plasmashot/editor.ini", QSettings::IniFormat);
+            settings.setValue("Shortcuts/save", "none");
+        }
+        AnnotationEditor editor(AnnotationEditor::OutputActions::ProvidedByHost, nullptr);
+        initialize(editor, image());
+        auto* copy = new QPushButton("Copy");
+        auto* save = new QPushButton("Save");
+        editor.addOutputButton(save, AnnotationEditor::Placement::Toolbar, "save", "save");
+        editor.addOutputButton(copy, AnnotationEditor::Placement::Primary, "content_copy", "copy");
+        QSignalSpy copied(copy, &QPushButton::clicked), saved(save, &QPushButton::clicked);
+        QCOMPARE(copy->toolTip(), QString("Copy (Ctrl+C)"));
+        QCOMPARE(save->toolTip(), QString("Save"));
+        QCOMPARE(editor.shortcutText("copy"), QString("Ctrl+C"));
+        auto* canvas = editor.findChild<QWidget*>("annotationCanvas");
+        canvas->setFocus();
+        QTest::keyClick(canvas, Qt::Key_C, Qt::ControlModifier);
+        QTest::keyClick(canvas, Qt::Key_S, Qt::ControlModifier);
+        QCOMPARE(copied.count(), 1);
+        QCOMPARE(saved.count(), 0); // save=none unbinds Ctrl+S.
+        copy->setEnabled(false);
+        QTest::keyClick(canvas, Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(copied.count(), 1); // A disabled button ignores its key.
     }
 };
 

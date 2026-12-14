@@ -2,8 +2,8 @@
 
 #include <string_view>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 bool desktopEnvironmentNameAllowed(std::string_view name);
 
-} // namespace hyprcapture
+} // namespace plasmashot

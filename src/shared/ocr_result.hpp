@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 inline constexpr std::size_t OcrMaxBytes = 8 * 1024 * 1024;
 inline constexpr std::size_t OcrMaxPoints = 256;
@@ -61,4 +61,4 @@ struct OcrCopyResult { std::string text; std::vector<OcrCopyRow> rows; };
 OcrCopyResult ocrCopyText(const std::vector<OcrResult>& results);
 std::string joinOcrText(const std::vector<OcrResult>& results);
 
-} // namespace hyprcapture
+} // namespace plasmashot

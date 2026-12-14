@@ -16,7 +16,7 @@ void require(bool ok, const char* message) {
 }
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
-    using namespace hyprcapture::ui;
+    using namespace plasmashot::ui;
     QImage hdr(16,8,QImage::Format_RGBA16FPx4_Premultiplied);
     hdr.fill(Qt::transparent);
     auto* values=reinterpret_cast<qfloat16*>(hdr.bits());

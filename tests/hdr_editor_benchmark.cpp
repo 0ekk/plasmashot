@@ -65,7 +65,7 @@ static int interactionBenchmark() {
           [&, pq, began, rendered, queued, frame] {
             const auto received = clock.nsecsElapsed();
             const int fd =
-                memfd_create("hyprcapture-benchmark-legacy", MFD_CLOEXEC);
+                memfd_create("plasmashot-benchmark-legacy", MFD_CLOEXEC);
             if (fd < 0 || ftruncate(fd, pq.sizeInBytes()) < 0)
               std::abort();
             void *data = mmap(nullptr, pq.sizeInBytes(), PROT_READ | PROT_WRITE,
@@ -115,8 +115,8 @@ static int layeredBenchmark(bool fallback, bool sdrMode = false,
       ->click();
   editor.findChild<QSlider *>("annotationHdrGain")
       ->setValue(fallback ? 400 : 100);
-  hyprcapture::ui::HdrShmPool pool;
-  std::vector<std::shared_ptr<hyprcapture::ui::HdrShmBuffer>> inFlight;
+  plasmashot::ui::HdrShmPool pool;
+  std::vector<std::shared_ptr<plasmashot::ui::HdrShmBuffer>> inFlight;
   if (fallback) {
     auto first = editor.pqPreviewFrameRendererOn(hdr, 173)();
     QElapsedTimer startup;
@@ -233,7 +233,7 @@ int main(int argc, char **argv) {
     const double compose =
         median([&] { result = editor.previewRendererOn(hdr)(); });
     const double convert =
-        median([&] { pq = hyprcapture::ui::hdrToPq10(result, &peak, 173); });
+        median([&] { pq = plasmashot::ui::hdrToPq10(result, &peak, 173); });
     const double copy = median([&] {
       std::memcpy(upload.data(), pq.constBits(), size_t(pq.sizeInBytes()));
     });
@@ -264,7 +264,7 @@ int main(int argc, char **argv) {
       QElapsedTimer clock;
       clock.start();
       result = editor.previewRendererOn(hdr)();
-      pq = hyprcapture::ui::hdrToPq10(result, &peak, 173);
+      pq = plasmashot::ui::hdrToPq10(result, &peak, 173);
       std::memcpy(upload.data(), pq.constBits(), size_t(pq.sizeInBytes()));
       oldFrames.push_back(clock.nsecsElapsed() / 1e6);
       clock.restart();

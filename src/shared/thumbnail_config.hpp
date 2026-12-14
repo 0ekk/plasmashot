@@ -5,7 +5,7 @@
 #include <vector>
 #include <utility>
 
-namespace hyprcapture {
+namespace plasmashot {
 inline constexpr std::size_t kThumbnailColorMaxBytes = 64;
 
 // Validate before argv/JSON construction without allocating an unbounded string.
@@ -67,4 +67,4 @@ inline std::vector<std::string> thumbnailStyleArguments(const CaptureDefaults &r
         "--thumbnail-animation",    defaults.thumbnailAnimation ? "1" : "0",
     };
 }
-} // namespace hyprcapture
+} // namespace plasmashot

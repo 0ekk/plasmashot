@@ -13,7 +13,7 @@
 #include <cstring>
 #include <vector>
 using Clock = std::chrono::steady_clock;
-using namespace hyprcapture;
+using namespace plasmashot;
 static void check() {
   auto e = glGetError();
   if (e) {

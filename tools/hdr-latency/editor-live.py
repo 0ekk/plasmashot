@@ -56,8 +56,8 @@ def summarize(run):
     expected = state['before_sha256'] if selected_helper == str(run.parent/'before.sh') else state['after_sha256']
     observed = manifest.get('processes', [])
     helper_ok = known_helper and bool(observed) and all(p['sha256'] == expected for p in observed)
-    handles = [p['handle'] for p in manifest.get('registered_plugins', []) if p['name']=='HyprCapture']
-    prepared = [p['handle'] for p in state['plugin_list'] if p['name']=='HyprCapture']
+    handles = [p['handle'] for p in manifest.get('registered_plugins', []) if p['name']=='PlasmaShot']
+    prepared = [p['handle'] for p in state['plugin_list'] if p['name']=='PlasmaShot']
     result = dict(label=manifest['label'], endpoint='Editor ready and first canvas Paint entry; NOT scanout/presentation',
                   helper_hash_verified=helper_ok, plugin_registration_unchanged=bool(handles) and handles==prepared,
                   complete_editor_trials=bool(trials) and all(t['request_to_begin_edit_return_ms'] is not None for t in trials) and helper_ok and bool(handles) and handles==prepared,
@@ -70,8 +70,8 @@ def summarize(run):
 
 
 def prepare(build, baseline, out):
-    if 'hyprcapture-hdr-phase1' in str(out): raise SystemExit('Phase-1 directory is reserved')
-    old = {key: json.loads(live.ctl('-j','getoption','plugin:hyprcapture:'+key)) for key in ('helper','timing','timing_file')}
+    if 'plasmashot-hdr-phase1' in str(out): raise SystemExit('Phase-1 directory is reserved')
+    old = {key: json.loads(live.ctl('-j','getoption','plugin:plasmashot:'+key)) for key in ('helper','timing','timing_file')}
     subprocess.run(['python3', str(Path(__file__).with_name('phase2a-live.py')), '--prepare', str(build),
                     '--baseline', str(baseline), '--out', str(out)], check=True)
     state = json.loads((out/'state.json').read_text()); state['old_options'] = old
@@ -81,15 +81,15 @@ def prepare(build, baseline, out):
         wrapper = out/(mode+'.sh')
         text = wrapper.read_text().replace(str(logs/(mode+'.log')), str(logs/'ui.log')).replace(str(logs/(mode+'-stderr.log')),str(logs/'helper-stderr.log'))
         wrapper.write_text(text)
-        expression = 'hl.config({plugin={hyprcapture={helper='+json.dumps(str(wrapper))+',timing=true,timing_file='+json.dumps(str(logs/'plugin.log'))+'}}})'
+        expression = 'hl.config({plugin={plasmashot={helper='+json.dumps(str(wrapper))+',timing=true,timing_file='+json.dumps(str(logs/'plugin.log'))+'}}})'
         activate = out/('activate-'+mode+'.sh')
         lines = activate.read_text().splitlines()
         lines = [line if not line.startswith('hyprctl eval ') else 'hyprctl eval '+shlex.quote(expression) for line in lines]
-        handle = next(p['handle'] for p in state['plugin_list'] if p['name']=='HyprCapture')
-        check = 'import json,sys; p=[p for p in json.load(sys.stdin) if p["name"]=="HyprCapture"]; assert len(p)==1 and p[0]["handle"]=='+repr(handle)+', "Registration changed; prepare a fresh directory"'
+        handle = next(p['handle'] for p in state['plugin_list'] if p['name']=='PlasmaShot')
+        check = 'import json,sys; p=[p for p in json.load(sys.stdin) if p["name"]=="PlasmaShot"]; assert len(p)==1 and p[0]["handle"]=='+repr(handle)+', "Registration changed; prepare a fresh directory"'
         lines.insert(4,'hyprctl -j plugins list | python3 -c '+shlex.quote(check))
         activate.write_text('\n'.join(lines)+'\n')
-    expression = 'hl.config({plugin={hyprcapture={helper='+json.dumps(old['helper']['str'])+',timing='+str(old['timing']['bool']).lower()+',timing_file='+json.dumps(old['timing_file']['str'])+'}}})'
+    expression = 'hl.config({plugin={plasmashot={helper='+json.dumps(old['helper']['str'])+',timing='+str(old['timing']['bool']).lower()+',timing_file='+json.dumps(old['timing_file']['str'])+'}}})'
     restore = out/'restore.sh'
     restore.write_text('\n'.join(line if not line.startswith('hyprctl eval ') else 'hyprctl eval '+shlex.quote(expression) for line in restore.read_text().splitlines())+'\n')
     print('Phase 2B: activate-before/after.sh select copied helpers and isolated timing logs; no plugin swap.')

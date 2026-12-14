@@ -5,9 +5,9 @@
 #include <QTest>
 #include <cmath>
 
-using hyprcapture::ui::LiveTextLayout;
+using plasmashot::ui::LiveTextLayout;
 namespace {
-std::vector<hyprcapture::OcrResult> tiltedFixture() {
+std::vector<plasmashot::OcrResult> tiltedFixture() {
     // Private fixture geometry only; text preserves width classes, not content.
     return {
         {"a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字", {{21.299999237060547, 32.16999816894531}, {1698.050048828125, 30.610000610351562}, {1698.0799560546875, 62.77000045776367}, {21.329999923706055, 64.31999969482422}}},
@@ -27,9 +27,9 @@ class LiveTextLayoutTest final : public QObject {
         for (int y=2;y<10;++y) for (int x=0;x<44;++x)
             if ((x>=5&&x<18)||(x>=25&&x<38)) pixels[y*44+x]=0;
         for (bool native : {false,true}) {
-            auto response=hyprcapture::parseOcrApiJson(R"({"results":[{"text":"中文","box":[[0,0],[44,0],[44,12],[0,12]],"text_word":["中","文"],"text_word_boxes":[[0,0,26,12],[20,0,44,12]]}]})");
+            auto response=plasmashot::parseOcrApiJson(R"({"results":[{"text":"中文","box":[[0,0],[44,0],[44,12],[0,12]],"text_word":["中","文"],"text_word_boxes":[[0,0,26,12],[20,0,44,12]]}]})");
             if (!native) response.results[0].words.clear();
-            hyprcapture::refineOcrWordBoxes({pixels.data(),44,12,44},response);
+            plasmashot::refineOcrWordBoxes({pixels.data(),44,12,44},response);
             LiveTextLayout layout; layout.setResults(response.results);
             QCOMPARE(layout.selection(0,1).boundingRect(),QRectF(5,0,13,12));
             QCOMPARE(layout.selection(1,2).boundingRect(),QRectF(25,0,13,12));
@@ -38,7 +38,7 @@ class LiveTextLayoutTest final : public QObject {
         }
     }
     void doubleClickUsesOcrWordBoxAndNotNearestCaret() {
-        const auto response = hyprcapture::parseOcrApiJson(
+        const auto response = plasmashot::parseOcrApiJson(
             R"({"results":[{"text":"北京上海","box":[[0,0],[80,0],[80,20],[0,20]],"words":[{"text":"北京","box":[0,0,40,20]},{"text":"上海","box":[40,0,80,20]}]},{"text":"hello world","box":[[0,30],[110,30],[110,50],[0,50]]}]})");
         QVERIFY(response);
         LiveTextLayout layout;
@@ -53,7 +53,7 @@ class LiveTextLayoutTest final : public QObject {
         QCOMPARE(selected({93, 40}), QStringLiteral("world"));
     }
     void doubleClickWordFallback() {
-        const auto response = hyprcapture::parseOcrApiJson(
+        const auto response = plasmashot::parseOcrApiJson(
             R"({"results":[{"text":"北京上海","box":[[0,0],[80,0],[80,20],[0,20]],"words":[{"text":"北","box":[0,0,20,20]},{"text":"京","box":[20,0,40,20]},{"text":"上","box":[40,0,60,20]},{"text":"海","box":[60,0,80,20]}]},{"text":"hello world","box":[[0,30],[110,30],[110,50],[0,50]]},{"text":"中英mixed混排","box":[[0,60],[130,60],[130,80],[0,80]]}]})");
         QVERIFY(response);
         LiveTextLayout layout;
@@ -76,11 +76,11 @@ class LiveTextLayoutTest final : public QObject {
         QCOMPARE(selected(2, 8), QStringLiteral("混排"));
     }
     void perspectiveAndTallSelection() {
-        auto response=hyprcapture::parseOcrApiJson(R"({"results":[{"text":"中文","box":[[10,10],[90,12],[75,35],[12,30]],"words":[{"text":"中","box":[[10,10],[50,11],[43.5,32.5],[12,30]]},{"text":"文","box":[[50,11],[90,12],[75,35],[43.5,32.5]]}]}]})");
+        auto response=plasmashot::parseOcrApiJson(R"({"results":[{"text":"中文","box":[[10,10],[90,12],[75,35],[12,30]],"words":[{"text":"中","box":[[10,10],[50,11],[43.5,32.5],[12,30]]},{"text":"文","box":[[50,11],[90,12],[75,35],[43.5,32.5]]}]}]})");
         LiveTextLayout layout; layout.setResults(response.results);
         QVERIFY(layout.selection(0,2).contains(QPointF(40,20)));
         QVERIFY(!layout.selection(0,2).contains(QPointF(89,32)));
-        response=hyprcapture::parseOcrApiJson(R"({"results":[{"text":"中文","box":[[0,0],[12,0],[12,44],[0,44]],"words":[{"text":"中","box":[0,5,12,18]},{"text":"文","box":[0,25,12,38]}]}]})");
+        response=plasmashot::parseOcrApiJson(R"({"results":[{"text":"中文","box":[[0,0],[12,0],[12,44],[0,44]],"words":[{"text":"中","box":[0,5,12,18]},{"text":"文","box":[0,25,12,38]}]}]})");
         layout.setResults(response.results);
         QCOMPARE(layout.selection(0,1).boundingRect(),QRectF(0,5,12,13));
         QCOMPARE(layout.selection(1,2).boundingRect(),QRectF(0,25,12,13));
@@ -157,7 +157,7 @@ class LiveTextLayoutTest final : public QObject {
         QVERIFY(selected.contains(layout.runs.front().fromUnit.map(QPointF(.3,.5))));
     }
     void tesseractCjkJoining() {
-        const auto response = hyprcapture::parseTesseractTsv(
+        const auto response = plasmashot::parseTesseractTsv(
             "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
             "5\t1\t1\t1\t1\t1\t0\t0\t10\t20\t95\t中\n"
             "5\t1\t1\t1\t1\t2\t30\t0\t10\t20\t95\t文\n");
@@ -174,7 +174,7 @@ class LiveTextLayoutTest final : public QObject {
         QVERIFY(layout.selection(run.begin, run.end).contains(run.fromUnit.map(QPointF(.5,.5))));
     }
     void estimationRatio() {
-        hyprcapture::OcrResult line{"A中",{{0,0},{90,0},{90,20},{0,20}}};
+        plasmashot::OcrResult line{"A中",{{0,0},{90,0},{90,20},{0,20}}};
         LiveTextLayout layout; layout.setResults({line});
         const auto& plain = layout.runs[0].glyphs;
         QVERIFY(std::abs(plain[0].x1-1./3)<1e-12);
@@ -194,7 +194,7 @@ class LiveTextLayoutTest final : public QObject {
         QVERIFY(std::abs((gap[2].x1-gap[2].x0)/(gap[1].x1-gap[1].x0)-2)<1e-12);
     }
     void mixedWordFallback() {
-        const auto response=hyprcapture::parseOcrJsonLines(
+        const auto response=plasmashot::parseOcrJsonLines(
             R"({"text":"A中","poly":[[0,0],[120,0],[120,20],[0,20]],"words":[{"text":"A","box":[10,0,20,20]},{"text":"中","box":[70,0,110,20]}]})" "\n"
             R"({"text":"A中","poly":[[0,30],[120,30],[120,50],[0,50]]})" "\n"
             R"({"text":"A中","poly":[[0,60],[120,60],[120,80],[0,80]],"words":[{"text":"bad","box":[0,60,50,80]}]})");
@@ -214,7 +214,7 @@ class LiveTextLayoutTest final : public QObject {
         }
     }
     void simpleApiNativeWordBoxes() {
-        const auto response = hyprcapture::parseOcrApiJson(
+        const auto response = plasmashot::parseOcrApiJson(
             R"({"results":[{"text":"A 中","box":[[0,0],[120,0],[120,20],[0,20]],"text_word":["A"," ","中"],"text_word_boxes":[[[10,0],[20,0],[20,20],[10,20]],null,[70,0,110,20]]}]})");
         QVERIFY(response);
         QVERIFY(response.warning.empty());
@@ -239,21 +239,21 @@ class LiveTextLayoutTest final : public QObject {
     }
     void wordBoxes() {
         QFETCH(double, angle); QFETCH(double, height);
-        hyprcapture::OcrResult result;
+        plasmashot::OcrResult result;
         result.text = "中 文!OCR";
         QTransform rotation; rotation.translate(10, 50); rotation.rotate(angle);
         for (const auto p : rotation.map(QPolygonF(QRectF(0,0,200,20)))) result.poly.push_back({p.x(),p.y()});
         // The words are axis-aligned even when the line is rotated, and may
         // extend vertically beyond it. Their projection alone sets caret x.
         auto word = [&](std::string text, double left, double right) {
-            return hyprcapture::OcrWord{std::move(text), {{left,40},{right,40},{right,40+height},{left,40+height}}, {}};
+            return plasmashot::OcrWord{std::move(text), {{left,40},{right,40},{right,40+height},{left,40+height}}, {}};
         };
         result.words = {word("中",20,40), word("文",80,110), word("OCR",130,190)};
         LiveTextLayout layout; layout.setResults({result});
         QCOMPARE(layout.text, QString::fromUtf8(result.text));
         const auto& run = layout.runs.front();
         const auto inverse = run.fromUnit.inverted();
-        auto interval = [&](const hyprcapture::OcrWord& word) {
+        auto interval = [&](const plasmashot::OcrWord& word) {
             double lo = 1, hi = 0;
             for (const auto p : word.poly) {
                 const double x = inverse.map(QPointF(p.x,p.y)).x();
@@ -289,7 +289,7 @@ class LiveTextLayoutTest final : public QObject {
         }
     }
     void overlappingWordIntervals() {
-        hyprcapture::OcrResult result{"ABC",{{0,0},{100,0},{100,20},{0,20}}};
+        plasmashot::OcrResult result{"ABC",{{0,0},{100,0},{100,20},{0,20}}};
         result.words = {{"A",{{-10,-10},{60,-10},{60,30},{-10,30}}},
                         {"B",{{40,-10},{80,-10},{80,30},{40,30}}},
                         {"C",{{20,-10},{120,-10},{120,30},{20,30}}}};
@@ -301,7 +301,7 @@ class LiveTextLayoutTest final : public QObject {
         QCOMPARE(last,1.);
     }
     void graphemeWordIntervals() {
-        hyprcapture::OcrResult result{"😀é中",{{0,0},{100,0},{100,20},{0,20}}};
+        plasmashot::OcrResult result{"😀é中",{{0,0},{100,0},{100,20},{0,20}}};
         result.words = {{"😀",{{0,0},{10,0},{10,20},{0,20}}},
                         {"é",{{10,0},{70,0},{70,20},{10,20}}},
                         {"中",{{70,0},{100,0},{100,20},{70,20}}}};
@@ -320,7 +320,7 @@ class LiveTextLayoutTest final : public QObject {
     void rotatedHit() {
         QFETCH(double,angle);
         QTransform transform; transform.translate(150,150); transform.rotate(angle);
-        hyprcapture::OcrResult result; result.text="A😀é中";
+        plasmashot::OcrResult result; result.text="A😀é中";
         for(const auto p:transform.map(QPolygonF(QRectF(0,0,200,30)))) result.poly.push_back({p.x(),p.y()});
         LiveTextLayout layout; layout.setResults({result});
         auto& run=layout.runs.front();

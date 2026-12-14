@@ -13,7 +13,7 @@ ffmpeg = shutil.which('ffmpeg')
 if not ffmpeg:
     sys.exit(77)
 
-with SessionLockFixture() as lock, tempfile.TemporaryDirectory(prefix='hc-transcode-') as folder:
+with SessionLockFixture() as lock, tempfile.TemporaryDirectory(prefix='ps-transcode-') as folder:
     root = Path(folder)
     source = root / 'source.mkv'
     output = root / 'output.apng'
@@ -67,7 +67,7 @@ with SessionLockFixture() as lock, tempfile.TemporaryDirectory(prefix='hc-transc
         fake = root / 'ffmpeg'
         prefix = [bwrap, '--ro-bind', '/', '/', '--bind', str(root), str(root),
                   '--ro-bind', str(fake), str(Path(ffmpeg).resolve())]
-        for program in ('#!/nonexistent-hc-interpreter\n', '#!/bin/sh\nexit 0\n'):
+        for program in ('#!/nonexistent-ps-interpreter\n', '#!/bin/sh\nexit 0\n'):
             fake.write_text(program)
             fake.chmod(0o700)
             run(prefix)
@@ -119,7 +119,7 @@ with SessionLockFixture() as lock, tempfile.TemporaryDirectory(prefix='hc-transc
     for n in (1, 2):
         path = root / f'output-{n}.apng'
         subprocess.run([ffmpeg, '-v', 'error', '-i', str(path), '-f', 'null', '-'], check=True)
-    assert not list(root.glob('.hyprcapture-apng-*'))
+    assert not list(root.glob('.plasmashot-apng-*'))
 
 # The compositor branch cannot be invoked without loading a live plugin.
 # Guard its recovery contract alongside the real helper integration coverage.

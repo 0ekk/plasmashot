@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace hyprcapture {
+namespace plasmashot {
 // The fd must be nonblocking. Backpressure waits until progress or cancellation.
 int writeRecordingBytes(int fd, std::span<const unsigned char> bytes, std::stop_token stop);
 // Stream raw RGBA with capture timestamps to FFmpeg without synthesizing CFR
@@ -28,4 +28,4 @@ class TimestampedRgbaWriter {
 std::vector<std::string> timestampedRgbaInputArgs();
 std::vector<std::string> timestampedRgbaOutputArgs();
 std::int64_t recordingTailPts(std::int64_t lastPtsUs, std::int64_t endUs, int fps);
-} // namespace hyprcapture
+} // namespace plasmashot

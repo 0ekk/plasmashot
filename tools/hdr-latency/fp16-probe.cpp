@@ -1,4 +1,4 @@
-// Standalone capability/presentation experiment. No HyprCapture plugin needed.
+// Standalone capability/presentation experiment. No PlasmaShot plugin needed.
 #include "color-management-client.h"
 #include "linux-dmabuf-client.h"
 #include "presentation-time-client.h"
@@ -440,8 +440,8 @@ int main(int argc, char **argv) {
   xdg_surface_add_listener(xs, &xsl, &s);
   auto *top = xdg_surface_get_toplevel(xs);
   xdg_toplevel_add_listener(top, &tl, &s);
-  xdg_toplevel_set_title(top, "HyprCapture FP16 HDR feasibility (3 seconds)");
-  xdg_toplevel_set_app_id(top, "hyprcapture-fp16-probe");
+  xdg_toplevel_set_title(top, "PlasmaShot FP16 HDR feasibility (3 seconds)");
+  xdg_toplevel_set_app_id(top, "plasmashot-fp16-probe");
   auto *cs = wp_color_manager_v1_get_surface(s.cm, surf);
   wp_color_management_surface_v1_set_image_description(cs, description, 0);
   wl_surface_commit(surf);

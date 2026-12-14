@@ -4,7 +4,10 @@
 #include <QImage>
 #include <QString>
 
-namespace hyprcapture::ui {
+class QDir;
+
+namespace plasmashot::ui {
+QString uniqueCapturePath(const QDir& dir, const QString& filename, const QString& extension);
 struct CaptureOutputResult {
     QString savedPath;
     QString saveError;
@@ -32,4 +35,4 @@ struct CaptureSave {
     QString error;
     bool save();
 };
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

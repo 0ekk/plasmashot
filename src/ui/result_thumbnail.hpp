@@ -3,6 +3,10 @@
 #include "ui/hdr_backdrop.hpp"
 #include "shared/thumbnail_config.hpp"
 #include "ui/capture_output.hpp"
+#include <functional>
+#include <memory>
+#include <optional>
+#include <utility>
 #include <vector>
 #include <QPixmap>
 #include <QPoint>
@@ -24,13 +28,18 @@ class ResultThumbnail final : public QWidget {
 
   public:
     ResultThumbnail(const QPixmap &pixmap, QString path, QString restoreClipboardPath, QString deleteRoot, int timeoutMs, bool copyFile = false,
-                    QScreen *targetScreen = nullptr, QWidget *parent = nullptr, const hyprcapture::CaptureDefaults &defaults = {});
+                    QScreen *targetScreen = nullptr, QWidget *parent = nullptr, const plasmashot::CaptureDefaults &defaults = {});
     ~ResultThumbnail() override;
-    void setSaveCapture(std::shared_ptr<hyprcapture::ui::CaptureSave> capture);
+    void setSaveCapture(std::shared_ptr<plasmashot::ui::CaptureSave> capture);
     void refreshSaveActions();
+    enum class PublishedAction { Copy, Delete };
+    Q_ENUM(PublishedAction)
+    void setPublishedActions(bool canDelete, bool canRestore);
+    void completePublishedAction(const QString& error);
     void setHdrImage(const QImage& image);
     void setOutputPath(const QString& path);
     void setDragPath(const QString& path) { m_dragPath = path; }
+    void setDragPathProvider(std::function<QString()> provider) { m_dragPathProvider = std::move(provider); }
     void setImagePixmap(const QPixmap& pixmap);
     void setTranscodeProgress(double progress);
     void finishTranscodeProgress(bool success, int timeoutMs);
@@ -40,6 +49,8 @@ class ResultThumbnail final : public QWidget {
 
   signals:
     void captureSaved();
+    void fileDropped();
+    void publishedActionRequested(PublishedAction action);
     void swipeOffsetChanged(const QPointF& offset);
     void swipeResetStarted();
     void swipeActionStarted(bool deleteRequested);
@@ -62,7 +73,7 @@ class ResultThumbnail final : public QWidget {
     bool openWithPortal(const QString& path);
     bool openWithApp(const QString& appId, const QString& path);
     void toggleMenu();
-    std::shared_ptr<hyprcapture::ui::CaptureSave> m_saveCapture;
+    std::shared_ptr<plasmashot::ui::CaptureSave> m_saveCapture;
     QPushButton* m_saveButton = nullptr;
     QPushButton* m_quickSaveButton = nullptr;
     QWidget* m_actionRow = nullptr;
@@ -74,20 +85,27 @@ class ResultThumbnail final : public QWidget {
     void updateSwipeVisual();
     void resetSwipe();
     void animateSwipeOut(SwipeAction action, bool finalizeAction);
+    bool canDeleteResult() const;
+    void requestPublishedAction(PublishedAction action);
     void deleteAndClose();
     void restoreClipboard() const;
     void startCloseTimer(int timeoutMs);
 
     void updateHdrGeometry();
-    std::unique_ptr<hyprcapture::ui::HdrBackdrop> m_hdrBackdrop;
-    hyprcapture::CaptureDefaults m_defaults;
+    std::unique_ptr<plasmashot::ui::HdrBackdrop> m_hdrBackdrop;
+    plasmashot::CaptureDefaults m_defaults;
     QPixmap m_copyPixmap;
     QPixmap m_dragPreview;
     QString m_path;
     QString m_dragPath;
+    std::function<QString()> m_dragPathProvider;
     QString m_restoreClipboardPath;
     QString m_deleteRoot;
     bool    m_copyFile = false;
+    bool    m_publishedActions = false;
+    bool    m_canDeleteOrRestore = false;
+    std::optional<PublishedAction> m_pendingAction;
+    QLabel* m_actionError = nullptr;
     QPointer<QScreen> m_targetScreen;
     QWidget* m_card = nullptr;
     SwipeBackdrop* m_swipeBackdrop = nullptr;
@@ -105,4 +123,111 @@ class ResultThumbnail final : public QWidget {
     bool    m_transcodeProgressActive = false;
     QTimer  m_closeTimer;
     QTimer  m_swipeResetTimer;
+};
+
+// Thumbnail screens for thumbnail_monitor: `all`, `primary`, an output name, or `active`. The caller supplies the
+// active screen (Hyprland: under the pointer; Plasma: the captured output); without one, `active` uses the primary.
+std::vector<QScreen*> thumbnailScreens(QString selector, QScreen* active);
+
+// One result thumbnail per selected screen with synchronized swipes.
+class ResultThumbnailCollection {
+  public:
+    ResultThumbnailCollection(const QPixmap &pixmap, const QString &path, const QString &restoreClipboardPath, const QString &deleteRoot, int timeoutMs,
+                              bool copyFile, const std::vector<QScreen *> &screens, const plasmashot::CaptureDefaults &defaults) {
+        for (QScreen* screen : screens) {
+            m_thumbnails.push_back(
+                std::make_unique<ResultThumbnail>(pixmap, path, restoreClipboardPath, deleteRoot, timeoutMs, copyFile, screen, nullptr, defaults));
+        }
+        if (m_thumbnails.empty())
+            m_thumbnails.push_back(
+                std::make_unique<ResultThumbnail>(pixmap, path, restoreClipboardPath, deleteRoot, timeoutMs, copyFile, nullptr, nullptr, defaults));
+        connectSwipeSynchronization();
+    }
+
+    void setSaveCapture(const std::shared_ptr<plasmashot::ui::CaptureSave>& capture) {
+        for (const auto& thumbnail : m_thumbnails) {
+            thumbnail->setSaveCapture(capture);
+            QObject::connect(thumbnail.get(), &ResultThumbnail::captureSaved, thumbnail.get(), [this] {
+                for (const auto& other : m_thumbnails) other->refreshSaveActions();
+            });
+        }
+    }
+
+    void setHdrImage(const QImage& image) {
+        for (const auto& thumbnail : m_thumbnails) thumbnail->setHdrImage(image);
+    }
+
+    void setDragPath(const QString& path) {
+        for (const auto& thumbnail : m_thumbnails) thumbnail->setDragPath(path);
+    }
+
+    void setDragPathProvider(const std::function<QString()>& provider) {
+        for (const auto& thumbnail : m_thumbnails) thumbnail->setDragPathProvider(provider);
+    }
+
+    void setPublishedActions(bool canDelete, bool canRestore) {
+        for (const auto& thumbnail : m_thumbnails) thumbnail->setPublishedActions(canDelete, canRestore);
+    }
+
+    void completePublishedAction(const QString& error) {
+        for (const auto& thumbnail : m_thumbnails) thumbnail->completePublishedAction(error);
+    }
+
+    // Connect per-thumbnail signals; swipes are already synchronized across the collection.
+    const std::vector<std::unique_ptr<ResultThumbnail>>& thumbnails() const { return m_thumbnails; }
+
+    void show() {
+        for (const auto& thumbnail : m_thumbnails)
+            thumbnail->show();
+    }
+
+    void setOutputPath(const QString& path) {
+        for (const auto& thumbnail : m_thumbnails)
+            thumbnail->setOutputPath(path);
+    }
+
+    void setImagePixmap(const QPixmap& pixmap) {
+        for (const auto& thumbnail : m_thumbnails)
+            thumbnail->setImagePixmap(pixmap);
+    }
+
+    void setTranscodeProgress(double progress) {
+        for (const auto& thumbnail : m_thumbnails)
+            thumbnail->setTranscodeProgress(progress);
+    }
+
+    void finishTranscodeProgress(bool success, int timeoutMs) {
+        for (const auto& thumbnail : m_thumbnails)
+            thumbnail->finishTranscodeProgress(success, timeoutMs);
+    }
+
+  private:
+    void connectSwipeSynchronization() {
+        if (m_thumbnails.size() < 2)
+            return;
+
+        for (const auto& sourceOwner : m_thumbnails) {
+            ResultThumbnail* source = sourceOwner.get();
+            QObject::connect(source, &ResultThumbnail::swipeOffsetChanged, source, [this, source](const QPointF& offset) {
+                for (const auto& thumbnail : m_thumbnails) {
+                    if (thumbnail.get() != source)
+                        thumbnail->applySynchronizedSwipeOffset(offset);
+                }
+            });
+            QObject::connect(source, &ResultThumbnail::swipeResetStarted, source, [this, source] {
+                for (const auto& thumbnail : m_thumbnails) {
+                    if (thumbnail.get() != source)
+                        thumbnail->resetSynchronizedSwipe();
+                }
+            });
+            QObject::connect(source, &ResultThumbnail::swipeActionStarted, source, [this, source](bool deleteRequested) {
+                for (const auto& thumbnail : m_thumbnails) {
+                    if (thumbnail.get() != source)
+                        thumbnail->animateSynchronizedSwipeOut(deleteRequested);
+                }
+            });
+        }
+    }
+
+    std::vector<std::unique_ptr<ResultThumbnail>> m_thumbnails;
 };

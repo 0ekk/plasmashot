@@ -18,7 +18,7 @@
 #include <unistd.h>
 #include <vector>
 #include <string_view>
-using namespace hyprcapture;
+using namespace plasmashot;
 static QImage fixture() {
   QImage image(96, 48, QImage::Format_RGBA16FPx4);
   image.setColorSpace(QColorSpace::SRgbLinear);

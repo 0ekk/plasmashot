@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace hyprcapture::gpuwire {
+namespace plasmashot::gpuwire {
 
 constexpr std::size_t HCGF_BYTES = 232;
 constexpr std::size_t HCGI_BYTES = 88;
@@ -55,4 +55,4 @@ bool decode(const std::uint8_t*, std::size_t, Frame&, Error* = nullptr);
 bool encode(const Release&, std::array<std::uint8_t, HCGR_BYTES>&, Error* = nullptr);
 bool decode(const std::uint8_t*, std::size_t, Release&, Error* = nullptr);
 
-} // namespace hyprcapture::gpuwire
+} // namespace plasmashot::gpuwire

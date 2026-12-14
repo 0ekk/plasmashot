@@ -101,7 +101,7 @@ hl.config({
 ```
 
 Load the newly built plugin into the child, launch
-`hyprcapture-fullscreen-window-fixture` with the child's runtime/display, and
+`plasmashot-fullscreen-window-fixture` with the child's runtime/display, and
 set the child's output mode again with `hl.monitor` once the parent has
 configured the nested window. Verify the output dimensions before comparing
 runs; a parent tiling compositor can initially offer another window size.

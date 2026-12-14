@@ -3,8 +3,8 @@
 #include <cstdlib>
 #include <iostream>
 
-using namespace hyprcapture;
-using namespace hyprcapture::ui::thumbnail;
+using namespace plasmashot;
+using namespace plasmashot::ui::thumbnail;
 
 namespace {
 void require(bool condition, const char *message) {
@@ -19,7 +19,7 @@ QString legacyStyle(const QPalette &palette) {
     const QColor bg = palette.color(QPalette::Window);
     const QColor fg = palette.color(QPalette::WindowText);
     const QColor highlight = palette.color(QPalette::Highlight);
-    return hyprcapture::ui::thumbnail::imageStyleSheet() +
+    return plasmashot::ui::thumbnail::imageStyleSheet() +
            QStringLiteral("#thumbnail { background: transparent; border: none; }"
                           "#thumbnailMenu { background: rgba(%1,%2,%3,242); border: none; }"
                           "#thumbnailOpenWithMenu { background: rgba(%1,%2,%3,242); border: none; }"

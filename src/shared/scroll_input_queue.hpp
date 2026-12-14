@@ -3,7 +3,7 @@
 #include <deque>
 #include <utility>
 
-namespace hyprcapture {
+namespace plasmashot {
 enum class ScrollInputDisposition { Deliver, Queued, Dropped, Overflow };
 
 // Keep the pre-baseline gesture ordered until its backlog has drained. In
@@ -42,4 +42,4 @@ ScrollInputDisposition queueScrollInput(std::deque<Input>& pending, Input input,
   pending.push_back(std::move(input));
   return ScrollInputDisposition::Queued;
 }
-} // namespace hyprcapture
+} // namespace plasmashot

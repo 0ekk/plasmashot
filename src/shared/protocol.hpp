@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 struct Rect {
     double x = 0.0;
@@ -98,4 +98,4 @@ std::optional<CaptureSession> decodeSessionJson(const std::string& json);
 std::string encodeRecordingRequestJson(const RecordingRequest& request);
 std::optional<RecordingRequest> decodeRecordingRequestJson(const std::string& json);
 
-} // namespace hyprcapture
+} // namespace plasmashot

@@ -10,7 +10,7 @@
 #include <thread>
 
 namespace {
-using namespace hyprcapture::audio;
+using namespace plasmashot::audio;
 constexpr size_t slots = 256, delayBlocks = 5; // 40 ms scheduling + 24 ms model history.
 std::atomic<bool> unhealthy{false};
 struct Block { std::array<float, dtln::Stream48::packet> mic{}, ref{}, out{}; std::atomic<uint64_t> completed{UINT64_MAX}; };
@@ -101,7 +101,7 @@ int initialize(const spa_handle_factory*, spa_handle* handle, const spa_dict*, c
     };
     impl->handle.clear = [](spa_handle* h) { reinterpret_cast<Impl*>(h)->~Impl(); return 0; };
     impl->aec.iface = SPA_INTERFACE_INIT(SPA_TYPE_INTERFACE_AUDIO_AEC, SPA_VERSION_AUDIO_AEC, &methods, impl);
-    impl->aec.name = "HyprCapture DTLN-AEC"; impl->aec.latency = "384/48000";
+    impl->aec.name = "PlasmaShot DTLN-AEC"; impl->aec.latency = "384/48000";
     return 0;
 }
 const spa_handle_factory factory{SPA_VERSION_HANDLE_FACTORY, SPA_NAME_AEC, nullptr, getSize, initialize, nullptr};
@@ -109,4 +109,4 @@ const spa_handle_factory factory{SPA_VERSION_HANDLE_FACTORY, SPA_NAME_AEC, nullp
 extern "C" SPA_EXPORT int spa_handle_factory_enum(const spa_handle_factory** result, uint32_t* index) {
     if ((*index)++ != 0) return 0; *result = &factory; return 1;
 }
-extern "C" SPA_EXPORT bool hyprcapture_aec_unhealthy() { return unhealthy.load(); }
+extern "C" SPA_EXPORT bool plasmashot_aec_unhealthy() { return unhealthy.load(); }

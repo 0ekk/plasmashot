@@ -5,7 +5,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 HdrShmBuffer::~HdrShmBuffer() {
   if (data)
     munmap(data, size_t(bytes));
@@ -57,7 +57,7 @@ HdrShmUpdate HdrShmPool::prepare(const QImage &image, const QRegion &damage) {
     b->size = image.size();
     b->stride = image.bytesPerLine();
     b->bytes = image.sizeInBytes();
-    b->fd = memfd_create("hyprcapture-hdr-preview", MFD_CLOEXEC);
+    b->fd = memfd_create("plasmashot-hdr-preview", MFD_CLOEXEC);
     if (b->fd < 0 || ftruncate(b->fd, b->bytes) < 0)
       return {};
     b->data = mmap(nullptr, size_t(b->bytes), PROT_READ | PROT_WRITE,
@@ -91,4 +91,4 @@ HdrShmUpdate HdrShmPool::prepare(const QImage &image, const QRegion &damage) {
   m_pendingDamage = {};
   return update;
 }
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

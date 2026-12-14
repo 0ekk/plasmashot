@@ -39,7 +39,7 @@ inline HANDLE g_pluginHandle = nullptr;
 
 namespace {
 
-constexpr const char* kOverlayLayerRuleName = "hyprcapture-ui-no-compositor-anim";
+constexpr const char* kOverlayLayerRuleName = "plasmashot-ui-no-compositor-anim";
 constexpr auto        kMinDispatchInterval = std::chrono::milliseconds(750);
 constexpr std::array  kLuaFunctionNames = {
     "open",
@@ -68,7 +68,7 @@ std::deque<std::string>               g_configValueNames;
 WP<Config::IConfigManager>            g_registrationManager;
 
 std::string configName(const std::string& suffix) {
-    return "plugin:hyprcapture:" + suffix;
+    return "plugin:plasmashot:" + suffix;
 }
 
 const Config::SConfigOptionReply configOption(const std::string& name) {
@@ -127,11 +127,11 @@ bool configBool(const std::string& suffix, bool fallback) {
 }
 
 CHyprSignalListener g_timingTickListener;
-hyprcapture::ConfigReloadListeners<CHyprSignalListener> g_configReloadListeners;
+plasmashot::ConfigReloadListeners<CHyprSignalListener> g_configReloadListeners;
 std::chrono::steady_clock::time_point g_nextTimingRefresh;
 
 void refreshTimingConfig() {
-    hyprcapture::refreshTimingConfig(configBool("timing", false), configString("timing_file", ""));
+    plasmashot::refreshTimingConfig(configBool("timing", false), configString("timing_file", ""));
     g_nextTimingRefresh = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
 }
 
@@ -153,7 +153,7 @@ void addBoolConfig(const char* suffix, const char* description, bool fallback) {
 void registerConfigValues() {
     g_configValueNames.clear();
 
-    addStringConfig("default_mode", "Default HyprCapture mode", "region");
+    addStringConfig("default_mode", "Default PlasmaShot mode", "region");
     addStringConfig("fullscreen_scope", "Fullscreen capture scope", "all");
     addStringConfig("overlay_scope", "Overlay monitor scope (fix, focus, or all)", "fix");
     addStringConfig("window_background", "Window capture background mode", "follow-system");
@@ -235,16 +235,16 @@ void registerConfigValues() {
     addStringConfig("watermark_position", "Watermark position", "central");
     addStringConfig("watermark_width", "Watermark width", "20%");
     addStringConfig("watermark_offset", "Watermark offset", "0 0");
-    addBoolConfig("timing", "Enable HyprCapture timing traces", false);
+    addBoolConfig("timing", "Enable PlasmaShot timing traces", false);
     addStringConfig("timing_file", "Private timing trace output file", "");
 }
 
-SDispatchResult dispatchResult(const hyprcapture::LaunchResult& result) {
+SDispatchResult dispatchResult(const plasmashot::LaunchResult& result) {
     return result.success ? SDispatchResult{.success = true} : SDispatchResult{.success = false, .error = result.error};
 }
 
-hyprcapture::CaptureDefaults readDefaults() {
-    hyprcapture::CaptureDefaults defaults;
+plasmashot::CaptureDefaults readDefaults() {
+    plasmashot::CaptureDefaults defaults;
     defaults.ocr.mode = configString("ocr_mode", defaults.ocr.mode);
     defaults.ocr.engine = configString("ocr_engine", defaults.ocr.engine);
     defaults.ocr.languages = configString("ocr_languages", defaults.ocr.languages);
@@ -253,17 +253,17 @@ hyprcapture::CaptureDefaults readDefaults() {
     defaults.ocr.timeout = configInt("ocr_timeout", defaults.ocr.timeout);
     defaults.ocr.apiUrl = configString("ocr_api_url", defaults.ocr.apiUrl);
     defaults.ocr.apiKey = configString("ocr_api_key", defaults.ocr.apiKey);
-    defaults.mode = hyprcapture::parseCaptureMode(configString("default_mode", hyprcapture::toString(defaults.mode)), defaults.mode);
+    defaults.mode = plasmashot::parseCaptureMode(configString("default_mode", plasmashot::toString(defaults.mode)), defaults.mode);
     defaults.fullscreenScope =
-        hyprcapture::parseFullscreenScope(configString("fullscreen_scope", hyprcapture::toString(defaults.fullscreenScope)), defaults.fullscreenScope);
+        plasmashot::parseFullscreenScope(configString("fullscreen_scope", plasmashot::toString(defaults.fullscreenScope)), defaults.fullscreenScope);
     defaults.overlayScope =
-        hyprcapture::parseOverlayScope(configString("overlay_scope", hyprcapture::toString(defaults.overlayScope)), defaults.overlayScope);
+        plasmashot::parseOverlayScope(configString("overlay_scope", plasmashot::toString(defaults.overlayScope)), defaults.overlayScope);
     defaults.windowBackground =
-        hyprcapture::parseWindowBackground(configString("window_background", hyprcapture::toString(defaults.windowBackground)), defaults.windowBackground);
-    defaults.windowBorder = hyprcapture::parseDecorationPolicy(configString("window_border", hyprcapture::toString(defaults.windowBorder)), defaults.windowBorder);
-    defaults.windowShadow = hyprcapture::parseDecorationPolicy(configString("window_shadow", hyprcapture::toString(defaults.windowShadow)), defaults.windowShadow);
+        plasmashot::parseWindowBackground(configString("window_background", plasmashot::toString(defaults.windowBackground)), defaults.windowBackground);
+    defaults.windowBorder = plasmashot::parseDecorationPolicy(configString("window_border", plasmashot::toString(defaults.windowBorder)), defaults.windowBorder);
+    defaults.windowShadow = plasmashot::parseDecorationPolicy(configString("window_shadow", plasmashot::toString(defaults.windowShadow)), defaults.windowShadow);
     defaults.notificationBackend =
-        hyprcapture::parseNotificationBackend(configString("notification_backend", hyprcapture::toString(defaults.notificationBackend)), defaults.notificationBackend);
+        plasmashot::parseNotificationBackend(configString("notification_backend", plasmashot::toString(defaults.notificationBackend)), defaults.notificationBackend);
     defaults.save = configBool("save", defaults.save);
     defaults.clipboard = configBool("clipboard", defaults.clipboard);
     defaults.showThumbnail = configBool("show_thumbnail", defaults.showThumbnail);
@@ -280,7 +280,7 @@ hyprcapture::CaptureDefaults readDefaults() {
     defaults.dynamicWindowMetadata = configBool("dynamic_window_metadata", defaults.dynamicWindowMetadata);
     defaults.windowWheelScroll = configBool("window_wheel_scroll", defaults.windowWheelScroll);
     defaults.windowWheelScope =
-        hyprcapture::parseWindowWheelScope(configString("window_wheel_scope", hyprcapture::toString(defaults.windowWheelScope)), defaults.windowWheelScope);
+        plasmashot::parseWindowWheelScope(configString("window_wheel_scope", plasmashot::toString(defaults.windowWheelScope)), defaults.windowWheelScope);
     defaults.fullscreenPreviewRounding = configString("fullscreen_preview_rounding", defaults.fullscreenPreviewRounding);
     defaults.saveDir = configString("save_dir", defaults.saveDir);
     defaults.screenshotFormat = configString("screenshot_format", defaults.screenshotFormat);
@@ -307,7 +307,7 @@ hyprcapture::CaptureDefaults readDefaults() {
     if (defaults.recordAudioMix != "manual" && defaults.recordAudioMix != "auto-balance" && defaults.recordAudioMix != "voice-priority") defaults.recordAudioMix = "voice-priority";
     defaults.recordAudioSystemGain = std::clamp<std::int64_t>(configInt("record_audio_system_gain", 0), -61, 24);
     defaults.recordAudioMicGain = std::clamp<std::int64_t>(configInt("record_audio_mic_gain", 0), -61, 24);
-    defaults.recordAudio = hyprcapture::parseRecordAudio(configString("record_audio", "off"));
+    defaults.recordAudio = plasmashot::parseRecordAudio(configString("record_audio", "off"));
     defaults.recordAudioOutput = configString("record_audio_output", "auto");
     defaults.recordAudioInput = configString("record_audio_input", "default");
     defaults.recordCodec = configString("record_codec", defaults.recordCodec);
@@ -316,7 +316,7 @@ hyprcapture::CaptureDefaults readDefaults() {
     defaults.recordPreset = configString("record_preset", defaults.recordPreset);
     defaults.recordGsrFlags = configString("record_gsr_flags", defaults.recordGsrFlags);
     defaults.recordWindowBackend =
-        hyprcapture::parseRecordWindowBackend(configString("record_window_backend", hyprcapture::toString(defaults.recordWindowBackend)), defaults.recordWindowBackend);
+        plasmashot::parseRecordWindowBackend(configString("record_window_backend", plasmashot::toString(defaults.recordWindowBackend)), defaults.recordWindowBackend);
     defaults.recordFps = configInt("record_fps", defaults.recordFps);
     defaults.recordFpsOptions = configString("record_fps_options", defaults.recordFpsOptions);
     defaults.recordWindowFpsLimit = configInt("record_window_fps_limit", defaults.recordWindowFpsLimit);
@@ -336,10 +336,10 @@ hyprcapture::CaptureDefaults readDefaults() {
     defaults.thumbnailAnimation = configBool("thumbnail_animation", defaults.thumbnailAnimation);
     defaults.watermark = configString("watermark", defaults.watermark);
     defaults.watermarkPosition =
-        hyprcapture::parseWatermarkPosition(configString("watermark_position", hyprcapture::toString(defaults.watermarkPosition)), defaults.watermarkPosition);
+        plasmashot::parseWatermarkPosition(configString("watermark_position", plasmashot::toString(defaults.watermarkPosition)), defaults.watermarkPosition);
     defaults.watermarkWidth = configString("watermark_width", defaults.watermarkWidth);
     defaults.watermarkOffset = configString("watermark_offset", defaults.watermarkOffset);
-    return hyprcapture::normalizedThumbnailDefaults(std::move(defaults));
+    return plasmashot::normalizedThumbnailDefaults(std::move(defaults));
 }
 
 void installOverlayLayerRule() {
@@ -348,45 +348,45 @@ void installOverlayLayerRule() {
     ruleEngine()->unregisterRule(kOverlayLayerRuleName);
 
     SP<CLayerRule> rule = makeShared<CLayerRule>(kOverlayLayerRuleName);
-    rule->registerMatch(RULE_PROP_NAMESPACE, "^hyprcapture-ui$");
+    rule->registerMatch(RULE_PROP_NAMESPACE, "^plasmashot-ui$");
     rule->addEffect(LAYER_RULE_EFFECT_NO_ANIM, "1");
     ruleEngine()->registerRule(SP<IRule>{rule});
     ruleEngine()->updateAllRules();
 }
 
-SDispatchResult openCapture(const std::string& args, bool quick, bool record, bool inPlaceEditToolbar = false, const hyprcapture::CaptureOptions& overrides = {}) {
-    if (hyprcapture::sessionLocked()) return {.success = false, .error = "session locked"};
+SDispatchResult openCapture(const std::string& args, bool quick, bool record, bool inPlaceEditToolbar = false, const plasmashot::CaptureOptions& overrides = {}) {
+    if (plasmashot::sessionLocked()) return {.success = false, .error = "session locked"};
     const auto now = std::chrono::steady_clock::now();
     if (g_lastCaptureDispatch.time_since_epoch().count() != 0 && now - g_lastCaptureDispatch < kMinDispatchInterval) {
         const std::string error = "capture dispatch rate-limited";
-        hyprcapture::notifyUser(error, hyprcapture::NotificationLevel::Error, 2500);
+        plasmashot::notifyUser(error, plasmashot::NotificationLevel::Error, 2500);
         return {.success = false, .error = error};
     }
 
     auto defaults = readDefaults();
     defaults.inPlaceEditToolbar = inPlaceEditToolbar;
     auto requestedMode = defaults.mode;
-    hyprcapture::CaptureOptions stringOptions;
+    plasmashot::CaptureOptions stringOptions;
     std::string optionsError;
-    if (!hyprcapture::parseCaptureArguments(args, requestedMode, stringOptions, optionsError))
+    if (!plasmashot::parseCaptureArguments(args, requestedMode, stringOptions, optionsError))
         return {.success = false, .error = optionsError};
     stringOptions.apply(defaults);
     overrides.apply(defaults);
     if (quick && !defaults.allowQuick) {
-        const std::string error = "quick capture disabled; set plugin.hyprcapture.allow_quick = true to enable no-confirmation capture";
+        const std::string error = "quick capture disabled; set plugin.plasmashot.allow_quick = true to enable no-confirmation capture";
         if (g_lastQuickRejectNotification.time_since_epoch().count() == 0 || now - g_lastQuickRejectNotification >= kMinDispatchInterval) {
             g_lastQuickRejectNotification = now;
-            hyprcapture::notifyUser(error, hyprcapture::NotificationLevel::Error, 5000);
+            plasmashot::notifyUser(error, plasmashot::NotificationLevel::Error, 5000);
         }
         return {.success = false, .error = error};
     }
 
     installOverlayLayerRule();
 
-    const auto result = hyprcapture::launchHelper(
-        {.defaults = defaults, .requestedMode = requestedMode, .quick = quick, .record = record, .recordActive = hyprcapture::isRecordingActive()});
+    const auto result = plasmashot::launchHelper(
+        {.defaults = defaults, .requestedMode = requestedMode, .quick = quick, .record = record, .recordActive = plasmashot::isRecordingActive()});
     if (!result.success) {
-        hyprcapture::notifyUser(result.error, hyprcapture::NotificationLevel::Error, 5000);
+        plasmashot::notifyUser(result.error, plasmashot::NotificationLevel::Error, 5000);
         return {.success = false, .error = result.error};
     }
     g_lastCaptureDispatch = now;
@@ -406,59 +406,59 @@ SDispatchResult dispatchQuick(const std::string& args) {
 }
 
 SDispatchResult dispatchRecord(const std::string& args) {
-    if (hyprcapture::isRecordingActive())
+    if (plasmashot::isRecordingActive())
         return {.success = false, .error = "recording already active"};
     return openCapture(args, false, true);
 }
 
 SDispatchResult dispatchRecordToggle(const std::string& args) {
-    if (hyprcapture::isRecordingActive())
-        return dispatchResult(hyprcapture::stopRecording("stopped"));
+    if (plasmashot::isRecordingActive())
+        return dispatchResult(plasmashot::stopRecording("stopped"));
     return dispatchRecord(args);
 }
 
 SDispatchResult dispatchRecordStop(const std::string&) {
-    return dispatchResult(hyprcapture::stopRecording("stopped"));
+    return dispatchResult(plasmashot::stopRecording("stopped"));
 }
 
 SDispatchResult dispatchRecordStart(const std::string& args) {
-    const auto result = hyprcapture::startRecordingFromRequestFile(args, readDefaults().helper);
+    const auto result = plasmashot::startRecordingFromRequestFile(args, readDefaults().helper);
     if (!result.success)
-        hyprcapture::notifyUser(result.error, hyprcapture::NotificationLevel::Error, 5000);
+        plasmashot::notifyUser(result.error, plasmashot::NotificationLevel::Error, 5000);
     return dispatchResult(result);
 }
 
 SDispatchResult dispatchWindowCapture(const std::string& args) {
-    const auto result = hyprcapture::captureWindowArtifactFromRequestFile(args);
+    const auto result = plasmashot::captureWindowArtifactFromRequestFile(args);
     if (!result.success)
-        hyprcapture::notifyUser(result.error, hyprcapture::NotificationLevel::Error, 5000);
+        plasmashot::notifyUser(result.error, plasmashot::NotificationLevel::Error, 5000);
     return dispatchResult(result);
 }
 
 SDispatchResult dispatchExportPipe(const std::string& args) {
-    const auto result = hyprcapture::captureExportPipeFromRequestFile(args);
+    const auto result = plasmashot::captureExportPipeFromRequestFile(args);
     if (!result.success)
-        hyprcapture::notifyUser(result.error, hyprcapture::NotificationLevel::Error, 5000);
+        plasmashot::notifyUser(result.error, plasmashot::NotificationLevel::Error, 5000);
     return dispatchResult(result);
 }
 
 SDispatchResult dispatchWindowStreamStart(const std::string& args) {
-    return dispatchResult(hyprcapture::startWindowStreamFromRequestFile(args));
+    return dispatchResult(plasmashot::startWindowStreamFromRequestFile(args));
 }
 
 SDispatchResult dispatchWindowStreamStop(const std::string& args) {
-    return dispatchResult(hyprcapture::stopWindowStreamFromRequestFile(args));
+    return dispatchResult(plasmashot::stopWindowStreamFromRequestFile(args));
 }
 
 SDispatchResult dispatchCancel(const std::string&) {
-    return dispatchResult(hyprcapture::cancelCaptureHelpers());
+    return dispatchResult(plasmashot::cancelCaptureHelpers());
 }
 
 int luaDispatchResult(lua_State* L, const SDispatchResult& result) {
     if (result.success)
         return 0;
 
-    lua_pushstring(L, result.error.empty() ? "hyprcapture function failed" : result.error.c_str());
+    lua_pushstring(L, result.error.empty() ? "plasmashot function failed" : result.error.c_str());
     return lua_error(L);
 }
 
@@ -469,8 +469,8 @@ std::string luaOptionalString(lua_State* L, int index) {
     return luaL_checkstring(L, index);
 }
 
-std::string normalizeHyprcaptureAction(std::string action) {
-    constexpr std::string_view prefix = "hyprcapture.";
+std::string normalizePlasmashotAction(std::string action) {
+    constexpr std::string_view prefix = "plasmashot.";
     if (action.starts_with(prefix))
         action.erase(0, prefix.size());
 
@@ -499,12 +499,12 @@ int luaCapture(lua_State* L, bool quick, bool editor, int modeIndex = 1, int opt
     // Errors are raised after the parser's C++ strings leave scope.
     bool failed = false;
     {
-        hyprcapture::CaptureOptions options;
+        plasmashot::CaptureOptions options;
         std::string error;
         if (lua_gettop(L) >= modeIndex && !lua_isnil(L, modeIndex) && lua_type(L, modeIndex) != LUA_TSTRING)
-            error = "hyprcapture capture mode must be a string or nil";
+            error = "plasmashot capture mode must be a string or nil";
         else
-            hyprcapture::parseLuaCaptureOptions(L, optionsIndex, options, error);
+            plasmashot::parseLuaCaptureOptions(L, optionsIndex, options, error);
         if (error.empty()) {
             const auto args = lua_gettop(L) < modeIndex || lua_isnil(L, modeIndex) ? std::string{} : std::string(lua_tostring(L, modeIndex));
             const auto result = openCapture(args, quick, false, editor, options);
@@ -518,19 +518,19 @@ int luaCapture(lua_State* L, bool quick, bool editor, int modeIndex = 1, int opt
 }
 
 int luaOpen(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
     return luaCapture(L, false, false);
 }
 
 int luaOpenEditor(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
     return luaCapture(L, false, true);
 }
 
 // Socket is positional; mode/editor follow, so no shell quoting or request files are needed.
 int luaShot(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
-    if (hyprcapture::isRecordingActive()) return luaL_error(L, "another capture session already active");
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
+    if (plasmashot::isRecordingActive()) return luaL_error(L, "another capture session already active");
     const char* socket = luaL_checkstring(L, 1);
     const char* mode = luaL_optstring(L, 2, "region");
     const bool editor = lua_toboolean(L, 3);
@@ -543,8 +543,8 @@ int luaShot(lua_State* L) {
         } else {
             defaults.inPlaceEditToolbar = editor;
             installOverlayLayerRule();
-            const auto result = hyprcapture::launchHelper({.defaults = defaults,
-                .requestedMode = hyprcapture::parseCaptureMode(mode, hyprcapture::CaptureMode::Region), .shotSocket = socket});
+            const auto result = plasmashot::launchHelper({.defaults = defaults,
+                .requestedMode = plasmashot::parseCaptureMode(mode, plasmashot::CaptureMode::Region), .shotSocket = socket});
             if (!result.success) { lua_pushstring(L, result.error.c_str()); failed = true; }
         }
     }
@@ -552,83 +552,83 @@ int luaShot(lua_State* L) {
 }
 
 int luaShotCancel(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
-    return luaDispatchResult(L, dispatchResult(hyprcapture::cancelShotHelper(luaOptionalString(L, 1))));
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
+    return luaDispatchResult(L, dispatchResult(plasmashot::cancelShotHelper(luaOptionalString(L, 1))));
 }
 
 int luaQuick(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
     return luaCapture(L, true, false);
 }
 
 int luaRecord(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
     return luaDispatchResult(L, dispatchRecord(luaOptionalString(L, 1)));
 }
 
 int luaRecordToggle(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
     return luaDispatchResult(L, dispatchRecordToggle(luaOptionalString(L, 1)));
 }
 
 int luaRecordStop(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
     return luaDispatchResult(L, dispatchRecordStop(""));
 }
 
 int luaRecordStart(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
     return luaDispatchResult(L, dispatchRecordStart(luaOptionalString(L, 1)));
 }
 
 int luaScrollSessionStart(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
-    return luaDispatchResult(L, dispatchResult(hyprcapture::startScrollSessionFromRequestFile(luaOptionalString(L, 1))));
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
+    return luaDispatchResult(L, dispatchResult(plasmashot::startScrollSessionFromRequestFile(luaOptionalString(L, 1))));
 }
 
 int luaScrollSessionStop(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
-    return luaDispatchResult(L, dispatchResult(hyprcapture::stopScrollSessionFromRequestFile(luaOptionalString(L, 1))));
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
+    return luaDispatchResult(L, dispatchResult(plasmashot::stopScrollSessionFromRequestFile(luaOptionalString(L, 1))));
 }
 
 int luaRegionCapture(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
-    return luaDispatchResult(L, dispatchResult(hyprcapture::captureRegionArtifactFromRequestFile(luaOptionalString(L, 1))));
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
+    return luaDispatchResult(L, dispatchResult(plasmashot::captureRegionArtifactFromRequestFile(luaOptionalString(L, 1))));
 }
 
 int luaWindowCapture(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
     return luaDispatchResult(L, dispatchWindowCapture(luaOptionalString(L, 1)));
 }
 
 int luaExportPipe(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
     return luaDispatchResult(L, dispatchExportPipe(luaOptionalString(L, 1)));
 }
 
 int luaWindowStreamStart(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
     return luaDispatchResult(L, dispatchWindowStreamStart(luaOptionalString(L, 1)));
 }
 
 int luaWindowStreamStop(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
     return luaDispatchResult(L, dispatchWindowStreamStop(luaOptionalString(L, 1)));
 }
 
 int luaCancel(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
     return luaDispatchResult(L, dispatchCancel(""));
 }
 
 int luaDispatch(lua_State* L) {
-    if (hyprcapture::sessionLocked()) return luaL_error(L, "session locked");
+    if (plasmashot::sessionLocked()) return luaL_error(L, "session locked");
     const int captureAction = [](const char* raw) {
-        const auto action = normalizeHyprcaptureAction(raw);
+        const auto action = normalizePlasmashotAction(raw);
         return action == "open" ? 1 : action == "open_editor" ? 2 : action == "quick" ? 3 : 0;
     }(luaL_checkstring(L, 1));
     if (captureAction) return luaCapture(L, captureAction == 3, captureAction == 2, 2, 3);
-    const std::string action = normalizeHyprcaptureAction(luaL_checkstring(L, 1));
+    const std::string action = normalizePlasmashotAction(luaL_checkstring(L, 1));
     const std::string args   = luaOptionalString(L, 2);
 
     if (action == "open")
@@ -645,10 +645,10 @@ int luaDispatch(lua_State* L) {
         return luaDispatchResult(L, dispatchRecordStop(args));
     if (action == "record_start")
         return luaDispatchResult(L, dispatchRecordStart(args));
-    if(action=="scroll_session_start") return luaDispatchResult(L,dispatchResult(hyprcapture::startScrollSessionFromRequestFile(args)));
-    if(action=="scroll_session_stop") return luaDispatchResult(L,dispatchResult(hyprcapture::stopScrollSessionFromRequestFile(args)));
+    if(action=="scroll_session_start") return luaDispatchResult(L,dispatchResult(plasmashot::startScrollSessionFromRequestFile(args)));
+    if(action=="scroll_session_stop") return luaDispatchResult(L,dispatchResult(plasmashot::stopScrollSessionFromRequestFile(args)));
     if (action == "region_capture")
-        return luaDispatchResult(L, dispatchResult(hyprcapture::captureRegionArtifactFromRequestFile(args)));
+        return luaDispatchResult(L, dispatchResult(plasmashot::captureRegionArtifactFromRequestFile(args)));
     if (action == "window_capture")
         return luaDispatchResult(L, dispatchWindowCapture(args));
     if (action == "export_pipe")
@@ -660,15 +660,15 @@ int luaDispatch(lua_State* L) {
     if (action == "cancel")
         return luaDispatchResult(L, dispatchCancel(args));
 
-    lua_pushstring(L, ("unknown hyprcapture action: " + action).c_str());
+    lua_pushstring(L, ("unknown plasmashot action: " + action).c_str());
     return lua_error(L);
 }
 
 void registerLuaFunctions() {
     if (Config::mgr() && Config::mgr()->type() == Config::CONFIG_LUA) {
         const auto registerLuaFunction = [&](const char* name, PLUGIN_LUA_FN fn) {
-            if (!HyprlandAPI::addLuaFunction(g_pluginHandle, "hyprcapture", name, fn))
-                hyprcapture::notifyUser(std::string("failed to register Lua function hl.plugin.hyprcapture.") + name, hyprcapture::NotificationLevel::Error, 5000);
+            if (!HyprlandAPI::addLuaFunction(g_pluginHandle, "plasmashot", name, fn))
+                plasmashot::notifyUser(std::string("failed to register Lua function hl.plugin.plasmashot.") + name, plasmashot::NotificationLevel::Error, 5000);
         };
 
         registerLuaFunction("open", luaOpen);
@@ -692,17 +692,17 @@ void registerLuaFunctions() {
     }
 }
 
-hyprcapture::OcrFallbackWarning g_ocrFallbackWarning;
-hyprcapture::OcrApiWarning g_ocrApiWarning;
+plasmashot::OcrFallbackWarning g_ocrFallbackWarning;
+plasmashot::OcrApiWarning g_ocrApiWarning;
 void warnOcrFallback() {
     if (g_ocrApiWarning.update(readDefaults().ocr))
-        hyprcapture::notifyUser(hyprcapture::OcrApiWarning::message, hyprcapture::NotificationLevel::Warning, 8000);
+        plasmashot::notifyUser(plasmashot::OcrApiWarning::message, plasmashot::NotificationLevel::Warning, 8000);
     if (g_ocrFallbackWarning.update(readDefaults().ocr))
-        hyprcapture::notifyUser(hyprcapture::OcrFallbackWarning::message, hyprcapture::NotificationLevel::Warning, 8000);
+        plasmashot::notifyUser(plasmashot::OcrFallbackWarning::message, plasmashot::NotificationLevel::Warning, 8000);
 }
 
 void restoreConfigRegistrations() {
-    hyprcapture::registerForConfigManager(g_registrationManager, Config::mgr(), [] {
+    plasmashot::registerForConfigManager(g_registrationManager, Config::mgr(), [] {
         // Recreate Values V2 after the old manager has gone. Holding their
         // CConfigValue caches across full-reset would make its earlier cache
         // flush look up plugin names before preReload can register them.
@@ -716,7 +716,7 @@ void unregisterLuaFunctions() {
         return;
 
     for (const auto* name : kLuaFunctionNames)
-        HyprlandAPI::removeLuaFunction(g_pluginHandle, "hyprcapture", name);
+        HyprlandAPI::removeLuaFunction(g_pluginHandle, "plasmashot", name);
 }
 
 // Reject a build whose headers do not match the running compositor. The hash is
@@ -732,7 +732,7 @@ void requireMatchingABI() {
         ;
     const std::string runtime = __hyprland_api_get_hash();
     if (runtime != client)
-        throw std::runtime_error("[HyprCapture] Hyprland header/runtime ABI mismatch: runtime=" + runtime + "; client=" + client);
+        throw std::runtime_error("[PlasmaShot] Hyprland header/runtime ABI mismatch: runtime=" + runtime + "; client=" + client);
 }
 
 } // namespace
@@ -744,7 +744,7 @@ APICALL EXPORT std::string PLUGIN_API_VERSION() {
 APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pluginHandle = handle;
     requireMatchingABI();
-    hyprcapture::initializeSessionLock();
+    plasmashot::initializeSessionLock();
 
     registerConfigValues();
 
@@ -752,7 +752,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_registrationManager = Config::mgr();
 
     if (!HyprlandAPI::reloadConfig())
-        hyprcapture::notifyUser("reloadConfig failed", hyprcapture::NotificationLevel::Error, 5000);
+        plasmashot::notifyUser("reloadConfig failed", plasmashot::NotificationLevel::Error, 5000);
     installOverlayLayerRule();
 
     refreshTimingConfig();
@@ -768,14 +768,14 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     });
 
     std::string stateServerError;
-    if (!hyprcapture::initializeRecordingStateServer(&stateServerError))
-        hyprcapture::notifyUser(
+    if (!plasmashot::initializeRecordingStateServer(&stateServerError))
+        plasmashot::notifyUser(
             "recording state socket unavailable: " + stateServerError,
-            hyprcapture::NotificationLevel::Warning,
+            plasmashot::NotificationLevel::Warning,
             5000);
 
     return {
-        .name = "HyprCapture",
+        .name = "PlasmaShot",
         .description = "Hyprland-only screenshot overlay",
         .author = "wilf",
         .version = "0.7.0",
@@ -785,12 +785,12 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 APICALL EXPORT void PLUGIN_EXIT() {
     g_timingTickListener.reset();
     g_configReloadListeners.reset();
-    hyprcapture::shutdownSessionLock();
-    hyprcapture::shutdownCaptureHelpers();
+    plasmashot::shutdownSessionLock();
+    plasmashot::shutdownCaptureHelpers();
     unregisterLuaFunctions();
     g_registrationManager.reset();
-    hyprcapture::shutdownRecording();
-    hyprcapture::shutdownArtifactCapture();
+    plasmashot::shutdownRecording();
+    plasmashot::shutdownArtifactCapture();
     Desktop::Rule::ruleEngine()->unregisterRule(kOverlayLayerRuleName);
     g_pluginHandle = nullptr;
 }

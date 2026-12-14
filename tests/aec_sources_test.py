@@ -7,7 +7,7 @@ import tarfile
 import tempfile
 
 repo = pathlib.Path(__file__).resolve().parents[1]
-with tempfile.TemporaryDirectory(prefix='hyprcapture-aec-sources-') as folder:
+with tempfile.TemporaryDirectory(prefix='plasmashot-aec-sources-') as folder:
     root = pathlib.Path(folder)
     source = root / 'fixture'
     source.mkdir()

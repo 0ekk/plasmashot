@@ -14,8 +14,8 @@ without hooking `renderWindow`. The Hyprland lock remains
 
 The plugin, Qt helper, audio helper, installation, and fixup passed a full Nix
 sandbox build. Output:
-`/nix/store/gddjq0lv60ncxwckfd3z72bcjk2b8dij-hyprcapture-0.3.0`.
-Build log: `/tmp/hyprcapture-mainline-2782d7b-build.log` on the validation host.
+`/nix/store/gddjq0lv60ncxwckfd3z72bcjk2b8dij-plasmashot-0.3.0`.
+Build log: `/tmp/plasmashot-mainline-2782d7b-build.log` on the validation host.
 Tests remain disabled in this branch's default package and did not run.
 No live compositor plugin was installed or reloaded; runtime acceptance remains
 pending.
@@ -36,8 +36,8 @@ prefix in its pkg-config file.
 
 The synchronized plugin, Qt helper, audio helper, install and fixup phases
 passed a full Nix sandbox build. The output was
-`/nix/store/zf1xfdahs55zp9djh1xrzcsnvszybc0w-hyprcapture-0.3.0`.
-Build log: `/tmp/hyprcapture-mainline-sync-20261011-final.log` on the validation host.
+`/nix/store/zf1xfdahs55zp9djh1xrzcsnvszybc0w-plasmashot-0.3.0`.
+Build log: `/tmp/plasmashot-mainline-sync-20261011-final.log` on the validation host.
 Tests remain disabled by default and did not run. No running compositor plugin
 was updated or reloaded; runtime acceptance remains pending.
 
@@ -59,8 +59,8 @@ As requested, tests remain in source but are disabled by default. Hyprpm uses
 The final source revision `4ed3691` built successfully in the Nix sandbox using
 the reproduction command below, including the plugin, Qt helper, audio helper,
 installation, and fixup. No test suite ran in this build. Its output is
-`/nix/store/y44h80slnr1h2rh7iycghasbxzh5iq68-hyprcapture-0.3.0`.
-Build log: `/tmp/hyprcapture-mainline-sync-final.log` on the validation host.
+`/nix/store/y44h80slnr1h2rh7iycghasbxzh5iq68-plasmashot-0.3.0`.
+Build log: `/tmp/plasmashot-mainline-sync-final.log` on the validation host.
 The earlier test counts below describe the October 6 run only. No production
 plugin was installed or reloaded; runtime acceptance remains pending.
 
@@ -69,10 +69,10 @@ plugin was installed or reloaded; runtime acceptance remains pending.
 The `hyprland-master` branch targets Hyprland development/main. The 2026-10-06
 adaptation uses `5a78b5e927345860a27e2893bf894f97ee620c48`, recorded in
 `flake.lock`, with nixpkgs `a7868a727837f3c09cee2ce0ca671c76b1589fed`.
-Later upstream commits are not covered by this result. Use HyprCapture `master`
+Later upstream commits are not covered by this result. Use PlasmaShot `master`
 with the latest official Hyprland release for the stable setup.
 
-This update integrates committed HyprCapture `master` through `684bde1` into
+This update integrates committed PlasmaShot `master` through `684bde1` into
 the existing mainline branch, retaining its workspace/window API adaptations
 and the newer editor, startup, native region-capture, and scrolling features.
 It does not incorporate uncommitted work from the stable checkout.
@@ -108,7 +108,7 @@ Qt helper, audio helper, checks, installation, and fixup completed.
 
 - CTest: **35 passed, 2 skipped, 0 failed** (37 registered).
 - Skips: `scroll-live` needs a live graphical session;
-  `hyprcapture-trusted-path-namespace-test` needs Bubblewrap/user namespaces
+  `plasmashot-trusted-path-namespace-test` needs Bubblewrap/user namespaces
   unavailable inside this build sandbox.
 - The original sender test reproduced its contention assertion on run 3 of a
   repeated host check. The updated test passed **100 consecutive runs**.
@@ -120,14 +120,14 @@ Qt helper, audio helper, checks, installation, and fixup completed.
 Local reproduction from this worktree:
 
 ```sh
-nix --extra-experimental-features 'nix-command flakes' build .#hyprcapture \
-  --store 'local?root=/home/wilf/data/issue-worktrees/hyprcapture-29/build-issue29/nix-root' \
+nix --extra-experimental-features 'nix-command flakes' build .#plasmashot \
+  --store 'local?root=/home/user/data/issue-worktrees/plasmashot-29/build-issue29/nix-root' \
   --option build-users-group '' --option sandbox true \
   --no-link --no-write-lock-file --print-out-paths --cores 6 --max-jobs 2 -L
 ```
 
 The validated output was
-`/nix/store/p6a24qcp1lfzqf6gd33hcfb0i83qysw0-hyprcapture-0.2.8`, physically
+`/nix/store/p6a24qcp1lfzqf6gd33hcfb0i83qysw0-plasmashot-0.2.8`, physically
 under that separate store root. Local evidence is retained under the worktree's
 ignored `build-mainline/`: `nix-final-build.log`, `final-exit-code`,
 `sender-stress.log`, and `symbol-check.json`.

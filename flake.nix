@@ -1,5 +1,5 @@
 {
-  description = "HyprCapture, a Hyprland screenshot and recording plugin";
+  description = "PlasmaShot, a Hyprland screenshot and recording plugin";
 
   inputs = {
     hyprland.url = "github:hyprwm/Hyprland/v0.57.2";
@@ -31,18 +31,18 @@
     in
     {
       packages = eachSystem (system: {
-        default = pkgsFor.${system}.hyprcapture;
-        inherit (pkgsFor.${system}) hyprcapture;
+        default = pkgsFor.${system}.plasmashot;
+        inherit (pkgsFor.${system}) plasmashot;
       });
 
       overlays.default = final: _prev: {
-        hyprcapture = final.callPackage ./nix/package.nix {
+        plasmashot = final.callPackage ./nix/package.nix {
           src = self;
         };
       };
 
       checks = eachSystem (system: {
-        inherit (self.packages.${system}) hyprcapture;
+        inherit (self.packages.${system}) plasmashot;
       });
     };
 }

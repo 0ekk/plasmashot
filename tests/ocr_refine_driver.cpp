@@ -7,7 +7,7 @@
 #include <iostream>
 #include <stdexcept>
 
-using namespace hyprcapture;
+using namespace plasmashot;
 using Json=nlohmann::json;
 int main(int argc,char** argv) {
     const bool estimatesOnly=argc==4&&std::string_view(argv[1])=="--estimates";

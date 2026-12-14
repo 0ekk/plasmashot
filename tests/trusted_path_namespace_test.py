@@ -22,7 +22,7 @@ if check.returncode:
     sys.exit(77)
 
 probe = str(Path(sys.argv[1]).resolve())
-with tempfile.TemporaryDirectory(prefix='hyprcapture-trust-namespace-') as root:
+with tempfile.TemporaryDirectory(prefix='plasmashot-trust-namespace-') as root:
     boundary = root + '/store'
     target = boundary + '/package'
     cases = [('--ro-bind', target + '/' + shell.name, 0), ('--ro-bind', str(shell), 1)]

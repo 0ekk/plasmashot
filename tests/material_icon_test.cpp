@@ -11,7 +11,7 @@ int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     const QByteArray red = R"(<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="#ff0000" d="M2 2h8v20H2z"/></svg>)";
     QByteArray blue = red; blue.replace("#ff0000", "#0000ff");
-    hyprcapture::ui::MaterialIconEngine first(red), same(red), other(blue), rotated(red, 180);
+    plasmashot::ui::MaterialIconEngine first(red), same(red), other(blue), rotated(red, 180);
     const auto original = first.pixmap({24, 24}, QIcon::Normal, QIcon::Off);
     require(original.toImage().pixelColor(5, 12) == QColor(Qt::red), "native SVG color");
     require(original.toImage().pixelColor(18, 12).alpha() == 0, "native shape remains asymmetric");

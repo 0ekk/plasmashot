@@ -23,19 +23,19 @@ Except for the first input in `native-input` and `final-native-rotated`, these f
 Runtime runner prerequisites: a **separate** compositor, fixture window rule `float=true, move="100 120", size="800 600"`, disabled animations/borders/shadows, candidate plugin loaded there, and `HYPRLAND_INSTANCE_SIGNATURE` plus `WAYLAND_DISPLAY` pointing to that instance. Never point this test at a working desktop. Run:
 
 ```sh
-HYPRCAPTURE_SCROLL_LIVE_TEST=1 QT_QPA_PLATFORM=wayland \
-  build-scroll/test-ui/hyprcapture-scroll-live-test /tmp/scroll-result
-# Optional: HYPRCAPTURE_SCROLL_WINDOW=1 or HYPRCAPTURE_SCROLL_CANCEL=1
+PLASMASHOT_SCROLL_LIVE_TEST=1 QT_QPA_PLATFORM=wayland \
+  build-scroll/test-ui/plasmashot-scroll-live-test /tmp/scroll-result
+# Optional: PLASMASHOT_SCROLL_WINDOW=1 or PLASMASHOT_SCROLL_CANCEL=1
 ```
 
-For the native first-wheel driver, generate `scroll-virtual-pointer.h/.c` with `wayland-scanner` from Hyprland's `wlr-virtual-pointer-unstable-v1.xml`, compile them with `tests/scroll_native_input.c` and `-lwayland-client -lm`, then set `HYPRCAPTURE_SCROLL_NATIVE_INPUT` to that executable. The driver requires the live-test environment opt-in.
+For the native first-wheel driver, generate `scroll-virtual-pointer.h/.c` with `wayland-scanner` from Hyprland's `wlr-virtual-pointer-unstable-v1.xml`, compile them with `tests/scroll_native_input.c` and `-lwayland-client -lm`, then set `PLASMASHOT_SCROLL_NATIVE_INPUT` to that executable. The driver requires the live-test environment opt-in.
 
 ## Single-core algorithm benchmark
 
 Intel Core Ultra 7 265K, pinned to E-core CPU 8 (4.6 GHz maximum; P-cores reach 5.4–5.5 GHz). Release build, `cv::setNumThreads(1)`, OpenCL disabled. Input frames are 2560×1440; output is 2560×16384; stride is 720 rows with a final 544-row extension. All three runs accepted 22 frames and matched the original document exactly. CSVs contain every frame's measurement.
 
 ```sh
-QT_QPA_PLATFORM=offscreen taskset -c 8 build-scroll/hyprcapture-scroll-benchmark
+QT_QPA_PLATFORM=offscreen taskset -c 8 build-scroll/plasmashot-scroll-benchmark
 ```
 
 | Run | Median append + preview | p95 | Maximum | Final assembly | Total | Process VmHWM |

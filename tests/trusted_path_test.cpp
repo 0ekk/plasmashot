@@ -20,7 +20,7 @@ void require(bool condition, const char* message) {
 class TempTree {
   public:
     TempTree() {
-        std::string pattern = "/tmp/hyprcapture-trusted-path-XXXXXX";
+        std::string pattern = "/tmp/plasmashot-trusted-path-XXXXXX";
         if (char* result = mkdtemp(pattern.data()))
             root = result;
     }
@@ -43,7 +43,7 @@ void setMode(const std::filesystem::path& path, mode_t mode) {
 int main(int argc, char** argv) {
     // Used by the user-namespace regression to check remapped file owners.
     if (argc == 4 && std::string(argv[1]) == "--probe")
-        return hyprcapture::security::trustedExecutablePath(argv[2], argv[3]) ? 0 : 1;
+        return plasmashot::security::trustedExecutablePath(argv[2], argv[3]) ? 0 : 1;
 
     TempTree tree;
     require(!tree.root.empty(), "temporary tree is created");
@@ -60,18 +60,18 @@ int main(int argc, char** argv) {
     setMode(bin, 0755);
     setMode(executable, 0755);
 
-    require(hyprcapture::security::parentChainTrusted(executable, boundary), "immutable boundary stops parent permission checks");
-    require(hyprcapture::security::trustedExecutablePath(executable.string(), boundary) == executable.string(),
+    require(plasmashot::security::parentChainTrusted(executable, boundary), "immutable boundary stops parent permission checks");
+    require(plasmashot::security::trustedExecutablePath(executable.string(), boundary) == executable.string(),
             "trusted executable under boundary is accepted");
-    require(!hyprcapture::security::parentChainTrusted(executable, {}), "writable boundary is rejected without an immutable boundary");
+    require(!plasmashot::security::parentChainTrusted(executable, {}), "writable boundary is rejected without an immutable boundary");
 
     setMode(bin, 0775);
-    require(!hyprcapture::security::trustedExecutablePath(executable.string(), boundary), "writable directory below boundary is rejected");
+    require(!plasmashot::security::trustedExecutablePath(executable.string(), boundary), "writable directory below boundary is rejected");
     setMode(bin, 0755);
 
     setMode(executable, 0775);
-    require(!hyprcapture::security::trustedExecutablePath(executable.string(), boundary), "writable executable is rejected");
+    require(!plasmashot::security::trustedExecutablePath(executable.string(), boundary), "writable executable is rejected");
 
-    std::cout << "hyprcapture trusted path tests passed\n";
+    std::cout << "plasmashot trusted path tests passed\n";
     return 0;
 }

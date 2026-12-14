@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 // The wire mode is deliberately part of the request, rather than an
 // implementation preference.  A requester asking for GPU frames must never
@@ -27,4 +27,4 @@ struct WindowStreamStartControl {
 std::optional<WindowStreamStartControl> decodeWindowStreamStartControl(std::string_view json);
 std::optional<std::string> decodeWindowStreamStopControl(std::string_view json);
 
-} // namespace hyprcapture
+} // namespace plasmashot

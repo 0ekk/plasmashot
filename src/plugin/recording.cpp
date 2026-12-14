@@ -54,7 +54,7 @@
 
 extern char** environ;
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 
 constexpr std::size_t MAX_RECORD_REQUEST_BYTES = 64 * 1024;
@@ -118,8 +118,8 @@ bool hasWritableGroupOrOther(mode_t mode) {
 
 std::vector<std::string> trustedBinDirectories() {
     std::vector<std::string> directories;
-#ifdef HYPRCAPTURE_TRUSTED_BIN_DIRS
-    std::string_view configured(HYPRCAPTURE_TRUSTED_BIN_DIRS);
+#ifdef PLASMASHOT_TRUSTED_BIN_DIRS
+    std::string_view configured(PLASMASHOT_TRUSTED_BIN_DIRS);
     while (!configured.empty()) {
         const auto separator = configured.find(':');
         auto       directory = configured.substr(0, separator);
@@ -254,7 +254,7 @@ std::vector<std::string> childEnvironment() {
 }
 
 std::filesystem::path privateRuntimeRoot() {
-    const auto rootName = "hyprcapture-" + std::to_string(static_cast<unsigned long long>(geteuid()));
+    const auto rootName = "plasmashot-" + std::to_string(static_cast<unsigned long long>(geteuid()));
     for (const auto& base : {std::filesystem::path{"/dev/shm"}, std::filesystem::temp_directory_path()}) {
         const auto root = base / rootName;
         std::error_code ec;
@@ -506,7 +506,7 @@ bool probeHardwareEncoder(std::string_view codec, int width, int height, std::st
     args.insert(args.end(), inputArgs.begin(), inputArgs.end());
     if (isVaapiCodec(codec)) {
         args.push_back("-vf");
-        args.push_back(sdrVaapiFilter);
+        args.push_back(sdrVaapiFilter(codec));
     }
     args.push_back("-c:v");
     args.emplace_back(codec);
@@ -539,7 +539,7 @@ bool probeHardwareEncoder(std::string_view codec, int width, int height, std::st
         return timedOut;
     }) == 0;
     if (timedOut)
-        std::fprintf(stderr, "[hyprcapture] ffmpeg encoder probe for %.*s (%dx%d) timed out after 10 s; trying the next encoder\n",
+        std::fprintf(stderr, "[plasmashot] ffmpeg encoder probe for %.*s (%dx%d) timed out after 10 s; trying the next encoder\n",
                      static_cast<int>(codec.size()), codec.data(), width, height);
     if (success) {
         if (successfulProbes.size() == 64)
@@ -729,7 +729,7 @@ std::optional<std::filesystem::path> uniqueIntermediateRecordingPath(const std::
 
     const auto stem = outputPath.stem().string().empty() ? std::string("Recording") : outputPath.stem().string();
     const auto ext = extension.empty() || extension.front() == '.' ? std::string(extension) : "." + std::string(extension);
-    const auto prefix = "." + stem + ".hyprcapture-" + std::to_string(static_cast<unsigned long long>(getpid()));
+    const auto prefix = "." + stem + ".plasmashot-" + std::to_string(static_cast<unsigned long long>(getpid()));
     std::error_code ec;
     for (int i = 0; i < 1000; ++i) {
         const auto candidate = dir / (prefix + (i == 0 ? std::string{} : "-" + std::to_string(i)) + ext);
@@ -905,7 +905,7 @@ class RawVideoEncoder {
         if (!rgbOutput && !isVaapiCodec(m_codec))
             args.insert(args.end(), {"-vf", sdrVideoFilter});
         if (!rgbOutput)
-            args.insert(args.end(), {"-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-colorspace", "bt709", "-color_range", "tv"});
+            args.insert(args.end(), {"-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-colorspace", sdrColorMatrix(m_codec), "-color_range", "tv"});
 
 
         if (m_format == "gif") {
@@ -935,7 +935,7 @@ class RawVideoEncoder {
             args.push_back("0");
         } else if (isVaapiCodec(m_codec)) {
             args.push_back("-vf");
-            args.push_back(sdrVaapiFilter);
+            args.push_back(sdrVaapiFilter(m_codec));
             args.push_back("-c:v");
             args.push_back(m_codec);
             args.push_back("-qp");
@@ -1335,7 +1335,7 @@ void reportUnfinishedRecording(const RawVideoEncoder* encoder, const std::filesy
     auto message = "ffmpeg recording did not finish; any partial data was left at: " + path.string();
     if (encoder && !encoder->remuxOutputPath().empty())
         message += "; finalization output (if created): " + encoder->remuxOutputPath().string();
-    std::fprintf(stderr, "[hyprcapture] %s\n", message.c_str());
+    std::fprintf(stderr, "[plasmashot] %s\n", message.c_str());
     notifyRecording(message, NotificationLevel::Error, 10000);
 }
 
@@ -1348,7 +1348,7 @@ void reportRecordingOnUnload(const RawVideoEncoder* encoder, const std::filesyst
     // touching a destination that may be stalled during plugin unload.
     const auto& remux = encoder->remuxOutputPath();
     const auto message = "recording saved during plugin unload: " + (remux.empty() ? path : remux).string();
-    std::fprintf(stderr, "[hyprcapture] %s\n", message.c_str());
+    std::fprintf(stderr, "[plasmashot] %s\n", message.c_str());
 }
 
 void pollAudioErrors(AudioSession* session) {
@@ -2245,4 +2245,4 @@ void shutdownRecording() {
     g_recordingStateServer.stop();
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

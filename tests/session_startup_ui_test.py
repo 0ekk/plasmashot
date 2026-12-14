@@ -13,7 +13,7 @@ from session_lock_fixture import SessionLockFixture
 
 def main():
     helper = str(Path(sys.argv[1]).resolve())
-    runtime = Path('/dev/shm') / f'hyprcapture-{os.getuid()}'
+    runtime = Path('/dev/shm') / f'plasmashot-{os.getuid()}'
     runtime.mkdir(mode=0o700, exist_ok=True)
     assert runtime.stat().st_uid == os.getuid() and runtime.stat().st_mode & 0o777 == 0o700
     with SessionLockFixture() as lock, tempfile.TemporaryDirectory(prefix='startup-ui-test-', dir=runtime) as directory:
@@ -22,7 +22,7 @@ def main():
                    XDG_CONFIG_HOME=str(root / 'config'), XDG_CACHE_HOME=str(root / 'cache'),
                    DBUS_SESSION_BUS_ADDRESS=f'unix:path={root}/no-session-bus')
         log = root / 'timing.log'
-        env['HYPRCAPTURE_TIMING_FILE'] = str(log)
+        env['PLASMASHOT_TIMING_FILE'] = str(log)
         cases = ['closed', 'relative', 'oversized', 'untrusted', 'invalid-json', 'valid', 'valid-cancel', 'valid-lock', 'valid-pending-cancel']
         for case in cases:
             log.write_text('')

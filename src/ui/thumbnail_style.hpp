@@ -14,7 +14,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace hyprcapture::ui::thumbnail {
+namespace plasmashot::ui::thumbnail {
 inline constexpr int kThumbnailMaxWidth = 180;
 inline constexpr int kThumbnailMaxHeight = 120;
 inline constexpr qreal kThumbnailMaxDevicePixelRatio = 4.0;
@@ -213,4 +213,4 @@ inline QPixmap scaledPixmap(const QPixmap &pixmap, const QScreen *targetScreen, 
     return scaledPixmap;
 }
 
-} // namespace hyprcapture::ui::thumbnail
+} // namespace plasmashot::ui::thumbnail

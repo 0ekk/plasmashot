@@ -8,13 +8,13 @@
 #include <iostream>
 #include <cstdlib>
 #include <sched.h>
-using namespace hyprcapture;
+using namespace plasmashot;
 void require(bool v,const char* m){if(!v){std::cerr<<m<<'\n';std::exit(1);}}
 int main(int argc,char** argv){
     QTemporaryDir root; require(root.isValid(),"isolated storage");
     qputenv("XDG_CACHE_HOME",root.path().toUtf8());qputenv("XDG_CONFIG_HOME",root.path().toUtf8());
-    qputenv("HYPRCAPTURE_AEC_MODEL_DIR",(root.path()+"/models").toUtf8());
-    qputenv("HYPRCAPTURE_TFLITE_LIBRARY",(root.path()+"/runtime.so").toUtf8());
+    qputenv("PLASMASHOT_AEC_MODEL_DIR",(root.path()+"/models").toUtf8());
+    qputenv("PLASMASHOT_TFLITE_LIBRARY",(root.path()+"/runtime.so").toUtf8());
     QCoreApplication app(argc,argv);namespace aec=audio::aec;
     require(aec::effectiveCpuQuota({"max 100000", "max 100000"})==aec::effectiveCpuQuota({"", "max 100000", "max 100000", "max 100000"}),"equivalent desktop and terminal scopes share a fingerprint");
     require(aec::effectiveCpuQuota({"200000 100000", "max 100000"})==aec::effectiveCpuQuota({"400000 200000", "200000 100000"}),"equivalent quotas and redundant ancestors normalize");
@@ -50,13 +50,14 @@ int main(int argc,char** argv){
     CaptureDefaults explicitOff;explicitOff.recordAudioEchoCancellation=0;ui::saveAecPreferences(explicitOff);
     CaptureDefaults migrated;ui::restoreAecPreferences(migrated);require(migrated.recordAudioEchoCancellation==0,"manual off survives independent of cache");
     CaptureDefaults explicitOn;explicitOn.recordAudioEchoCancellation=1;ui::restoreAecPreferences(explicitOn);require(explicitOn.recordAudioEchoCancellation==1,"explicit config overrides stored off");
-    QSettings legacy(root.path()+"/hyprcapture/last-settings.ini",QSettings::IniFormat);legacy.setValue("version",1);legacy.setValue("recordAudioEchoCancellation",false);legacy.sync();
-    QFile::remove(root.path()+"/hyprcapture/aec.ini");CaptureDefaults old;old.rememberSettings=true;ui::restoreAecPreferences(old);require(ui::restoreSettings(old),"load valid legacy settings");
+    QSettings legacy(root.path()+"/plasmashot/last-settings.ini",QSettings::IniFormat);legacy.setValue("version",1);legacy.setValue("recordAudioEchoCancellation",false);legacy.sync();
+    QFile::remove(root.path()+"/plasmashot/aec.ini");CaptureDefaults old;old.rememberSettings=true;ui::restoreAecPreferences(old);require(ui::restoreSettings(old),"load valid legacy settings");
     require(old.recordAudioEchoCancellation==-1,"legacy ambiguous bool migrates to automatic");
     legacy.setValue("mode", "fullscreen");
     legacy.setValue("recordAudioSystemGain", 20);
     legacy.setValue("recordAudioMicGain", 20);
     legacy.setValue("recordFps", 30);
+    legacy.setValue("recordMaxSeconds", 5);
     legacy.sync();
     CaptureDefaults dropdowns; dropdowns.rememberSettings = true;
     dropdowns.mode = CaptureMode::Region;
@@ -65,8 +66,10 @@ int main(int argc,char** argv){
     require(dropdowns.mode == CaptureMode::Region, "legacy fullscreen must not override launch mode");
     require(dropdowns.recordAudioSystemGain == -5 && dropdowns.recordAudioMicGain == -6, "sliders must not be restored");
     require(dropdowns.recordFps == 30, "dropdown choice still restored");
+    require(dropdowns.recordMaxSeconds == 0 && dropdowns.recordAnimationSeconds == 0, "legacy GIF duration must not cap recordings");
     require(ui::saveSettings(dropdowns), "save dropdown settings");
     legacy.sync();
-    require(!legacy.contains("mode") && !legacy.contains("recordAudioSystemGain") && !legacy.contains("recordAudioMicGain"), "remove legacy non-dropdown keys");
+    require(!legacy.contains("mode") && !legacy.contains("recordAudioSystemGain") && !legacy.contains("recordAudioMicGain") &&
+            !legacy.contains("recordMaxSeconds"), "remove legacy non-dropdown keys");
     std::cout<<"AEC cache identity, pending state, runtime change, affinity and explicit preferences passed\n";
 }

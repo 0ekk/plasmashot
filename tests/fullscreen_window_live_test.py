@@ -38,7 +38,7 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), WAYLAND_DISPLAY=state["socket"],
                HYPRLAND_INSTANCE_SIGNATURE=state["instance"])
-    private = Path(f"/dev/shm/hyprcapture-{os.getuid()}")
+    private = Path(f"/dev/shm/plasmashot-{os.getuid()}")
     private.mkdir(mode=0o700, exist_ok=True)
     token = "fsdeco-" + uuid.uuid4().hex
     screenshots, streams, recordings = [], [], []
@@ -55,12 +55,12 @@ def main():
         path.write_text(json.dumps(payload))
         path.chmod(0o600)
         try:
-            ctl("eval", f"hl.plugin.hyprcapture.{action}({json.dumps(str(path))})")
+            ctl("eval", f"hl.plugin.plasmashot.{action}({json.dumps(str(path))})")
             return json.loads(path.read_text()) if path.exists() else None
         finally:
             path.unlink(missing_ok=True)
 
-    ctl("eval", 'hl.config({plugin={hyprcapture={notification_backend="hyprland"}}})')
+    ctl("eval", 'hl.config({plugin={plasmashot={notification_backend="hyprland"}}})')
     for name, internal, client in MODES:
         ctl("dispatch", f'hl.dsp.window.fullscreen_state({{internal={internal},client={client},action="set"}})')
         time.sleep(0.25)  # allow client configure/paint after the state transition
@@ -142,7 +142,7 @@ def main():
         try:
             time.sleep(0.4)
         finally:
-            ctl("eval", "hl.plugin.hyprcapture.record_stop()")
+            ctl("eval", "hl.plugin.plasmashot.record_stop()")
         for _ in range(80):
             probe = subprocess.run(["/usr/bin/ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "json", str(video)], text=True, capture_output=True)
             if probe.returncode == 0 and json.loads(probe.stdout).get("streams"):

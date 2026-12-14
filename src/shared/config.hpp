@@ -6,7 +6,7 @@
 #include <string>
 #include <string_view>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 enum class CaptureMode { Fullscreen, Region, Window };
 enum class FullscreenScope { All, Current, PerMonitor };
@@ -94,6 +94,7 @@ struct CaptureDefaults {
     std::int64_t     recordWindowFpsLimit = 12;
     std::int64_t     recordWindowRealBgFpsLimit = 8;
     std::int64_t     recordMaxSeconds = 0;
+    std::int64_t     recordAnimationSeconds = 0; // Remembered animated-image duration, not a configuration option.
     std::int64_t     recordCountdownSeconds = 0;
     std::int64_t     thumbnailTimeoutMs = 5000;
     std::string      thumbnailMonitor = "active";
@@ -129,6 +130,10 @@ NotificationBackend parseNotificationBackend(std::string_view value, Notificatio
 WatermarkPosition parseWatermarkPosition(std::string_view value, WatermarkPosition fallback = WatermarkPosition::Central);
 std::string normalizeRecordFormat(std::string_view value);
 bool recordFormatIsImageAnimation(std::string_view value);
+// Initial animated-image duration: the remembered choice, then record_max_seconds; 0 lets the UI pick its default.
+inline std::int64_t initialAnimationSeconds(const CaptureDefaults& defaults) {
+    return defaults.recordAnimationSeconds > 0 ? defaults.recordAnimationSeconds : defaults.recordMaxSeconds;
+}
 
 std::string toString(CaptureMode value);
 std::string toString(FullscreenScope value);
@@ -159,4 +164,4 @@ std::string formatScreenshotNotificationTemplate(std::string_view notificationTe
                                                  std::string_view filename,
                                                  std::string_view path);
 
-} // namespace hyprcapture
+} // namespace plasmashot

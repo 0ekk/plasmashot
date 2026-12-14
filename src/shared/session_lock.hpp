@@ -7,7 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 template <typename Manager>
 inline bool sessionLocked(Manager* manager) {
@@ -31,7 +31,7 @@ inline std::string sessionLockSocketPath() {
     struct stat st{};
     if (lstat(directory.c_str(), &st) != 0 || !S_ISDIR(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 0022))
         return {};
-    return directory + "/hyprcapture-lock.sock";
+    return directory + "/plasmashot-lock.sock";
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

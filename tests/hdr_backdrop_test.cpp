@@ -1,5 +1,6 @@
 #include "shared/hdr_color.hpp"
 #include "ui/hdr_backdrop.hpp"
+#include "hdr_reference_frame.hpp"
 #include <LayerShellQt/Window>
 #include <QApplication>
 #include <QColorSpace>
@@ -13,7 +14,7 @@
 #include <cstdio>
 #include <limits>
 
-using namespace hyprcapture;
+using namespace plasmashot;
 static float pqNits(unsigned code) {
   constexpr double m1 = 2610.0 / 16384, m2 = 2523.0 / 32, c1 = 3424.0 / 4096,
                    c2 = 2413.0 / 128, c3 = 2392.0 / 128;
@@ -49,19 +50,24 @@ class LiveFixture : public QWidget {
 public:
   std::unique_ptr<ui::HdrBackdrop> backdrop;
   bool attempted = false;
-  LiveFixture() {
+  const bool referencePatches;
+  bool submitted = false;
+  QImage ocrProbe;
+  explicit LiveFixture(bool patches) : referencePatches(patches) {
     setAttribute(Qt::WA_TranslucentBackground);
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus |
                    Qt::WindowTransparentForInput);
-    resize(512, 256);
+    resize(referencePatches ? QSize(384, 128) : QSize(512, 256));
     winId();
     auto *layer = LayerShellQt::Window::get(windowHandle());
-    layer->setScope("hyprcapture-hdr-live-test");
-    layer->setLayer(LayerShellQt::Window::LayerOverlay);
+    layer->setScope("plasmashot-hdr-live-test");
+    // The screened-out test toplevel and its transient must be visible on top
+    // of the reference patches before the fixture enables capture exclusion.
+    layer->setLayer(referencePatches ? LayerShellQt::Window::LayerBackground : LayerShellQt::Window::LayerOverlay);
     layer->setAnchors(
         LayerShellQt::Window::Anchors{LayerShellQt::Window::AnchorTop} |
         LayerShellQt::Window::AnchorLeft);
-    layer->setMargins(QMargins(600, 200, 0, 0));
+    layer->setMargins(referencePatches ? QMargins{} : QMargins(600, 200, 0, 0));
     layer->setKeyboardInteractivity(
         LayerShellQt::Window::KeyboardInteractivityNone);
     layer->setExclusiveZone(-1);
@@ -70,17 +76,54 @@ public:
     if (!attempted) {
       attempted = true;
       backdrop = std::make_unique<ui::HdrBackdrop>(windowHandle());
-      bool ok = backdrop->setImage(fixture(), rect(), 173);
-      printf("HDR_READY=%d\n", ok);
-      fflush(stdout);
+      const auto report = [this](bool ok) {
+        submitted = ok;
+        printf("HDR_READY=%d\n", ok);
+        fflush(stdout);
+      };
+      backdrop->setReadyCallback(report);
+      const bool accepted = referencePatches ? backdrop->setImage(hdrtest::referenceFrame(), rect(), 203)
+                                             : backdrop->setImage(fixture(), rect(), 173);
+      if (!accepted || backdrop->ready()) report(accepted && backdrop->ready());
     }
     QPainter p(this);
     p.setCompositionMode(QPainter::CompositionMode_Source);
     p.fillRect(rect(), Qt::transparent);
+    if (!ocrProbe.isNull()) {
+      // The (40,32)-(344,96) crop contains only the second printed line.
+      // Leave the red band visible for the installed gate's preview check.
+      p.fillRect(0, 0, 256, height(), Qt::white);
+      p.drawImage(68, -14, ocrProbe);
+      p.drawImage(68, 36, ocrProbe);
+    }
+  }
+};
+// Ordinary xdg toplevels in a separate client; no layer-shell role and no
+// client-controlled destination or capture command. Each has two colored halves.
+class ExclusionMarker final : public QWidget {
+  bool childMarker;
+public:
+  explicit ExclusionMarker(bool child) : childMarker(child) {
+    setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
+    setWindowTitle(child ? "PS exclusion transient" : "PS exclusion parent");
+    setFixedSize(32, 32);
+  }
+  void paintEvent(QPaintEvent *) override {
+    QPainter p(this);
+    p.fillRect(0, 0, 16, 32, childMarker ? Qt::blue : Qt::green);
+    p.fillRect(16, 0, 16, 32, childMarker ? Qt::magenta : Qt::cyan);
   }
 };
 int main(int argc, char **argv) {
   QApplication app(argc, argv);
+  if (app.arguments().contains("--live-exclusion-markers")) {
+    ExclusionMarker parent(false), transient(true);
+    parent.winId(); transient.winId();
+    transient.windowHandle()->setTransientParent(parent.windowHandle());
+    parent.show(); transient.show();
+    QTimer::singleShot(60000, &app, &QApplication::quit);
+    return app.exec();
+  }
   // A thumbnail's window also contains menus/actions. Its HDR child must be
   // clipped to the card during downward deletion and rightward dismissal.
   const QRect window(0, 0, 500, 500), card(0, 0, 204, 144);
@@ -169,11 +212,17 @@ int main(int argc, char **argv) {
     assert(r == g && g == b);
     assert(std::abs(pqNits(r) - nits[i]) <= std::max(0.01F, nits[i] * 0.006F));
   }
-  if (argc > 1 && std::string_view(argv[1]) == "--live") {
-    LiveFixture window;
+  const bool referencePatches = argc > 1 && std::string_view(argv[1]) == "--live-reference-patches";
+  if (referencePatches || (argc > 1 && std::string_view(argv[1]) == "--live")) {
+    LiveFixture window(referencePatches);
+    if (referencePatches && argc == 3 && !window.ocrProbe.load(QString::fromLocal8Bit(argv[2]))) {
+      fputs("Could not load OCR reference image\n", stderr);
+      return 1;
+    }
     window.show();
-    QTimer::singleShot(15000, &app, &QApplication::quit);
-    return app.exec();
+    QTimer::singleShot(referencePatches ? 60000 : 15000, &app, &QApplication::quit);
+    const int status = app.exec();
+    return referencePatches && !window.submitted ? 77 : status;
   }
   auto transparent = image.copy();
   auto *pixel = reinterpret_cast<uint16_t *>(transparent.scanLine(100));
@@ -188,7 +237,7 @@ int main(int argc, char **argv) {
   // Unsupported HDR must leave no repeating timer, even if the consumer keeps
   // its failed backdrop alive alongside the SDR fallback.
   if (auto unavailable = ui::HdrBackdrop::unavailableForTest(&parent)) {
-    const auto timers = app.findChildren<QTimer *>("hyprcaptureHdrDrain");
+    const auto timers = app.findChildren<QTimer *>("plasmashotHdrDrain");
     assert(timers.size() == 1);
     QPointer<QTimer> timer = timers.front();
     assert(timer->isActive());
@@ -198,7 +247,7 @@ int main(int argc, char **argv) {
     assert(!timer || !timer->isActive());
   }
   if (auto abandoned = ui::HdrBackdrop::unavailableForTest(&parent)) {
-    const auto timers = app.findChildren<QTimer *>("hyprcaptureHdrDrain");
+    const auto timers = app.findChildren<QTimer *>("plasmashotHdrDrain");
     QPointer<QTimer> timer = timers.back();
     assert(timer->isActive());
     abandoned.reset();

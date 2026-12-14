@@ -59,7 +59,7 @@ only its first slot. Buffers are retired on resize/close.
 
 ## Reproduction and evidence boundaries
 
-Build with tests enabled. Run `hyprcapture-hdr-editor-benchmark` under
+Build with tests enabled. Run `plasmashot-hdr-editor-benchmark` under
 `QT_QPA_PLATFORM=offscreen`, `LANG=C.UTF-8 LC_ALL=C.UTF-8`, with `QT_IM_MODULE`
 unset. Options `--interaction`, `--layered`, `--sdr`, `--spotlight` and
 `--hdr-fallback` exercise the legacy allocation path, Qt ink, SDR comparison,
@@ -113,8 +113,8 @@ Actual attach/commit, compositor upload, release cadence and presentation
 latency remain unmeasured for the new helper. The production probes below
 cover them where supported; an offscreen run cannot supply those results.
 
-`HYPRCAPTURE_TIMING=1` enables stderr traces. Alternatively use
-`HYPRCAPTURE_TIMING_FILE` with a private runtime path accepted by the helper.
+`PLASMASHOT_TIMING=1` enables stderr traces. Alternatively use
+`PLASMASHOT_TIMING_FILE` with a private runtime path accepted by the helper.
 The following production trace stages allow acceptance after updating:
 
 - `editor.input_dispatch_to_paint`, `editor.canvas_paint.layered/composited`;
@@ -131,7 +131,7 @@ no presentation evidence. Timing probes are opt-in and create no extra window.
 
 Portable tests cover layer selection/transparency, unchanged export, gain,
 exact cropped PQ frames, accumulated damage, held-reader immutability and
-pool lifecycle. The explicit `hyprcapture-hdr-export-fingerprint` target permits
+pool lifecycle. The explicit `plasmashot-hdr-export-fingerprint` target permits
 cross-revision byte comparisons in the same Qt environment, without pinning
 platform-specific rasterizer hashes in CTest. Live smoothness, color/overlap
 appearance, layer ordering across asynchronous readiness, and mixed-monitor

@@ -1,18 +1,18 @@
 # The standalone helper must survive system OpenCV SONAME changes.
-if(HYPRCAPTURE_USE_SYSTEM_OPENCV)
+if(PLASMASHOT_USE_SYSTEM_OPENCV)
   return()
 endif()
 
 include(FetchContent)
-FetchContent_Declare(hyprcapture_opencv
+FetchContent_Declare(plasmashot_opencv
   URL https://codeload.github.com/opencv/opencv/tar.gz/refs/tags/5.1.0
   URL_HASH SHA256=638c1dae7e37e45afea21aa217dc667ad7cf57acc66cdf652c074f1e0e5ad6d2)
 
-function(hyprcapture_build_opencv)
+function(plasmashot_build_opencv)
   set(BUILD_SHARED_LIBS OFF)
   set(CMAKE_AUTOMOC OFF)
   set(CMAKE_CXX_STANDARD 17)
-  set(BUILD_LIST core,imgproc CACHE STRING "OpenCV modules used by HyprCapture" FORCE)
+  set(BUILD_LIST core,imgproc CACHE STRING "OpenCV modules used by PlasmaShot" FORCE)
   set(BUILD_TESTS OFF)
   set(BUILD_PERF_TESTS OFF)
   set(BUILD_opencv_apps OFF)
@@ -36,29 +36,31 @@ function(hyprcapture_build_opencv)
   set(WITH_PNG OFF)
   set(WITH_TIFF OFF)
   set(WITH_WEBP OFF)
-  FetchContent_GetProperties(hyprcapture_opencv)
-  if(NOT hyprcapture_opencv_POPULATED)
-    FetchContent_Populate(hyprcapture_opencv)
+  FetchContent_GetProperties(plasmashot_opencv)
+  if(NOT plasmashot_opencv_POPULATED)
+    FetchContent_Populate(plasmashot_opencv)
   endif()
-  # OpenCV initializes this legacy cache entry. Keep HyprCapture's existing
+  # OpenCV initializes this legacy cache entry. Keep PlasmaShot's existing
   # executable layout, which is also used by hyprpm and Omarchy.
   if(DEFINED CACHE{EXECUTABLE_OUTPUT_PATH})
     set(keep_executable_output_path TRUE)
   endif()
-  add_subdirectory("${hyprcapture_opencv_SOURCE_DIR}" "${hyprcapture_opencv_BINARY_DIR}" EXCLUDE_FROM_ALL)
+  add_subdirectory("${plasmashot_opencv_SOURCE_DIR}" "${plasmashot_opencv_BINARY_DIR}" EXCLUDE_FROM_ALL)
   if(NOT keep_executable_output_path)
     unset(EXECUTABLE_OUTPUT_PATH CACHE)
   endif()
   set(OpenCV_INCLUDE_DIRS
     "${CMAKE_BINARY_DIR}"
-    "${hyprcapture_opencv_SOURCE_DIR}/modules/core/include"
-    "${hyprcapture_opencv_SOURCE_DIR}/modules/imgproc/include"
+    "${plasmashot_opencv_SOURCE_DIR}/modules/core/include"
+    "${plasmashot_opencv_SOURCE_DIR}/modules/imgproc/include"
     PARENT_SCOPE)
-  set(HYPRCAPTURE_OPENCV_LICENSE "${hyprcapture_opencv_SOURCE_DIR}/LICENSE" PARENT_SCOPE)
+  set(PLASMASHOT_OPENCV_LICENSE "${plasmashot_opencv_SOURCE_DIR}/LICENSE" PARENT_SCOPE)
 endfunction()
 
-hyprcapture_build_opencv()
+plasmashot_build_opencv()
 set(OpenCV_LIBS opencv_core opencv_imgproc)
-configure_file("${HYPRCAPTURE_OPENCV_LICENSE}" "${CMAKE_CURRENT_BINARY_DIR}/opencv-LICENSE" COPYONLY)
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/opencv-LICENSE"
-  DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/hyprcapture")
+if(PLASMASHOT_BUILD_HYPRLAND)
+  configure_file("${PLASMASHOT_OPENCV_LICENSE}" "${CMAKE_CURRENT_BINARY_DIR}/opencv-LICENSE" COPYONLY)
+  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/opencv-LICENSE"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/plasmashot")
+endif()

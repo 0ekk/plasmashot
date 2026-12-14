@@ -6,7 +6,7 @@
 #include <string>
 #include <thread>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 struct RecordingState {
     enum class Phase {
@@ -61,4 +61,4 @@ class RecordingStateServer {
     std::thread              m_thread;
 };
 
-} // namespace hyprcapture
+} // namespace plasmashot

@@ -5,7 +5,7 @@
 #include <string>
 #include <optional>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 struct LaunchRequest {
     CaptureDefaults defaults;
@@ -35,4 +35,4 @@ LaunchResult launchRecordingTranscodeHelper(const CaptureDefaults& defaults,
                                             int                   durationMs);
 LaunchResult launchSystemNotification(const std::string& message, int timeoutMs, bool warning);
 
-} // namespace hyprcapture
+} // namespace plasmashot

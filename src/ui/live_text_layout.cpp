@@ -7,7 +7,7 @@
 #include <limits>
 #include <iterator>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 namespace {
 double distance(QPointF p, const QPainterPath& path) {
     if (path.contains(p)) return 0;
@@ -198,8 +198,15 @@ int LiveTextLayout::hit(QPointF point, double tolerance, bool nearest) const {
     }
     return target->end;
 }
-bool LiveTextLayout::contains(QPointF point) const {
-    return std::ranges::any_of(runs, [&](const auto& run) { return run.area.contains(point); });
+bool LiveTextLayout::contains(QPointF point, bool includeSpaces) const {
+    for (const auto& run : runs) {
+        if (!run.area.contains(point)) continue;
+        if (includeSpaces) return true;
+        const double x = run.fromUnit.inverted().map(point).x();
+        const auto glyph = std::ranges::upper_bound(run.glyphs, x, {}, &Glyph::x1);
+        if (glyph != run.glyphs.end() && glyph->x0 <= x && !text[glyph->begin].isSpace()) return true;
+    }
+    return false;
 }
 std::pair<int,int> LiveTextLayout::wordAt(QPointF point) const {
     for (const auto& run : runs) {
@@ -271,4 +278,4 @@ QPainterPath LiveTextLayout::selection(int anchor, int caret) const {
     }
     return selected;
 }
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

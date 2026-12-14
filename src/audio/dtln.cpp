@@ -5,7 +5,7 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace hyprcapture::audio::dtln {
+namespace plasmashot::audio::dtln {
 namespace {
 // TensorFlow Lite's stable C ABI. Loading only here keeps this optional runtime
 // out of the compositor and UI, and needs no TensorFlow headers at user build time.
@@ -89,7 +89,7 @@ std::unique_ptr<Network> npuNetwork(const std::string& dir, const std::string& m
     static void* handle = dlopen(module.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!handle) throw std::runtime_error("Experimental OpenVINO backend unavailable");
     using Factory = Network* (*)(const char*, int, char*, size_t);
-    auto create = reinterpret_cast<Factory>(dlsym(handle, "hyprcapture_create_npu"));
+    auto create = reinterpret_cast<Factory>(dlsym(handle, "plasmashot_create_npu"));
     if (!create) throw std::runtime_error("Incompatible NPU backend");
     char error[1024]{}; auto* result = create(dir.c_str(), size, error, sizeof(error));
     if (!result) throw std::runtime_error(error);

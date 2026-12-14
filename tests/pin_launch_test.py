@@ -35,7 +35,7 @@ def launch(helper, source, ready_socket, lock):
 
 def main():
     helper = str(Path(sys.argv[1]).resolve())
-    runtime = Path("/dev/shm") / f"hyprcapture-{os.geteuid()}"
+    runtime = Path("/dev/shm") / f"plasmashot-{os.geteuid()}"
     if not runtime.exists():
         runtime.mkdir(mode=0o700)
     assert runtime.is_dir() and runtime.stat().st_uid == os.geteuid()

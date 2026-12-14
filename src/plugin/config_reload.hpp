@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 // A weak owner distinguishes a replacement manager even if its address is reused.
 // Do not keep the old config manager (and its Lua state) alive through full-reset.
@@ -31,4 +31,4 @@ struct ConfigReloadListeners {
     }
 };
 
-} // namespace hyprcapture
+} // namespace plasmashot

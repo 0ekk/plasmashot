@@ -15,7 +15,7 @@
 #include <utility>
 #include <string_view>
 
-using namespace hyprcapture;
+using namespace plasmashot;
 using namespace std::chrono_literals;
 
 namespace {
@@ -83,7 +83,7 @@ Socket listenerAt(const std::string& path) {
 
 std::string tempSocketPath() {
     std::array<char, 64> directory{};
-    std::strcpy(directory.data(), "/tmp/hyprcapture-sender.XXXXXX");
+    std::strcpy(directory.data(), "/tmp/plasmashot-sender.XXXXXX");
     assert(mkdtemp(directory.data()));
     return std::string(directory.data()) + "/stream.sock";
 }

@@ -276,7 +276,7 @@ with tempfile.TemporaryDirectory(dir=Path.cwd(), prefix='ocr-http-') as folder:
                 check([(f, flag) for p, f, flag in server.word_requests if p == path] == [(fmt, True), (fmt, False)], 'same format retried once without optional parameter')
                 before = len(server.requests)
                 check(client.call(server, path)['text'] == 'hello' and len(server.requests) == before + 1, 'rejection remembered in memory for both formats')
-        cache_file = client.cache / 'hyprcapture/ocr-api-format.json'
+        cache_file = client.cache / 'plasmashot/ocr-api-format.json'
         entries = json.loads(cache_file.read_text())
         check(stat.S_IMODE(cache_file.stat().st_mode) == 0o600, 'cache file 0600')
         for server, fmt in ((a, 'simple'), (b, 'paddlex')):
@@ -431,7 +431,7 @@ with tempfile.TemporaryDirectory(dir=Path.cwd(), prefix='ocr-http-') as folder:
         key_file.chmod(0o600)
         # Read defaults from a trusted fixture hyprctl, never the host session.
         fake_hyprctl = root / 'hyprctl'
-        options = {'plugin:hyprcapture:ocr_api_url': {'str': url}, 'plugin:hyprcapture:ocr_api_key': {'str': KEY}, 'plugin:hyprcapture:ocr_timeout': {'int': 5}}
+        options = {'plugin:plasmashot:ocr_api_url': {'str': url}, 'plugin:plasmashot:ocr_api_key': {'str': KEY}, 'plugin:plasmashot:ocr_timeout': {'int': 5}}
         fake_hyprctl.write_text('#!/usr/bin/python3\nimport json,sys\nassert sys.argv[1:3] == ["getoption","-j"]\nprint(' + repr(options) + '[sys.argv[3]] and json.dumps(' + repr(options) + '[sys.argv[3]]))\n')
         fake_hyprctl.chmod(0o700)
         output = cli('probe', server=a, env={**cli_env, 'PATH': str(root) + ':' + os.environ['PATH']})

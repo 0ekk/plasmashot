@@ -6,7 +6,7 @@
 #include <array>
 #include <vector>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 // Native pixel coordinates: the first viewport is document Y zero. Prepending
 // changes minimumY, never the coordinates attached to an annotation.
 struct ScrollLayout {
@@ -141,4 +141,4 @@ private:
   int m_frames = 0;
   bool m_layoutLocked = false;
 };
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

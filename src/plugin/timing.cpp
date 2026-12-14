@@ -15,7 +15,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 
 std::mutex g_timingMutex;
@@ -51,7 +51,7 @@ bool privateTimingPath(const std::filesystem::path& path) {
     if (path.empty() || !path.is_absolute())
         return false;
 
-    const auto rootName = "hyprcapture-" + std::to_string(static_cast<unsigned long long>(geteuid()));
+    const auto rootName = "plasmashot-" + std::to_string(static_cast<unsigned long long>(geteuid()));
     return runtimeRootMatches(std::filesystem::path{"/dev/shm"} / rootName, path) ||
         runtimeRootMatches(std::filesystem::temp_directory_path() / rootName, path);
 }
@@ -60,10 +60,10 @@ bool privateTimingPath(const std::filesystem::path& path) {
 
 void refreshTimingConfig(bool enabled, std::string file) {
     if (file.empty()) {
-        if (const char* env = std::getenv("HYPRCAPTURE_TIMING_FILE"); env && *env)
+        if (const char* env = std::getenv("PLASMASHOT_TIMING_FILE"); env && *env)
             file = env;
     }
-    enabled = enabled || std::getenv("HYPRCAPTURE_TIMING") || std::getenv("HYPRCAPTURE_TIMING_FILE");
+    enabled = enabled || std::getenv("PLASMASHOT_TIMING") || std::getenv("PLASMASHOT_TIMING_FILE");
     g_timingConfig.store(std::make_shared<const TimingConfig>(TimingConfig{enabled, std::move(file)}), std::memory_order_release);
 }
 
@@ -95,7 +95,7 @@ void traceTiming(std::string_view event, long long elapsedUs) {
         }
     }
 
-    std::cerr << "[hyprcapture-timing] " << line;
+    std::cerr << "[plasmashot-timing] " << line;
 }
 
 ScopedTiming::ScopedTiming(std::string_view event) : m_event(event), m_started(std::chrono::steady_clock::now()), m_enabled(timingEnabled()) {}
@@ -108,4 +108,4 @@ ScopedTiming::~ScopedTiming() {
     traceTiming(m_event, elapsed);
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

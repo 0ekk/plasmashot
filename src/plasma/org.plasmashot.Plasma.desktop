@@ -1,0 +1,73 @@
+[Desktop Entry]
+Type=Application
+Name=PlasmaShot
+GenericName=Screenshot and Screen Recorder
+GenericName[de]=Bildschirmfotos und Bildschirmaufzeichnung
+GenericName[es]=Captura y grabación de pantalla
+GenericName[fr]=Capture et enregistrement d’écran
+GenericName[ja]=スクリーンショット・画面録画ツール
+GenericName[ko]=스크린샷 및 화면 녹화 도구
+GenericName[zh_CN]=截图与录屏工具
+GenericName[zh_TW]=截圖與螢幕錄影工具
+Comment=Select a window, region or display to capture or record
+Comment[de]=Ein Fenster, einen Bereich oder einen Bildschirm für ein Bildschirmfoto oder eine Aufzeichnung auswählen
+Comment[es]=Seleccione una ventana, una zona o una pantalla para hacer una captura o grabarla
+Comment[fr]=Sélectionnez une fenêtre, une zone ou un écran à capturer ou à enregistrer
+Comment[ja]=スクリーンショットまたは録画の対象となるウィンドウ、領域、ディスプレイを選択
+Comment[ko]=캡처하거나 녹화할 창, 영역 또는 디스플레이 선택
+Comment[zh_CN]=选择要截图或录制的窗口、区域或显示器
+Comment[zh_TW]=選擇要截圖或錄影的視窗、區域或顯示器
+Exec=plasmashot
+Icon=camera-photo
+Terminal=false
+StartupNotify=false
+OnlyShowIn=KDE;
+Categories=Qt;KDE;Graphics;Photography;
+Keywords=capture;window;display;region;annotation;HDR;recording;screencast;
+X-KDE-Shortcuts=Alt+Shift+A
+Actions=DirectRegion;DirectWindow;DirectFullscreen;Shortcuts;
+
+[Desktop Action DirectRegion]
+Name=Capture Region Without Editing
+Name[de]=Bereich ohne Bearbeitung aufnehmen
+Name[es]=Capturar una zona sin editar
+Name[fr]=Capturer une zone sans modifier
+Name[ja]=領域をキャプチャ（編集なし）
+Name[ko]=영역 캡처(편집 없음)
+Name[zh_CN]=截取区域（不编辑）
+Name[zh_TW]=擷取區域（不編輯）
+Exec=plasmashot --direct region
+
+[Desktop Action DirectWindow]
+Name=Capture Window Without Editing
+Name[de]=Fenster ohne Bearbeitung aufnehmen
+Name[es]=Capturar una ventana sin editar
+Name[fr]=Capturer une fenêtre sans modifier
+Name[ja]=ウィンドウをキャプチャ（編集なし）
+Name[ko]=창 캡처(편집 없음)
+Name[zh_CN]=截取窗口（不编辑）
+Name[zh_TW]=擷取視窗（不編輯）
+Exec=plasmashot --direct window
+
+[Desktop Action DirectFullscreen]
+Name=Capture Display Without Editing
+Name[de]=Bildschirm ohne Bearbeitung aufnehmen
+Name[es]=Capturar la pantalla sin editar
+Name[fr]=Capturer l’écran sans modifier
+Name[ja]=ディスプレイをキャプチャ（編集なし）
+Name[ko]=디스플레이 캡처(편집 없음)
+Name[zh_CN]=截取整屏（不编辑）
+Name[zh_TW]=擷取整個螢幕（不編輯）
+Exec=plasmashot --direct fullscreen
+
+[Desktop Action Shortcuts]
+Name=Configure Shortcuts…
+Name[de]=Tastenkürzel festlegen…
+Name[es]=Configurar atajos…
+Name[fr]=Configurer les raccourcis…
+Name[ja]=ショートカットを設定…
+Name[ko]=단축키 설정…
+Name[zh_CN]=配置快捷键…
+Name[zh_TW]=設定快捷鍵…
+Icon=configure-shortcuts
+Exec=plasmashot --shortcuts

@@ -12,13 +12,13 @@
 #include <utility>
 #include <memory>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 // Cache by physical size, color, rotation and state, never a fixed 24px raster.
 // The shared, bounded Qt cache also reuses icons between monitor toolbars.
 class MaterialIconEngine final : public QIconEngine {
   public:
     MaterialIconEngine(QByteArray svg, qreal rotation = 0) : m_svg(std::move(svg)), m_rotation(rotation) {
-        m_cacheKey = QStringLiteral("hyprcapture-icon:%1:%2")
+        m_cacheKey = QStringLiteral("plasmashot-icon:%1:%2")
                          .arg(QString::fromLatin1(QCryptographicHash::hash(m_svg, QCryptographicHash::Sha256).toHex()))
                          .arg(m_rotation, 0, 'g', 17);
     }
@@ -63,8 +63,10 @@ class MaterialIconEngine final : public QIconEngine {
 };
 inline QIcon materialIcon(std::string_view name, const QColor& color, qreal rotation = 0) {
     const auto source = materialSvg(name);
+    // Tests fail on this warning: an icon missing from the catalog paints nothing.
+    if (source.empty() && !name.empty()) qWarning("Missing icon \"%.*s\"", int(name.size()), name.data());
     QByteArray svg(source.data(), static_cast<qsizetype>(source.size()));
     svg.replace("<svg ", QByteArray("<svg fill=\"") + color.name().toUtf8() + "\" ");
     return QIcon(new MaterialIconEngine(std::move(svg), rotation));
 }
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

@@ -7,7 +7,7 @@
 
 ## AEC
 
-The old Omarchy recipe built and staged only the compositor plugin and UI. It omitted the sibling `hyprcapture-aec` worker, `libspa-aec-dtln.so`, and runtime/model installation. The recipe now installs these components plus retry scripts and the DTLN license. Installation reuses the CPU runtime and models prepared locally; model hashes are verified by the worker.
+The old Omarchy recipe built and staged only the compositor plugin and UI. It omitted the sibling `plasmashot-aec` worker, `libspa-aec-dtln.so`, and runtime/model installation. The recipe now installs these components plus retry scripts and the DTLN license. Installation reuses the CPU runtime and models prepared locally; model hashes are verified by the worker.
 
 The actual XPS worker reports `Auto · CPU 512`. Its golden-output/state and 48 kHz processing checks pass: correlation 0.9999999999998591, relative output error 3.79e-7, real-time factor about 0.164, and p99 processing time about 1.36 ms.
 

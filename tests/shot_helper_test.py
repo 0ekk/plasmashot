@@ -14,12 +14,12 @@ from session_lock_fixture import SessionLockFixture
 
 def main():
     helper = str(Path(sys.argv[1]).resolve())
-    runtime = Path('/dev/shm') / f'hyprcapture-{os.getuid()}'
+    runtime = Path('/dev/shm') / f'plasmashot-{os.getuid()}'
     runtime.mkdir(mode=0o700, exist_ok=True)
     with SessionLockFixture() as lock, tempfile.TemporaryDirectory(prefix='shot-helper-', dir=runtime) as directory:
         root = Path(directory)
         env = dict(lock.env, QT_QPA_PLATFORM='offscreen', XDG_CONFIG_HOME=str(root / 'config'),
-                   XDG_CACHE_HOME=str(root / 'cache'), DBUS_SESSION_BUS_ADDRESS=f'unix:path={root}/no-bus', HYPRCAPTURE_TIMING_FILE=str(root / 'timing.log'))
+                   XDG_CACHE_HOME=str(root / 'cache'), DBUS_SESSION_BUS_ADDRESS=f'unix:path={root}/no-bus', PLASMASHOT_TIMING_FILE=str(root / 'timing.log'))
         for case in ['success', 'cancel', 'disconnect', 'pending-cancel', 'cancel-shown', 'locked', 'crash']:
             (root / 'timing.log').write_text('')
             artifact = root / f'{case}.rgba'
@@ -77,7 +77,7 @@ def main():
                     assert struct.unpack('>Q', data[1:9])[0] == len(data) - 9
                     assert data[9:17] == b'\x89PNG\r\n\x1a\n'
                     assert not (root / 'save').exists(), 'shot saved to save_dir'
-                    assert not (root / 'config/hyprcapture/last-settings.ini').exists(), 'shot wrote settings'
+                    assert not (root / 'config/plasmashot/last-settings.ini').exists(), 'shot wrote settings'
                 elif case in ['pending-cancel', 'cancel-shown']:
                     assert data == struct.pack('>BQ', 1, 0), (case, data)
                 elif case == 'locked':

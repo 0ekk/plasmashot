@@ -9,7 +9,7 @@
 #include <optional>
 #include <string>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 // This metadata is sent over SOCK_SEQPACKET together with exactly one
 // SCM_RIGHTS memfd. Pixels never occupy the socket packet itself.
@@ -134,4 +134,4 @@ class LatestWindowStreamSlot {
     std::uint64_t                            m_droppedFrames = 0;
 };
 
-} // namespace hyprcapture
+} // namespace plasmashot

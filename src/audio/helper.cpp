@@ -28,7 +28,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace hyprcapture::audio {
+namespace plasmashot::audio {
 namespace {
 QFile diagnosticLog;
 void logEvent(QJsonObject event) {
@@ -361,7 +361,7 @@ struct Recorder {
         if (listOnly) {
             QJsonArray outputs, inputs;
             for (const auto& d : sinks) outputs.append(QJsonObject{{"name", d.name}, {"description", d.description}});
-            for (const auto& d : sources) if (d.monitor.isEmpty() && !d.name.startsWith("hyprcapture-aec-")) inputs.append(QJsonObject{{"name", d.name}, {"description", d.description}});
+            for (const auto& d : sources) if (d.monitor.isEmpty() && !d.name.startsWith("plasmashot-aec-")) inputs.append(QJsonObject{{"name", d.name}, {"description", d.description}});
             auto bytes = QJsonDocument(QJsonObject{{"outputs", outputs}, {"inputs", inputs}, {"windows", windows}}).toJson(QJsonDocument::Compact) + '\n';
             (void)!write(STDOUT_FILENO, bytes.constData(), bytes.size());
             QCoreApplication::quit();
@@ -462,7 +462,7 @@ struct Recorder {
                     t.next = position + bytes / frameBytes;
                     pa_stream_drop(s); continue;
                 }
-                if (qEnvironmentVariableIsSet("HYPRCAPTURE_TIMING") && monotonicUs() - t.lastTrace > 500000) {
+                if (qEnvironmentVariableIsSet("PLASMASHOT_TIMING") && monotonicUs() - t.lastTrace > 500000) {
                     std::fprintf(stderr, "sound %s elapsed=%lld latency=%llu negative=%d timed=%d next=%lld position=%lld bytes=%zu\n",
                                  qPrintable(t.role), static_cast<long long>(monotonicUs() - t.owner->origin),
                                  static_cast<unsigned long long>(latency), negative, timed, static_cast<long long>(t.next), static_cast<long long>(position), bytes);
@@ -495,7 +495,7 @@ struct Recorder {
     }
     void start() {
         loop = pa_mainloop_new();
-        context = pa_context_new(pa_mainloop_get_api(loop), "HyprCapture Sound");
+        context = pa_context_new(pa_mainloop_get_api(loop), "PlasmaShot Sound");
         pa_context_set_state_callback(context, [](pa_context* c, void* data) {
             auto& r = *static_cast<Recorder*>(data);
             if (pa_context_get_state(c) == PA_CONTEXT_FAILED || pa_context_get_state(c) == PA_CONTEXT_TERMINATED) { r.serverError(); return; }
@@ -697,7 +697,8 @@ int runHelper(int argc, char** argv) {
     const auto args = app.arguments();
     if (args.value(1) == "--sound-finalize") return finalize(args);
     Recorder recorder;
-    recorder.listOnly = args.value(1) == "--sound-list";
+    const bool listWindows = args.value(1) == "--sound-list";
+    recorder.listOnly = listWindows || (args.size() == 2 && args[1] == "--sound-list-devices");
     recorder.meterOnly = args.value(1) == "--sound-meter";
     if (recorder.meterOnly) {
         if (args.size() != 5 && args.size() != 6 && args.size() != 7) return 2;
@@ -730,7 +731,7 @@ int runHelper(int argc, char** argv) {
         openLog(recorder.directory, true);
         logEvent({{"event", "capture_start"}, {"settings", meta}, {"input", recorder.input}, {"output", recorder.output}});
     }
-    if (recorder.listOnly || recorder.output.startsWith("window:")) recorder.windows = windowSources();
+    if (listWindows || recorder.output.startsWith("window:")) recorder.windows = windowSources();
     recorder.applicationSource = recorder.output.startsWith("window:") || recorder.output.startsWith("pid:");
     if (recorder.applicationSource) {
         if (recorder.output.startsWith("pid:")) recorder.applicationPid = recorder.output.mid(4).toInt();

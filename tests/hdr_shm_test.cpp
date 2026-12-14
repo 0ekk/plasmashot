@@ -2,7 +2,7 @@
 #include <QPainter>
 #include <cassert>
 #include <cstring>
-using namespace hyprcapture::ui;
+using namespace plasmashot::ui;
 static void equal(const HdrShmUpdate &update, const QImage &image) {
   assert(update.buffer);
   for (int y = 0; y < image.height(); ++y)

@@ -4,7 +4,7 @@
 #include <optional>
 #include <memory>
 
-namespace hyprcapture {
+namespace plasmashot {
 // One cache per source allocation, owned and destroyed on the render thread.
 // reset() MUST precede any texture storage redefinition, even if GL recycles
 // the same numeric name. Busy/retired allocations must never be re-rendered.

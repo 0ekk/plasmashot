@@ -3,7 +3,7 @@
 #include <cmath>
 #include <limits>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 // Bounds include decorations. All consumers share the same outward-rounded
 // pixel grid and logical origin, even on fractional-scale/negative outputs.
@@ -36,4 +36,4 @@ inline WindowCaptureGeometry planWindowCaptureGeometry(double x, double y, doubl
             .pixelWidth = static_cast<int>(w), .pixelHeight = static_cast<int>(h), .supported = true};
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

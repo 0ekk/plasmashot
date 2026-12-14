@@ -21,13 +21,13 @@ QByteArray contents(const QString& path) {
 }
 
 int notificationWorker(const QStringList& arguments) {
-    const bool system = arguments.contains(QStringLiteral("--app-name=HyprCapture"));
-    const QString mode = qEnvironmentVariable("HC_NOTIFICATION_TEST_BEHAVIOR");
+    const bool system = arguments.contains(QStringLiteral("--app-name=PlasmaShot"));
+    const QString mode = qEnvironmentVariable("PS_NOTIFICATION_TEST_BEHAVIOR");
     if (mode == "timeout" || (system && mode == "system-timeout")) QThread::sleep(5);
     if (mode == "failure" || (system && mode == "system-failure")) return 1;
     // Simulate a daemon which acknowledges Notify after a delayed reply.
     if (system) QThread::msleep(150);
-    QFile acknowledgement(qEnvironmentVariable("HC_NOTIFICATION_TEST_DIRECTORY") + (system ? "/system" : "/hyprland"));
+    QFile acknowledgement(qEnvironmentVariable("PS_NOTIFICATION_TEST_DIRECTORY") + (system ? "/system" : "/hyprland"));
     if (!acknowledgement.open(QIODevice::WriteOnly)) return 1;
     acknowledgement.write(arguments.join('\n').toUtf8());
     return acknowledgement.flush() ? 0 : 1;
@@ -36,25 +36,25 @@ int notificationWorker(const QStringList& arguments) {
 
 // Isolate the notification commands from the actual desktop. The production
 // dispatcher runs unchanged against this executable's notification worker.
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 QString trustedSystemProgram(const QString&) { return unavailable ? QString{} : QCoreApplication::applicationFilePath(); }
 QProcessEnvironment trustedProcessEnvironment() {
     auto environment = QProcessEnvironment::systemEnvironment();
-    environment.insert("HC_NOTIFICATION_TEST_CHILD", "1");
-    environment.insert("HC_NOTIFICATION_TEST_DIRECTORY", directory);
-    environment.insert("HC_NOTIFICATION_TEST_BEHAVIOR", behavior);
+    environment.insert("PS_NOTIFICATION_TEST_CHILD", "1");
+    environment.insert("PS_NOTIFICATION_TEST_DIRECTORY", directory);
+    environment.insert("PS_NOTIFICATION_TEST_BEHAVIOR", behavior);
     return environment;
 }
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui
 
 int main(int argc, char** argv) {
     QCoreApplication application(argc, argv);
-    if (qEnvironmentVariableIsSet("HC_NOTIFICATION_TEST_CHILD")) return notificationWorker(application.arguments());
+    if (qEnvironmentVariableIsSet("PS_NOTIFICATION_TEST_CHILD")) return notificationWorker(application.arguments());
     QTemporaryDir temporary;
     assert(temporary.isValid());
     directory = temporary.path();
-    using namespace hyprcapture;
-    using namespace hyprcapture::ui;
+    using namespace plasmashot;
+    using namespace plasmashot::ui;
     const QString recovery = "Recording retained at: /recordings/source & > recording.mkv";
     assert(showNotification(NotificationBackend::System, "APNG conversion failed", recovery, {}, 1000));
     assert(contents(directory + "/system").contains(recovery.toUtf8()));

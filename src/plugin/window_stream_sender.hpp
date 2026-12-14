@@ -12,7 +12,7 @@
 #include <thread>
 #include <vector>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 enum class WindowStreamSenderState : std::uint8_t {
     Idle,
@@ -81,4 +81,4 @@ class WindowStreamSender {
     std::jthread m_worker;
 };
 
-} // namespace hyprcapture
+} // namespace plasmashot

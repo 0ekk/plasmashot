@@ -1,7 +1,7 @@
 #include "shared/scroll_pacing.hpp"
 #include <cstdlib>
 #include <iostream>
-using hyprcapture::ScrollPacing;
+using plasmashot::ScrollPacing;
 void require(bool value, const char *message) {
   if (!value) { std::cerr << message << '\n'; std::exit(1); }
 }

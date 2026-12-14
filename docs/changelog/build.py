@@ -4,7 +4,7 @@
 Usage:
   python3 docs/changelog/build.py            # write docs/index.html
   python3 docs/changelog/build.py --check    # fail if docs/index.html is stale
-  gh api repos/gfhdhytghd/HyprCapture/releases --paginate \
+  gh api repos/0ekk/plasmashot/releases --paginate \
     | python3 docs/changelog/build.py --verify-github -
 
 Only the Python standard library is required.

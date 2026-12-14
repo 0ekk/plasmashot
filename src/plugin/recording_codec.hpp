@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 inline std::vector<std::string> recordingCodecCandidates(std::string_view requested, int width, int height) {
     std::string codec(requested);
@@ -38,4 +38,4 @@ std::string selectRecordingCodec(std::string_view requested, int width, int heig
     return candidates.back();
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

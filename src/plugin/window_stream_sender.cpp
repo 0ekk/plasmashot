@@ -13,7 +13,7 @@
 #include <unistd.h>
 #include <utility>
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 
 struct ScopedFd {
@@ -73,7 +73,7 @@ bool writeAll(int fd, const std::vector<unsigned char>& bytes) {
 }
 
 std::optional<ScopedFd> sealedMemfd(const std::vector<unsigned char>& pixels) {
-    const int raw = memfd_create("hyprcapture-window-stream", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+    const int raw = memfd_create("plasmashot-window-stream", MFD_CLOEXEC | MFD_ALLOW_SEALING);
     if (raw < 0)
         return std::nullopt;
     ScopedFd fd(raw);
@@ -241,4 +241,4 @@ void WindowStreamSender::run(std::stop_token stopToken) {
         m_state.store(WindowStreamSenderState::Stopped, std::memory_order_release);
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

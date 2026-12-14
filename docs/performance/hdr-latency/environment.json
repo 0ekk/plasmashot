@@ -65,15 +65,15 @@
       "hardwareCursorsInUse": false
     }
   ],
-  "original_plugin": "/tmp/claude-1000/-home-wilf-data-hyprland-plugins/a6543793-e8bf-47a1-8f97-56a68d358a1b/scratchpad/hc-touchpad.so",
+  "original_plugin": "/tmp/scratchpad/ps-touchpad.so",
   "original_plugin_sha256": "88c6d02ac2edfdcfcc3f438cbd24fa0dca71af13b991459a7b5aa3d04cf391f1",
   "active_plugin_handle": "560cf46017c0",
   "all_identified_module_mappings": [
-    "~/data/issue-worktrees/hyprcapture-sticky/build-sticky/libhyprcapture.so",
-    "/tmp/claude-1000/-home-wilf-data-hyprland-plugins/a6543793-e8bf-47a1-8f97-56a68d358a1b/scratchpad/hc-touchpad.so"
+    "~/data/issue-worktrees/plasmashot-sticky/build-sticky/libplasmashot.so",
+    "/tmp/scratchpad/ps-touchpad.so"
   ],
   "new_plugin_sha256": "1505490680941c1e7ad7e0f36399ba55fb9f2cbc71997f044619a7bae800b632",
   "new_helper_sha256": "082705c39bd986574dd13dff65f6ced9dc8689585c82744106e63457e9cd1467",
-  "product_build": "/tmp/hyprcapture-hdr-phase1",
-  "tools_build": "/tmp/hyprcapture-hdr-tools"
+  "product_build": "/tmp/plasmashot-hdr-phase1",
+  "tools_build": "/tmp/plasmashot-hdr-tools"
 }

@@ -34,8 +34,8 @@ QImage document(int width, int height, qreal scale) {
   QImage out(qRound(width * scale), qRound(height * scale),
              QImage::Format_ARGB32);
   out.fill(QColor(250, 249, 246,
-                   qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_FIXTURE_BACKDROP") ? 0 :
-                   qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_FIXTURE_ALPHA") ? 128 : 255));
+                   qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_FIXTURE_BACKDROP") ? 0 :
+                   qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_FIXTURE_ALPHA") ? 128 : 255));
   QPainter p(&out);
   p.scale(scale, scale);
   p.setFont(QFont("sans-serif", 13));
@@ -51,7 +51,7 @@ QImage document(int width, int height, qreal scale) {
   return out;
 }
 QImage hdrDocument(int width, int height, qreal scale) {
-  auto hdr = hyprcapture::ui::sdrToHdr(document(width,height,scale),153);
+  auto hdr = plasmashot::ui::sdrToHdr(document(width,height,scale),153);
   for (int y=0;y<hdr.height();++y) {
     auto* row=reinterpret_cast<qfloat16*>(hdr.scanLine(y));
     for (int x=hdr.width()/2; x<std::min(hdr.width(),hdr.width()/2+qRound(80*scale)); ++x)
@@ -66,14 +66,14 @@ public:
   int offset = 400;
   QImage page, hdrPage;
   bool hdrAnnounced = false;
-  std::unique_ptr<hyprcapture::ui::HdrBackdrop> hdrSurface;
+  std::unique_ptr<plasmashot::ui::HdrBackdrop> hdrSurface;
   Fixture() {
     bool hasOffset = false;
-    const int requestedOffset = qEnvironmentVariableIntValue("HYPRCAPTURE_SCROLL_FIXTURE_OFFSET", &hasOffset);
+    const int requestedOffset = qEnvironmentVariableIntValue("PLASMASHOT_SCROLL_FIXTURE_OFFSET", &hasOffset);
     if (hasOffset) offset = std::clamp(requestedOffset, 0, 2000);
-    if (qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_FIXTURE_ALPHA"))
+    if (qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_FIXTURE_ALPHA"))
       setAttribute(Qt::WA_TranslucentBackground);
-    if (qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_HDR_FIXTURE"))
+    if (qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_HDR_FIXTURE"))
       setAttribute(Qt::WA_TranslucentBackground);
     resize(800, 600);
     setWindowTitle("Scroll capture fixture");
@@ -82,8 +82,8 @@ public:
     const auto scale = windowHandle()->devicePixelRatio();
     if (page.width() != qRound(width() * scale))
       page = document(width(), 3000, scale);
-    if (qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_HDR_FIXTURE")) {
-      if (!hdrSurface) hdrSurface=std::make_unique<hyprcapture::ui::HdrBackdrop>(windowHandle());
+    if (qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_HDR_FIXTURE")) {
+      if (!hdrSurface) hdrSurface=std::make_unique<plasmashot::ui::HdrBackdrop>(windowHandle());
       if (hdrPage.size()!=page.size()) hdrPage=hdrDocument(width(),3000,scale);
       const auto hdr=hdrPage.copy(0,qRound(offset*scale),page.width(),qRound(height()*scale));
       QPainter p(this); p.setCompositionMode(QPainter::CompositionMode_Source); p.fillRect(rect(),Qt::transparent);
@@ -93,7 +93,7 @@ public:
     }
     QPainter p(this);
     p.setCompositionMode(QPainter::CompositionMode_Source);
-    if (qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_FIXTURE_BACKDROP")) {
+    if (qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_FIXTURE_BACKDROP")) {
       QImage background(page.width(),qRound(height()*scale),QImage::Format_ARGB32);
       for(int y=0;y<background.height();++y)
         for(int x=0;x<background.width();++x) {
@@ -118,7 +118,7 @@ public:
   }
 };
 int main(int argc, char **argv) {
-  if (!qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_LIVE_TEST"))
+  if (!qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_LIVE_TEST"))
     return 77;
   const bool fixture =
       argc > 1 && QString::fromLocal8Bit(argv[1]) == "--fixture";
@@ -127,7 +127,7 @@ int main(int argc, char **argv) {
   QApplication app(argc, argv);
   app.setQuitOnLastWindowClosed(false);
   if (fixture) {
-    QGuiApplication::setDesktopFileName("hyprcapture-scroll-fixture");
+    QGuiApplication::setDesktopFileName("plasmashot-scroll-fixture");
     Fixture f;
     f.show();
     return app.exec();
@@ -145,8 +145,8 @@ int main(int argc, char **argv) {
   if (!screen)
     return 77;
   QProcess child;
-  const bool checkGestureFocus = qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_POINTER_MOTION") &&
-                                 qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_NATIVE_FINGER");
+  const bool checkGestureFocus = qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_POINTER_MOTION") &&
+                                 qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_NATIVE_FINGER");
   if (checkGestureFocus) {
     auto environment = QProcessEnvironment::systemEnvironment();
     environment.insert("WAYLAND_DEBUG", "client");
@@ -154,7 +154,7 @@ int main(int argc, char **argv) {
   }
   child.setStandardOutputFile(dir + "/fixture.log");
   child.setStandardErrorFile(dir + "/fixture-wire.log");
-  const QString gtkFixture = qEnvironmentVariable("HYPRCAPTURE_SCROLL_GTK_FIXTURE");
+  const QString gtkFixture = qEnvironmentVariable("PLASMASHOT_SCROLL_GTK_FIXTURE");
   if (!gtkFixture.isEmpty()) {
     const QString pagePath = dir + "/fixture-page.png";
     if (!document(800, 3000, screen->devicePixelRatio()).save(pagePath))
@@ -165,13 +165,13 @@ int main(int argc, char **argv) {
   if (!child.waitForStarted())
     return 2;
   bool passed = false;
-  const bool continuous = qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_CONTINUOUS");
+  const bool continuous = qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_CONTINUOUS");
   bool continuousDone = !continuous, continuousGrowth = false;
-  const bool partialRegion = qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_PARTIAL_REGION");
-  const bool backdropFixture = qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_FIXTURE_BACKDROP");
-  const bool variableNativeInput = qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_NATIVE_VARIABLE");
+  const bool partialRegion = qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_PARTIAL_REGION");
+  const bool backdropFixture = qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_FIXTURE_BACKDROP");
+  const bool variableNativeInput = qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_NATIVE_VARIABLE");
   bool nativeInputFinished = false;
-  std::array<int, 6> offsets = (partialRegion || qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_WINDOW")) ? std::array<int, 6>{460,340,400,480,520,340}
+  std::array<int, 6> offsets = (partialRegion || qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_WINDOW")) ? std::array<int, 6>{460,340,400,480,520,340}
                                                    : std::array<int, 6>{520,200,450,700,920,200};
   const int minimumOffset = *std::min_element(offsets.begin(), offsets.end());
   const int maximumOffset = *std::max_element(offsets.begin(), offsets.end());
@@ -198,9 +198,9 @@ int main(int argc, char **argv) {
         if (label->parentWidget()->objectName() == "scrollCaptureBar")
           std::cout << label->text().toStdString() << std::endl;
   });
-  QTimer::singleShot(qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_HDR_FIXTURE") ? 45000 : 25000, &app, [&] { fail("live test timeout"); });
+  QTimer::singleShot(qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_HDR_FIXTURE") ? 45000 : 25000, &app, [&] { fail("live test timeout"); });
   QElapsedTimer startupDeadline; startupDeadline.start();
-  QTimer startup; startup.start(qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_HDR_FIXTURE") ? 5000 : 1200);
+  QTimer startup; startup.start(qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_HDR_FIXTURE") ? 5000 : 1200);
   QObject::connect(&startup,&QTimer::timeout,&app,[&] {
     QProcess query;
     query.start("hyprctl", {"-j", "clients"});
@@ -211,7 +211,7 @@ int main(int argc, char **argv) {
       if (v.toObject()["pid"].toInt() == child.processId())
         client = v.toObject();
     QFile readiness(dir+"/fixture.log");
-    const bool hdrReady=!qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_HDR_FIXTURE") ||
+    const bool hdrReady=!qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_HDR_FIXTURE") ||
         (readiness.open(QIODevice::ReadOnly) && readiness.readAll().contains("fixture HDR ready"));
     if (client.isEmpty() || !hdrReady) {
       if (child.state()==QProcess::Running && startupDeadline.elapsed()<15000) { startup.setInterval(100); return; }
@@ -225,12 +225,12 @@ int main(int argc, char **argv) {
     const QRect capture = partialRegion ? fixtureGeometry.adjusted(180,150,-280,-200) : fixtureGeometry;
     const QPoint inset = capture.topLeft() - fixtureGeometry.topLeft();
     auto full = document(fixtureGeometry.width(), 3000, scale);
-    if (qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_HDR_FIXTURE"))
-      full = hyprcapture::ui::hdrToSdr(hdrDocument(fixtureGeometry.width(),3000,scale),153);
+    if (qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_HDR_FIXTURE"))
+      full = plasmashot::ui::hdrToSdr(hdrDocument(fixtureGeometry.width(),3000,scale),153);
     auto expected = full.copy(qRound(inset.x() * scale), qRound((minimumOffset + inset.y()) * scale),
                               qRound(capture.width() * scale),
                               qRound((capture.height() + maximumOffset - minimumOffset) * scale));
-    const bool alphaFixture = qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_FIXTURE_ALPHA");
+    const bool alphaFixture = qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_FIXTURE_ALPHA");
     if (alphaFixture) {
       QImage background(expected.size(), QImage::Format_ARGB32);
       background.fill(Qt::white);
@@ -239,12 +239,12 @@ int main(int argc, char **argv) {
       painter.end();
       expected = background;
     }
-    hyprcapture::CaptureDefaults defaults;
-    defaults.windowBackground = hyprcapture::WindowBackground::White;
+    plasmashot::CaptureDefaults defaults;
+    defaults.windowBackground = plasmashot::WindowBackground::White;
     const bool windowMode =
-        qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_WINDOW");
-    defaults.mode = windowMode ? hyprcapture::CaptureMode::Window
-                               : hyprcapture::CaptureMode::Region;
+        qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_WINDOW");
+    defaults.mode = windowMode ? plasmashot::CaptureMode::Window
+                               : plasmashot::CaptureMode::Region;
     defaults.inPlaceEditToolbar = true;
     defaults.clipboard = false;
     defaults.showThumbnail = false;
@@ -253,14 +253,14 @@ int main(int argc, char **argv) {
     defaults.language = "en";
     defaults.saveDir = dir.toStdString();
     defaults.filenameTemplate = "exported.png";
-    if (qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_HDR")) {
+    if (qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_HDR")) {
       defaults.screenshotFormat = "heic";
       defaults.hdrSaveSdr = true;
     }
-    hyprcapture::CaptureSession session;
+    plasmashot::CaptureSession session;
     session.id = "scroll-live";
     session.regionCaptureAvailable = true;
-    session.scrollSessionVersion = qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_HDR") ? 2 : 1;
+    session.scrollSessionVersion = qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_HDR") ? 2 : 1;
     session.defaults = defaults;
     QImage frozen(qRound(screen->geometry().width() * scale),
                   qRound(screen->geometry().height() * scale),
@@ -276,7 +276,7 @@ int main(int argc, char **argv) {
                         qRound(fixtureGeometry.height() * scale)));
     }
     const QString artifact =
-        hyprcapture::ui::runtimeFile("scroll-test", ".rgba");
+        plasmashot::ui::runtimeFile("scroll-test", ".rgba");
     QFile file(artifact);
     if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
       fail("monitor artifact failed");
@@ -286,7 +286,7 @@ int main(int argc, char **argv) {
     file.write(reinterpret_cast<const char *>(frozen.constBits()),
                frozen.sizeInBytes());
     file.close();
-    hyprcapture::MonitorInfo monitor;
+    plasmashot::MonitorInfo monitor;
     monitor.name = screen->name().toStdString();
     monitor.logicalGeometry = {double(screen->geometry().x()),
                                double(screen->geometry().y()),
@@ -294,7 +294,7 @@ int main(int argc, char **argv) {
                                double(screen->geometry().height())};
     monitor.focused = true;
     monitor.artifactReferenceNits = 153;
-    monitor.hdrCapable = qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_HDR");
+    monitor.hdrCapable = qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_HDR");
     monitor.hdrActive = monitor.hdrCapable;
     monitor.scale = scale;
     monitor.artifactPath = artifact.toStdString();
@@ -306,7 +306,7 @@ int main(int argc, char **argv) {
                                       qRound(capture.height() * scale))
                                 .convertToFormat(QImage::Format_RGBA8888);
       const QString path =
-          hyprcapture::ui::runtimeFile("scroll-test-window", ".rgba");
+          plasmashot::ui::runtimeFile("scroll-test-window", ".rgba");
       QFile output(path);
       if (!output.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
         fail("window artifact failed");
@@ -316,9 +316,9 @@ int main(int argc, char **argv) {
       output.write(reinterpret_cast<const char *>(pixels.constBits()),
                    pixels.sizeInBytes());
       output.close();
-      hyprcapture::WindowInfo info;
+      plasmashot::WindowInfo info;
       info.address = client["address"].toString().toStdString();
-      info.appClass = "hyprcapture-scroll-fixture";
+      info.appClass = "plasmashot-scroll-fixture";
       info.focused = true;
       info.visibleGeometry = info.fullGeometry = {
           double(capture.x()), double(capture.y()), double(capture.width()),
@@ -330,7 +330,7 @@ int main(int argc, char **argv) {
     }
     auto *overlay = new CaptureOverlay(
         defaults, false, false, false,
-        QString::fromStdString(hyprcapture::encodeSessionJson(session)));
+        QString::fromStdString(plasmashot::encodeSessionJson(session)));
     overlay->show();
     QTimer::singleShot(400, &app, [&, overlay, capture, expected, windowMode, alphaFixture] {
       const QRect local = capture.translated(-screen->geometry().topLeft());
@@ -346,7 +346,7 @@ int main(int argc, char **argv) {
       }
       auto *editor = overlay->findChild<AnnotationEditor *>("inPlaceEditor");
       auto *controller =
-          overlay->findChild<hyprcapture::ui::ScrollCaptureController *>();
+          overlay->findChild<plasmashot::ui::ScrollCaptureController *>();
       if (!editor || !controller) {
         for (auto *label : overlay->findChildren<QLabel *>())
           std::cerr << label->text().toStdString() << std::endl;
@@ -369,9 +369,9 @@ int main(int argc, char **argv) {
       const QImage beforeScroll = editor->resultImage();
       const QRect beforeGeometry = editor->canvasGeometry();
       QObject::connect(
-          controller, &hyprcapture::ui::ScrollCaptureController::cancelled,
+          controller, &plasmashot::ui::ScrollCaptureController::cancelled,
           &app, [&, overlay, beforeScroll, beforeGeometry] {
-            if (!qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_CANCEL"))
+            if (!qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_CANCEL"))
               return;
             QTimer::singleShot(
                 50, overlay, [&, overlay, beforeScroll, beforeGeometry] {
@@ -408,14 +408,14 @@ int main(int argc, char **argv) {
                 });
           });
       QObject::connect(controller,
-                       &hyprcapture::ui::ScrollCaptureController::failed, &app,
+                       &plasmashot::ui::ScrollCaptureController::failed, &app,
                        [&](const QString &text) {
                          std::cerr << text.toStdString() << std::endl;
                        });
       QObject::connect(
-          controller, &hyprcapture::ui::ScrollCaptureController::progress, &app,
+          controller, &plasmashot::ui::ScrollCaptureController::progress, &app,
           [&, controller, capture, editor](const QSize &size, int count) {
-            if (qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_HDR")) {
+            if (qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_HDR")) {
               auto* preview=controller->findChild<QLabel*>("thumbnailImage");
               // The SDR pixmap is cleared only after the native HDR surface
               // has successfully accepted its floating-point image.
@@ -446,7 +446,7 @@ int main(int argc, char **argv) {
                       << std::endl;
             ++phase;
             if (phase == 3 &&
-                qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_CANCEL")) {
+                qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_CANCEL")) {
               QTimer::singleShot(100, controller,
                                  [controller] { controller->cancel(); });
               return;
@@ -469,7 +469,7 @@ int main(int argc, char **argv) {
             }
           });
       QObject::connect(
-          controller, &hyprcapture::ui::ScrollCaptureController::completed,
+          controller, &plasmashot::ui::ScrollCaptureController::completed,
           &app,
           [&, overlay, expected = QImage(expected),
            windowMode, alphaFixture](const QImage &actual) mutable {
@@ -528,13 +528,13 @@ int main(int argc, char **argv) {
                                           std::abs(a.green()-e.green()), std::abs(a.blue()-e.blue())});
                 }
             }
-            const bool hdrFixture = qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_HDR_FIXTURE");
+            const bool hdrFixture = qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_HDR_FIXTURE");
             if (hdrFixture && actual.size()==expected.size()) {
               for(int y=verified.top();y<=verified.bottom();++y) for(int x=verified.left();x<=verified.right();++x) {
                 const auto a=actual.pixelColor(x,y), e=expected.pixelColor(x,y);
                 maximumError=std::max({maximumError,std::abs(a.red()-e.red()),std::abs(a.green()-e.green()),std::abs(a.blue()-e.blue())});
               }
-              const auto hdr=overlay->findChild<hyprcapture::ui::ScrollCaptureController*>()->hdrResult();
+              const auto hdr=overlay->findChild<plasmashot::ui::ScrollCaptureController*>()->hdrResult();
               float peak=0;
               for(int y=0;y<hdr.height();++y) {
                 const auto* row=reinterpret_cast<const qfloat16*>(hdr.constScanLine(y));
@@ -554,7 +554,7 @@ int main(int argc, char **argv) {
             QTimer::singleShot(350, overlay, [&, overlay, expected = actual.convertToFormat(QImage::Format_ARGB32_Premultiplied), padding, maximumError, alphaFixture, windowMode, hdrFixture] {
               auto *ed =
                   overlay->findChild<AnnotationEditor *>("inPlaceEditor");
-              if (qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_HDR")) {
+              if (qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_HDR")) {
                 auto *sdr = overlay->findChild<QPushButton *>("screenshotSdr");
                 auto *hdr = overlay->findChild<QPushButton *>("screenshotHdr");
                 if (!sdr || sdr->isChecked() || !hdr || !hdr->isEnabled() || !hdr->isChecked() || !ed->hdrEnabled()) {
@@ -605,7 +605,7 @@ int main(int argc, char **argv) {
                 if (black.alpha()!=255 || black.red()>=200) {
                   fail("black background did not recompose native pixels"); return;
                 }
-                if (qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_REAL_BG")) {
+                if (qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_REAL_BG")) {
                   if (!choose("real")) { fail("real background unavailable"); return; }
                   QImage realExpected(raw.size(), QImage::Format_ARGB32);
                   realExpected.fill(Qt::transparent);
@@ -657,13 +657,13 @@ int main(int argc, char **argv) {
                   QJsonDocument(QJsonObject{{"pixel_exact", !windowMode && !backdropFixture && maximumError == 0},
                                             {"window_content_verified", windowMode},
                                             {"hdr_fixture", hdrFixture},
-                                            {"hdr_preview_native", qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_HDR")},
+                                            {"hdr_preview_native", qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_HDR")},
                                             {"stationary_backdrop", backdropFixture},
                                             {"foreground_pixels_exact", backdropFixture && maximumError == 0},
                                             {"maximum_rgb_error", maximumError},
                                             {"alpha_verified", alphaFixture},
                                             {"background_controls_round_trip", alphaFixture},
-                                            {"real_background_recomposed", qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_REAL_BG")},
+                                            {"real_background_recomposed", qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_REAL_BG")},
                                             {"continuous_input", continuous},
                                             {"grew_during_input", continuousGrowth},
                                             {"annotation_exact", true},
@@ -675,7 +675,7 @@ int main(int argc, char **argv) {
                                             {"phases", phase}})
                       .toJson());
               passed = true;
-              if (qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_HDR")) {
+              if (qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_HDR")) {
                 auto *confirm = ed->findChild<QPushButton *>("annotationConfirm");
                 if (!confirm) { fail("capture confirmation unavailable"); return; }
                 confirm->click();
@@ -704,11 +704,11 @@ int main(int argc, char **argv) {
           });
           return;
         }
-        if (qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_NATIVE_INPUT")) {
+        if (qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_NATIVE_INPUT")) {
           auto *input = new QProcess(controller);
           auto *screen = QGuiApplication::primaryScreen();
           input->start(
-              qEnvironmentVariable("HYPRCAPTURE_SCROLL_NATIVE_INPUT"),
+              qEnvironmentVariable("PLASMASHOT_SCROLL_NATIVE_INPUT"),
               {QString::number(capture.center().x() - screen->geometry().x()),
                QString::number(capture.center().y() - screen->geometry().y()),
                QString::number(screen->geometry().width()),
@@ -740,8 +740,8 @@ int main(int argc, char **argv) {
       passed = false;
     }
   }
-  if (passed && qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_HDR") &&
-      !qEnvironmentVariableIsSet("HYPRCAPTURE_SCROLL_CANCEL")) {
+  if (passed && qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_HDR") &&
+      !qEnvironmentVariableIsSet("PLASMASHOT_SCROLL_CANCEL")) {
     const auto exported = QImage(dir + "/exported.png").convertToFormat(QImage::Format_ARGB32);
     const auto marked = QImage(dir + "/annotated.png").convertToFormat(QImage::Format_ARGB32);
     if (!QFile::exists(dir + "/exported.heic")) {

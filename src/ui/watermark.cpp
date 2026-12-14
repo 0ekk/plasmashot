@@ -13,7 +13,7 @@
 #include <cmath>
 #include <limits>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 namespace {
 
 enum class BuiltinWatermark { None, Hypercam2, Hyprcam2, ActivateLinux };
@@ -276,7 +276,7 @@ std::array<Length, 2> parseVec2(QString value) {
     return result;
 }
 
-int targetWatermarkWidth(const QImage& target, const CaptureDefaults& defaults, BuiltinWatermark builtin) {
+int targetWatermarkWidth(const QSize& target, const CaptureDefaults& defaults, BuiltinWatermark builtin) {
     const auto width = parseLength(QString::fromStdString(defaults.watermarkWidth));
     if (!width.valid)
         return 0;
@@ -437,27 +437,26 @@ QPoint watermarkPosition(const QSize& targetSize, const QSize& watermarkSize, Wa
 
 } // namespace
 
-void applyWatermark(QImage& image, const CaptureDefaults& defaults) {
-    if (image.isNull() || watermarkDisabled(defaults.watermark))
-        return;
-
-    const BuiltinWatermark builtin = builtinWatermarkFor(defaults.watermark);
-    const int targetWidth = targetWatermarkWidth(image, defaults, builtin);
-    if (targetWidth <= 0)
-        return;
-
-    const QImage watermark = loadWatermark(defaults, targetWidth, builtin);
-    if (watermark.isNull())
-        return;
-
-    if (image.format() != QImage::Format_ARGB32_Premultiplied)
-        image = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
-
-    QPainter painter(&image);
-    painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-    painter.drawImage(watermarkPosition(image.size(), watermark.size(), defaults.watermarkPosition, QString::fromStdString(defaults.watermarkOffset)),
-                      watermark);
+Watermark prepareWatermark(const QSize& target, const CaptureDefaults& defaults) {
+    if (target.isEmpty() || watermarkDisabled(defaults.watermark)) return {};
+    const auto builtin = builtinWatermarkFor(defaults.watermark);
+    const int width = targetWatermarkWidth(target, defaults, builtin);
+    if (width <= 0) return {};
+    const QImage mark = loadWatermark(defaults, width, builtin);
+    if (mark.isNull()) return {};
+    return {mark, watermarkPosition(target, mark.size(), defaults.watermarkPosition, QString::fromStdString(defaults.watermarkOffset))};
 }
 
-} // namespace hyprcapture::ui
+void paintWatermark(QImage& image, const Watermark& watermark) {
+    if (image.isNull() || watermark.image.isNull()) return;
+    if (image.format() != QImage::Format_ARGB32_Premultiplied)
+        image = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    QPainter painter(&image);
+    painter.drawImage(watermark.position, watermark.image);
+}
+
+void applyWatermark(QImage& image, const CaptureDefaults& defaults) {
+    paintWatermark(image, prepareWatermark(image.size(), defaults));
+}
+
+} // namespace plasmashot::ui

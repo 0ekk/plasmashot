@@ -17,7 +17,7 @@ struct SRenderModifData {
     bool enabled = true;
 };
 using Hyprutils::Math::Vector2D;
-using OffscreenRenderScope = hyprcapture::OffscreenRenderScope<SRenderModifData>;
+using OffscreenRenderScope = plasmashot::OffscreenRenderScope<SRenderModifData>;
 
 // Match the modifier arm of hyprglass's foreign-render guard. A full fake
 // render can have currentFB == mainFB, so framebuffer identity is insufficient.

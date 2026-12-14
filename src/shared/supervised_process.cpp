@@ -8,7 +8,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 SupervisedProcess spawnSupervisedProcess(const std::string& shell, const std::vector<std::string>& args,
                                         char* const envp[], posix_spawn_file_actions_t& actions, bool ownProcessGroup) {
@@ -38,7 +38,7 @@ SupervisedProcess spawnSupervisedProcess(const std::string& shell, const std::ve
         (ownProcessGroup ? "trap ':' INT TERM; " : "") +
         "\"$@\" 3>&-; result=$?; printf '%s\\n' \"$result\" >&3; exit \"$result\"";
     std::vector<std::string> command{shell, "-c", script,
-                                     "hyprcapture-supervisor"};
+                                     "plasmashot-supervisor"};
     command.insert(command.end(), args.begin(), args.end());
     std::vector<char*> argv;
     for (auto& arg : command)
@@ -134,4 +134,4 @@ std::optional<int> waitSupervisedProcess(SupervisedProcess& process, const std::
     return result;
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

@@ -8,7 +8,7 @@ SDR base image at physical resolution, without annotations, on a cancellable
 worker. Its private PNG is deleted before results are delivered and on cancellation.
 Closing the editor or turning the layer off kills the engine process group.
 
-HyprCapture does not link an OCR library. The shared engine is Qt-free and runs
+PlasmaShot does not link an OCR library. The shared engine is Qt-free and runs
 external programs synchronously; compositor and UI callers must use a worker.
 
 ## Configuration
@@ -33,6 +33,24 @@ tooltip and a first-successful-click toast. Results are cached per base image.
 The agreed design does not specify numerical timeout or string limits. The
 implementation adds the defensive bounds above. OCR fields in old session JSON
 are optional and retain these defaults. Invalid present fields fail decoding.
+
+### Plasma Wayland
+
+The Plasma editor defaults to `text_layer` with local Tesseract. When the preview opens, it recognizes the unannotated crop in the background. In Select (**V**), move the pointer over recognized text, drag across the characters you want, then right-click the text and choose **Copy**. Selecting never changes the clipboard. The same menu offers **Copy text** for all recognized text and **Select all**, and **Ctrl+C** copies the selection. Dragging a mark moves it, and dragging blank space moves the panel. For keyboard selection, press **O** or click **Live text**. **Ctrl+A** selects all text, **Ctrl+C** copies it, and **Esc** returns to editing. The toolbar's **Copy** action copies a PNG. KWin publishes text while the capture session is valid and preserves it when you save.
+
+Automatic selection works in `text_layer` and `both`. Local PaddleOCR runs with networking isolated and needs models already installed. A positioned custom command (`ocr_output=json`) can opt in with the exact argument prefix `unshare --user --map-current-user --net --` before its executable (`/usr/bin/unshare` also works). Both Paddle options require user and network namespaces. Other commands and all configured Paddle HTTP endpoints run only on explicit activation. `capture` mode keeps its one-click copy behavior. If the HDR source is lost, recognition waits for **Use SDR**.
+
+On Arch, install `tesseract`, `tesseract-data-eng` and `tesseract-data-chi_sim` for the default English and simplified Chinese models. For another language, install its trained data and set `ocr_languages` to its Tesseract code. `tesseract --list-langs` shows the installed codes. Capturing and annotating do not require OCR dependencies.
+
+Use `$XDG_CONFIG_HOME/plasmashot.ini` (normally `~/.config/plasmashot.ini`) for overrides. The `[OCR]` group accepts the keys in the table above. For example, to copy all text in one click instead of selecting words:
+
+```ini
+[OCR]
+ocr_mode=capture
+ocr_languages=eng+chi_sim
+```
+
+Open a new capture after editing the file. Use `ocr_mode=off` to hide the tool. An invalid OCR setting disables recognition for that capture and displays a diagnostic without disabling image export. Plasma does not read Hyprland's Lua configuration. A PaddleOCR HTTP endpoint receives the crop only if you explicitly configure that engine and URL and start OCR. An API key in the INI file is plain text; restrict the file to your user (`chmod 600`).
 
 ## Unified results
 
@@ -185,7 +203,7 @@ ocr_api_url = "http://ocr.example.lan:8008/ocr",
 ocr_api_key = "",   -- optional
 ```
 
-Set these entries in the `plugin.hyprcapture` table passed to `hl.config`.
+Set these entries in the `plugin.plasmashot` table passed to `hl.config`.
 The URL is a full endpoint.
 An empty URL retains the existing local CLI behavior. Other engines ignore both
 API settings and warn once per configuration change when the URL is nonempty.
@@ -249,8 +267,8 @@ share one `ocr_timeout` budget.
 Cancellation kills the active curl process group.
 
 Success caches the request format in the helper process and in
-`$XDG_CACHE_HOME/hyprcapture/ocr-api-format.json` (default
-`~/.cache/hyprcapture/ocr-api-format.json`). This owner-only 0600 file maps the
+`$XDG_CACHE_HOME/plasmashot/ocr-api-format.json` (default
+`~/.cache/plasmashot/ocr-api-format.json`). This owner-only 0600 file maps the
 SHA-256 of the exact URL to `"simple"` or `"paddlex"`; an optional sibling key
 `"<hash>:no_word_box": {"recorded_at": 1800000000}` remembers a rejected optional
 field for the cached format, with its Unix timestamp in seconds. It expires
@@ -281,17 +299,17 @@ No proxy settings are added or changed.
 
 ### Cache commands and immediate probes
 
-`hyprcapture-ocr` is a Qt-free companion installed beside `hyprcapture-shot` by
+`plasmashot-ocr` is a Qt-free companion installed beside `plasmashot-shot` by
 CMake, Nix, and the Omarchy recipe. It manages both the detected request format
 and the 24-hour rejected-parameter flag in the cache file described above.
 
 ```sh
-hyprcapture-ocr cache show
-hyprcapture-ocr cache show --url http://ocr.example.lan:8008/ocr
-hyprcapture-ocr cache clear
-hyprcapture-ocr cache clear --url http://ocr.example.lan:8008/ocr
-hyprcapture-ocr probe
-hyprcapture-ocr probe --url http://ocr.example.lan:8008/ocr --key-file /private/ocr-key
+plasmashot-ocr cache show
+plasmashot-ocr cache show --url http://ocr.example.lan:8008/ocr
+plasmashot-ocr cache clear
+plasmashot-ocr cache clear --url http://ocr.example.lan:8008/ocr
+plasmashot-ocr probe
+plasmashot-ocr probe --url http://ocr.example.lan:8008/ocr --key-file /private/ocr-key
 ```
 
 - `cache show` prints short URL hashes, detected formats, the word-box parameter
@@ -305,7 +323,7 @@ hyprcapture-ocr probe --url http://ocr.example.lan:8008/ocr --key-file /private/
   observed word-box availability, line/word counts, and latency, then caches
   the fresh successful result. "Not returned" covers servers that accept the
   parameter but supply only lines; selection still uses proportional estimates.
-- Without `--url`, `probe` reads `plugin:hyprcapture:ocr_api_url`, `ocr_api_key`,
+- Without `--url`, `probe` reads `plugin:plasmashot:ocr_api_url`, `ocr_api_key`,
   and `ocr_timeout` via `hyprctl getoption -j`. With `--url`, it uses that endpoint
   and the default timeout. `--key-file` overrides the configured key and requires
   a regular owned 0600 file. The key never appears in argv or command output.
@@ -313,8 +331,8 @@ hyprcapture-ocr probe --url http://ocr.example.lan:8008/ocr --key-file /private/
   return a short reason and a nonzero status. The format cache keeps its normal
   invalidation rules; only rejected-parameter flags expire automatically.
 
-After changing or upgrading your OCR server, run `hyprcapture-ocr cache clear`
-or `hyprcapture-ocr probe` to re-test immediately.
+After changing or upgrading your OCR server, run `plasmashot-ocr cache clear`
+or `plasmashot-ocr probe` to re-test immediately.
 
 ### Custom commands
 
@@ -470,8 +488,8 @@ std::string joinOcrText(const std::vector<OcrResult>&);
 
 `CaptureDefaults::ocr` carries all eight keys. `OcrResponse` contains `results` or
 a nonempty `error`; its boolean conversion tests success. The standalone static
-target `hyprcapture-ocr` supplies the complete engine and process dependencies.
-The editor links this target through `hyprcapture-live-text`. The compositor only
+target `plasmashot-ocr` supplies the complete engine and process dependencies.
+The editor links this target through `plasmashot-live-text`. The compositor only
 forwards configuration and never runs an OCR process.
 
 ## Offline tests
@@ -507,7 +525,7 @@ directory whose entire ancestor chain passes `trusted_path` checks. The adapter
 suite checks the fake executable's trust before launching it, preventing an
 accidental fallback to a real engine.
 
-Live checks return 77 unless `HYPRCAPTURE_OCR_LIVE=1`, and
+Live checks return 77 unless `PLASMASHOT_OCR_LIVE=1`, and
 skip when the engine is absent. The PaddleOCR smoke check prepends
 `~/data/model/.venv/bin` to PATH. These optional checks invoke real engines and
 may require models already installed locally; the default offline suite never

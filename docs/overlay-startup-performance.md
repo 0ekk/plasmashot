@@ -67,7 +67,7 @@ the pre-edit working-tree build, including existing unrelated audio changes;
 this benchmark is not a comparison of two clean release tags.
 
 The endpoint is Linux uinput injection of S while Super is held, through the
-actual shortcut, until Hyprland's two `openlayer>>hyprcapture-ui` events. It
+actual shortcut, until Hyprland's two `openlayer>>plasmashot-ui` events. It
 excludes physical keyboard and display scanout latency. Mapping is not proof of
 presentation. The baseline first frame was transparent; the final helper paints
 visible frozen content in its first frame.
@@ -95,7 +95,7 @@ remains to be measured after a manual upgrade.
 Release UI and plugin builds passed. Ten focused tests passed in the working tree:
 
 ```sh
-ctest --test-dir build-startup --output-on-failure -R '^(session-startup|session-startup-ui|material-icon|in-place-editor|annotation-editor|hyprcapture-sound-ui-test|pin-launch|aec-ui-feedback|hyprcapture-security-test|hyprcapture-overlay-paint-test)$'
+ctest --test-dir build-startup --output-on-failure -R '^(session-startup|session-startup-ui|material-icon|in-place-editor|annotation-editor|plasmashot-sound-ui-test|pin-launch|aec-ui-feedback|plasmashot-security-test|plasmashot-overlay-paint-test)$'
 ```
 
 Coverage includes startup descriptor inheritance and close policy, malformed and
@@ -106,10 +106,10 @@ and crop pixels, editor behavior, lazy recording control reuse and AEC feedback.
 
 The staged source was also exported independently of that audio work. Its Release
 plugin/UI build passed, along with six tests: session-startup, session-startup-ui,
-material-icon, in-place-editor, hyprcapture-sound-ui-test and pin-launch.
+material-icon, in-place-editor, plasmashot-sound-ui-test and pin-launch.
 
 Local reproducibility artifacts are in
-`~/.cache/hyprcapture-startup-validation/`: `measure-live.py`,
+`~/.cache/plasmashot-startup-validation/`: `measure-live.py`,
 `final-benchmark.log`, `final-tests.log`, `final-ui-profile.log`,
 `nested-final-plugin.log`, `nested-final-ui.log`, and `nested-final-layers.json`.
 The benchmark requires two outputs, access to `/dev/uinput`, no existing overlay,
@@ -117,7 +117,7 @@ and trusted absolute paths to both Release helpers. It temporarily selects each
 helper via `hl.config`, cancels each capture with Escape, and restores the original
 helper in `finally`. Do not run it during compilation or other heavy workloads.
 
-For timing, set `HYPRCAPTURE_TIMING_FILE` for the helper to a private runtime path;
+For timing, set `PLASMASHOT_TIMING_FILE` for the helper to a private runtime path;
 enable plugin `timing`/`timing_file` separately. Compare `monotonic_us` timestamps
 with a CLOCK_MONOTONIC key timestamp. Keep instrumented runs separate from A/B data.
 
@@ -161,7 +161,7 @@ sharing, close/unlink lifetime, writable detach through QPainter and bits(), and
 vertical orientation. Existing in-place editor tests verify crop pixels after
 artifact cleanup. Working-tree mapped-image, in-place-editor, session-startup-ui
 and overlay-paint tests passed. Local evidence and the alternating measurement
-script are in `~/.cache/hyprcapture-startup-round2/`.
+script are in `~/.cache/plasmashot-startup-round2/`.
 
 The independently exported staged source also built successfully and passed
 mapped-image, in-place-editor and session-startup-ui (3/3), without the unrelated

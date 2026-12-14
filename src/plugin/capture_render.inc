@@ -3,7 +3,7 @@
 bool beginCaptureRender(const PHLMONITOR& monitor, CRegion& damage, const SP<CFramebuffer>& framebuffer,
                         const Time::steady_tp& frozenTime, bool simple = false) {
     Render::SRenderOptions options;
-    options.sceneResources = makeShared<Render::CSceneResources>(g_pHyprRenderer->createFB("hyprcapture-blur"),
+    options.sceneResources = makeShared<Render::CSceneResources>(g_pHyprRenderer->createFB("plasmashot-blur"),
         Render::SSceneBufferDescription{.format = framebuffer->m_drmFormat, .imageDescription = monitor->workBufferImageDescription()});
     if (!g_pHyprRenderer->beginRender(monitor, damage, RENDER_MODE_FULL_FAKE, nullptr, framebuffer, simple, options))
         return false;

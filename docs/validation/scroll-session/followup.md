@@ -15,7 +15,7 @@ Base commit: `61eb260`. Tests used a separate nested Hyprland instance and an is
 - Real Zen accepted virtual Wayland FINGER-source axis events, including axis-stop, in both region and window capture modes with the candidate helper.
 - Window capture: 12 injected deltas produced 10 DOM wheel events (coalescing occurred), sum of DOM deltaY = 1368; scrollY advanced from 2736 to 4104. Raw log: `zen-window-finger.txt`.
 - Before the tooltip fix, an already-running Zen scroll session also accepted 30 interleaved pointer-motion/FINGER events, total DOM deltaY approximately 456. Therefore the reported physical touchpad failure is not established as a compositor forwarding defect by this experiment.
-- The input driver can now test FINGER source and pointer movement through `HYPRCAPTURE_SCROLL_NATIVE_FINGER=1` and `HYPRCAPTURE_SCROLL_POINTER_MOTION=1` in an explicitly enabled isolated live test.
+- The input driver can now test FINGER source and pointer movement through `PLASMASHOT_SCROLL_NATIVE_FINGER=1` and `PLASMASHOT_SCROLL_POINTER_MOTION=1` in an explicitly enabled isolated live test.
 - Physical touchpad/libinput behavior on the user's desktop remains unverified. The tooltip obstruction is fixed, but these protocol tests alone do not prove the user's no-scroll symptom resolved.
 
 The candidate helper was staged in a private trusted directory for plugin-launched testing. A build path below a world-writable ancestor is rejected by the launcher's trusted-path check and would otherwise fall back to the installed helper.

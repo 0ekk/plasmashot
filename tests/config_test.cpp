@@ -44,8 +44,8 @@ void eraseDefaultsJsonField(std::string& json, const std::string& key) {
 } // namespace
 
 int main() {
-    require(hyprcapture::CaptureDefaults{}.fushionMode, "fusion mode enabled by default");
-    using namespace hyprcapture;
+    require(plasmashot::CaptureDefaults{}.fushionMode, "fusion mode enabled by default");
+    using namespace plasmashot;
 
     {
         using Json = nlohmann::json;
@@ -161,6 +161,9 @@ int main() {
             "screenshot notification template variables");
     require(formatScreenshotNotificationTemplate("{window_title}/{filename}", CaptureMode::Region, {}, {}, {}, {}) == "unknown/unknown",
             "screenshot notification missing values");
+
+    require(formatScreenshotNotificationTemplate("{filename} ({window_title})", CaptureMode::Window, {}, "{filename}", "{path}.png", "/private") ==
+                "{path}.png ({filename})", "notification fields containing placeholder names stay literal");
 
     const FilenameMetadata selectedMetadata{.windowClass = "selected.class", .windowTitle = "Selected Title"};
     const FilenameMetadata focusedMetadata{.windowClass = "focused.class", .windowTitle = "Focused Title"};
@@ -691,6 +694,6 @@ int main() {
     session.windows.front().title = std::string("bad utf8 ") + static_cast<char>(0xff);
     require(decodeSessionJson(encodeSessionJson(session)).has_value(), "invalid utf8 metadata is replaced during encoding");
 
-    std::cout << "hyprcapture config tests passed\n";
+    std::cout << "plasmashot config tests passed\n";
     return 0;
 }

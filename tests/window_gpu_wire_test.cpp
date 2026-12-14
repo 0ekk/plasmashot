@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <cstring>
 
-using namespace hyprcapture::gpuwire;
+using namespace plasmashot::gpuwire;
 
 static Frame frame() {
     Frame f{}; f.sequence=9; f.captureMonotonicNs=1234; f.geometryEpoch=7; f.logicalX=-2.5; f.logicalY=3.25; f.logicalWidth=800; f.logicalHeight=600;

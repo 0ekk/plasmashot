@@ -63,19 +63,19 @@ void choose(CaptureOverlay& overlay, const char* name, const QString& value) {
     QCoreApplication::processEvents();
 }
 int main(int argc, char** argv) {
-    if (argc > 1 && std::string_view(argv[1]) == "--sound-list" && !qEnvironmentVariableIsSet("HYPRCAPTURE_TEST_REAL_SOUND")) {
+    if (argc > 1 && std::string_view(argv[1]) == "--sound-list" && !qEnvironmentVariableIsSet("PLASMASHOT_TEST_REAL_SOUND")) {
         // Override only in this test to exercise slow asynchronous discovery.
         bool validDelay = false;
-        const int delay = qEnvironmentVariableIntValue("HYPRCAPTURE_TEST_DISCOVERY_DELAY_MS", &validDelay);
+        const int delay = qEnvironmentVariableIntValue("PLASMASHOT_TEST_DISCOVERY_DELAY_MS", &validDelay);
         QThread::msleep(validDelay ? std::clamp(delay, 0, 3000) : 200);
         std::cout << R"({"outputs":[{"name":"test-output","description":"Test speakers"},{"name":"test-hdmi","description":"Test HDMI"}],"inputs":[{"name":"test-input","description":"Test microphone"}],"windows":[{"name":"window:0x123","description":"Window · Test player — Player","pid":123}]})" << '\n';
         return 0;
     }
-    if (argc > 1 && std::string_view(argv[1]) == "--sound-meter" && !qEnvironmentVariableIsSet("HYPRCAPTURE_TEST_REAL_SOUND")) {
+    if (argc > 1 && std::string_view(argv[1]) == "--sound-meter" && !qEnvironmentVariableIsSet("PLASMASHOT_TEST_REAL_SOUND")) {
         QCoreApplication app(argc, argv);
         QTimer timer;
         QObject::connect(&timer, &QTimer::timeout, [] {
-            if (qEnvironmentVariableIsSet("HYPRCAPTURE_TEST_AEC_FEEDBACK"))
+            if (qEnvironmentVariableIsSet("PLASMASHOT_TEST_AEC_FEEDBACK"))
                 std::cout << R"({"aec":"pending","description":"AEC · test pending"})" << std::endl;
             std::cout << R"({"levels":{"System":{"peak":0.1,"rms":0.05,"available":true},"Microphone":{"peak":0.1,"rms":0.05,"available":true}}})" << std::endl;
         });
@@ -84,18 +84,18 @@ int main(int argc, char** argv) {
         timer.start(50); return app.exec();
     }
     if (argc > 1 && std::string_view(argv[1]).starts_with("--sound-"))
-        return hyprcapture::audio::runHelper(argc, argv);
+        return plasmashot::audio::runHelper(argc, argv);
     QTemporaryDir configDir;
     require(configDir.isValid(), "temporary settings directory");
     qputenv("XDG_CONFIG_HOME", configDir.path().toUtf8());
     qputenv("XDG_CACHE_HOME", (configDir.path()+"/cache").toUtf8());
     qputenv("XDG_DATA_HOME", (configDir.path()+"/data").toUtf8());
     QApplication app(argc, argv);
-    if (qEnvironmentVariableIsSet("HYPRCAPTURE_TEST_AEC_FEEDBACK")) {
+    if (qEnvironmentVariableIsSet("PLASMASHOT_TEST_AEC_FEEDBACK")) {
         for (const auto& outcome : {QString("failed"), QString("success"), QString("busy"), QString("crash")}) {
-            qputenv("HYPRCAPTURE_TEST_AEC_OUTCOME", outcome.toUtf8());
-            hyprcapture::CaptureDefaults defaults;
-            defaults.recordAudio = hyprcapture::RecordAudio::Microphone;
+            qputenv("PLASMASHOT_TEST_AEC_OUTCOME", outcome.toUtf8());
+            plasmashot::CaptureDefaults defaults;
+            defaults.recordAudio = plasmashot::RecordAudio::Microphone;
             defaults.recordAudioEchoCancellation = 1;
             CaptureOverlay overlay(defaults, false, true, false, "{}");
             overlay.show();
@@ -116,7 +116,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     QString expectedOutput = "test-output", expectedLabel = "Test speakers";
-    if (qEnvironmentVariableIsSet("HYPRCAPTURE_TEST_REAL_SOUND")) {
+    if (qEnvironmentVariableIsSet("PLASMASHOT_TEST_REAL_SOUND")) {
         QProcess list;
         list.start(QCoreApplication::applicationFilePath(), {"--sound-list"});
         require(list.waitForFinished(4000) && list.exitCode() == 0, "real device enumeration failed");
@@ -125,8 +125,8 @@ int main(int argc, char** argv) {
         expectedOutput = outputs.first().toObject()["name"].toString();
         expectedLabel = outputs.first().toObject()["description"].toString();
     }
-    hyprcapture::CaptureDefaults defaults;
-    defaults.recordAudio = hyprcapture::RecordAudio::Mix;
+    plasmashot::CaptureDefaults defaults;
+    defaults.recordAudio = plasmashot::RecordAudio::Mix;
     defaults.recordAudioInput = "very-long-microphone-device-name-with-spaces-and-UTF8-麦克风";
     CaptureOverlay overlay(defaults, false, false, false, "{}");
     require(!overlay.findChild<QWidget*>("soundOptions"), "screenshot startup must not create hidden recording panels");
@@ -167,7 +167,7 @@ int main(int argc, char** argv) {
 
     choose(overlay, "soundOutput", "auto");
     require(button(overlay, "soundOutput")->toolTip().contains("Auto"), "auto source selectable");
-    if (!qEnvironmentVariableIsSet("HYPRCAPTURE_TEST_REAL_SOUND")) {
+    if (!qEnvironmentVariableIsSet("PLASMASHOT_TEST_REAL_SOUND")) {
         choose(overlay, "soundOutput", "window:0x123");
         require(button(overlay, "soundOutput")->toolTip().contains("Test player"), "window source selectable");
         QTest::mouseClick(button(overlay, "soundOutput"), Qt::LeftButton); waitForDiscovery(overlay);
@@ -185,7 +185,7 @@ int main(int argc, char** argv) {
     waitFor([&] { return runningPreview(overlay) != nullptr; }, "preview did not start");
     auto* preview = runningPreview(overlay);
     require(preview && preview->state() == QProcess::Running && preview->arguments().value(1) == "mix", "Sound off still previews both channels");
-    if (!qEnvironmentVariableIsSet("HYPRCAPTURE_TEST_REAL_SOUND"))
+    if (!qEnvironmentVariableIsSet("PLASMASHOT_TEST_REAL_SOUND"))
         for (const char* name : {"soundMeter", "micMeter"})
             waitFor([&] { return std::abs(overlay.findChild<QWidget*>(name)->property("postGainPeak").toDouble() - .1) < .0001; }, "Off preview receives live levels");
     auto* aec = overlay.findChild<QWidget*>("echoCancellation");
@@ -213,7 +213,7 @@ int main(int argc, char** argv) {
     auto* gain = overlay.findChild<QSlider*>("micGain");
     auto* meter = static_cast<AudioMeter*>(overlay.findChild<QWidget*>("micMeter"));
     require(gain && meter, "manual gain and meter present");
-    if (!qEnvironmentVariableIsSet("HYPRCAPTURE_TEST_REAL_SOUND")) {
+    if (!qEnvironmentVariableIsSet("PLASMASHOT_TEST_REAL_SOUND")) {
         waitFor([&] { return std::abs(meter->property("postGainPeak").toDouble() - .1) < .0001; }, "live helper telemetry reaches visible meter");
     } else meter->setLevels(.1, .05, true);
     gain->setValue(6);
@@ -247,7 +247,7 @@ int main(int argc, char** argv) {
         require(widget && widget->isVisible(), "manual narrow mixer visible");
         require(second.rect().contains(QRect(widget->mapTo(&second, QPoint(0, 0)), widget->size())), "fourth row fits narrow overlay");
     }
-    if (qEnvironmentVariableIsSet("HYPRCAPTURE_TEST_SCREENSHOT")) second.grab().save(qEnvironmentVariable("HYPRCAPTURE_TEST_SCREENSHOT"));
+    if (qEnvironmentVariableIsSet("PLASMASHOT_TEST_SCREENSHOT")) second.grab().save(qEnvironmentVariable("PLASMASHOT_TEST_SCREENSHOT"));
     QTest::mouseClick(button(second, "soundOutput"), Qt::LeftButton);
     waitForDiscovery(second);
     for (auto* panel : second.findChildren<QWidget*>("inlineSelectPopup"))
@@ -259,14 +259,14 @@ int main(int argc, char** argv) {
                 if (process->arguments().value(0) == "--sound-meter" && process->state() != QProcess::NotRunning) return false;
         return true;
     }, "closing overlay stops live capture");
-    hyprcapture::CaptureDefaults remembered;
+    plasmashot::CaptureDefaults remembered;
     remembered.rememberSettings = true;
     // Exercise the plugin session transport as well as a real widget edit + Esc.
-    hyprcapture::CaptureSession session;
+    plasmashot::CaptureSession session;
     session.id = "remember-settings-test";
     session.defaults = remembered;
-    const auto encoded = hyprcapture::encodeSessionJson(session);
-    const auto decoded = hyprcapture::decodeSessionJson(encoded);
+    const auto encoded = plasmashot::encodeSessionJson(session);
+    const auto decoded = plasmashot::decodeSessionJson(encoded);
     require(decoded && decoded->defaults.rememberSettings, "remember option survives session transport");
     {
         CaptureOverlay first({}, false, true, false, QString::fromStdString(encoded));
@@ -292,7 +292,7 @@ int main(int argc, char** argv) {
         disabled.rememberSettings = false;
         CaptureOverlay reopened(disabled, false, true, false, "{}");
         require(button(reopened, "recordFormat")->toolTip().contains("mp4"), "disabled uses configured format");
-        require(hyprcapture::ui::saveSettings(disabled), "disabled save is a no-op");
+        require(plasmashot::ui::saveSettings(disabled), "disabled save is a no-op");
     }
     {
         // Do not process events: quick captures are scheduled for the next event loop.
@@ -302,10 +302,10 @@ int main(int argc, char** argv) {
         CaptureOverlay stop(remembered, false, true, true, "{}");
         QMetaObject::invokeMethod(&stop, "finishingStarted", Qt::DirectConnection);
         auto check = remembered;
-        require(hyprcapture::ui::restoreSettings(check) && check.recordFormat == "mkv", "quick and stop do not overwrite settings");
+        require(plasmashot::ui::restoreSettings(check) && check.recordFormat == "mkv", "quick and stop do not overwrite settings");
     }
     {
-        QSettings settings(configDir.path() + "/hyprcapture/last-settings.ini", QSettings::IniFormat);
+        QSettings settings(configDir.path() + "/plasmashot/last-settings.ini", QSettings::IniFormat);
         settings.setValue("recordFps", -20);
         settings.setValue("recordCodec", "invalid-codec");
         settings.setValue("recordAudioOutput", "window:0x123");
@@ -313,10 +313,29 @@ int main(int argc, char** argv) {
         settings.sync();
         auto check = remembered;
         const auto configuredPath = check.saveDir;
-        require(hyprcapture::ui::restoreSettings(check), "read saved state");
+        require(plasmashot::ui::restoreSettings(check), "read saved state");
         require(check.recordFps == 30 && check.recordCodec == "auto", "invalid values fall back to configured defaults");
         require(check.recordAudioOutput == "auto", "window targets are not restored");
         require(check.saveDir == configuredPath, "unrelated configuration is not restored");
+    }
+    {
+        // A remembered animated-image duration must not cap the next video.
+        QFile::remove(configDir.path() + "/plasmashot/last-settings.ini");
+        {
+            CaptureOverlay gif(remembered, false, true, false, "{}");
+            gif.show();
+            QTest::qWait(50);
+            choose(gif, "recordFormat", "gif");
+            choose(gif, "recordDuration", "10s");
+            QTest::keyClick(&gif, Qt::Key_Escape);
+            QTest::qWait(200);
+        }
+        auto check = remembered;
+        require(plasmashot::ui::restoreSettings(check) && check.recordFormat == "gif", "GIF choice remembered");
+        require(check.recordMaxSeconds == remembered.recordMaxSeconds, "GIF duration does not replace record_max_seconds");
+        require(check.recordAnimationSeconds == 10, "GIF duration remembered separately");
+        CaptureOverlay reopened(remembered, false, true, false, "{}");
+        require(button(reopened, "recordDuration")->toolTip().contains("10s"), "GIF duration restored");
     }
     std::cout << "Remember settings: reopen, Esc, monitor handoff, disabled, quick, stop and invalid state passed\n";
     std::cout << "Sound UI: modes, animation restore, long names, narrow layout and monitor sync passed\n";

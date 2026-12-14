@@ -12,7 +12,7 @@
 #include <sstream>
 #include <utility>
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 
 std::string normalized(std::string_view value) {
@@ -255,7 +255,7 @@ RecordWindowBackend parseRecordWindowBackend(std::string_view value, RecordWindo
     const auto v = normalized(value);
     if (v == "auto" || v == "automatic")
         return RecordWindowBackend::Auto;
-    if (v == "compositor" || v == "hyprcapture" || v == "exact")
+    if (v == "compositor" || v == "plasmashot" || v == "exact")
         return RecordWindowBackend::Compositor;
     if (v == "gsr-visible" || v == "visible-gsr" || v == "gsr" || v == "region")
         return RecordWindowBackend::GsrVisible;
@@ -527,21 +527,28 @@ std::string formatScreenshotNotificationTemplate(std::string_view notificationTe
 
     std::ostringstream out;
     out << std::put_time(&tm, std::string(notificationTemplate).c_str());
-    auto value = out.str();
-    const auto replaceVariable = [&value](std::string_view variable, std::string_view replacement) {
-        const std::string resolved = replacement.empty() ? "unknown" : std::string(replacement);
-        std::size_t position = 0;
-        while ((position = value.find(variable, position)) != std::string::npos) {
-            value.replace(position, variable.size(), resolved);
-            position += resolved.size();
-        }
+    const auto modeName = toString(mode);
+    const std::pair<std::string_view, std::string_view> fields[] = {
+        {"{mode}", modeName}, {"{window_class}", windowClass}, {"{window_title}", windowTitle},
+        {"{filename}", filename}, {"{path}", path}
     };
-    replaceVariable("{mode}", toString(mode));
-    replaceVariable("{window_class}", windowClass);
-    replaceVariable("{window_title}", windowTitle);
-    replaceVariable("{filename}", filename);
-    replaceVariable("{path}", path);
-    return value;
+    std::string result;
+    auto remaining = out.view();
+    while (!remaining.empty()) {
+        const auto start = remaining.find('{');
+        result.append(remaining.substr(0, start));
+        if (start == std::string_view::npos) break;
+        remaining.remove_prefix(start);
+        const auto field = std::ranges::find_if(fields, [&](const auto& entry) { return remaining.starts_with(entry.first); });
+        if (field == std::end(fields)) {
+            result += '{';
+            remaining.remove_prefix(1);
+        } else {
+            result.append(field->second.empty() ? "unknown" : field->second);
+            remaining.remove_prefix(field->first.size());
+        }
+    }
+    return result;
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

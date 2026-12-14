@@ -1,5 +1,5 @@
 #pragma once
-namespace hyprcapture::audio {
+namespace plasmashot::audio {
 // Separate, headless processes dispatched before QApplication construction.
 int runHelper(int argc, char** argv);
 }

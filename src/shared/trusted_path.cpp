@@ -6,7 +6,7 @@
 #include <sys/statvfs.h>
 #include <unistd.h>
 
-namespace hyprcapture::security {
+namespace plasmashot::security {
 namespace {
 
 bool isUnmappedOwner(uid_t uid) {
@@ -104,4 +104,4 @@ std::optional<std::string> trustedExecutablePath(const std::string& candidate, s
     return native;
 }
 
-} // namespace hyprcapture::security
+} // namespace plasmashot::security

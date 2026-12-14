@@ -3,7 +3,7 @@
 #include "shared/protocol.hpp"
 #include <vector>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 struct RgbaFrame {
     std::vector<unsigned char> pixels;
@@ -30,4 +30,4 @@ RgbaFrame normalizeRgbaFrameToLogicalOrientation(RgbaFrame frame, int transform)
 // rounding/clamping contract used by compositor artifact capture.
 void      unpremultiplyRgbaPixels(std::vector<unsigned char>& pixels);
 
-} // namespace hyprcapture
+} // namespace plasmashot

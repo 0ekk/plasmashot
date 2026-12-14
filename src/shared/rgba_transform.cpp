@@ -7,7 +7,7 @@
 #include <limits>
 #include <utility>
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 
 constexpr std::size_t RGBA_BYTES_PER_PIXEL = 4;
@@ -170,4 +170,4 @@ void unpremultiplyRgbaPixels(std::vector<unsigned char>& pixels) {
     }
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

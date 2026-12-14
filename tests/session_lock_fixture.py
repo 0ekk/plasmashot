@@ -8,12 +8,12 @@ import threading
 
 class SessionLockFixture:
     def __enter__(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix='hc-lock-')
+        self.temporary = tempfile.TemporaryDirectory(prefix='ps-lock-')
         directory = Path(self.temporary.name) / 'hypr' / 'test'
         directory.mkdir(parents=True, mode=0o700)
-        self.env = dict(os.environ, XDG_RUNTIME_DIR=self.temporary.name, HYPRLAND_INSTANCE_SIGNATURE='test', HYPRCAPTURE_LOCK_GENERATION='fixture')
+        self.env = dict(os.environ, XDG_RUNTIME_DIR=self.temporary.name, HYPRLAND_INSTANCE_SIGNATURE='test', PLASMASHOT_LOCK_GENERATION='fixture')
         self.server = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
-        self.server.bind(str(directory / 'hyprcapture-lock.sock'))
+        self.server.bind(str(directory / 'plasmashot-lock.sock'))
         self.server.listen()
         self.server.settimeout(.1)
         self.clients = []

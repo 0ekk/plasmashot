@@ -103,7 +103,7 @@
 
 extern HANDLE g_pluginHandle;
 
-namespace hyprcapture {
+namespace plasmashot {
 namespace {
 
 using CFramebuffer = Render::IFramebuffer;
@@ -381,7 +381,7 @@ void noteWindowStreamDiagnostic(std::string_view reason) {
     if (count >= 6)
         return;
     ++count;
-    LOG(Log::WARN, "[hyprcapture] window stream diagnostic {} (#{})", reason, count);
+    LOG(Log::WARN, "[plasmashot] window stream diagnostic {} (#{})", reason, count);
 }
 
 struct WindowStreamSession {
@@ -483,7 +483,7 @@ bool hasWritableGroupOrOther(mode_t mode) {
 }
 
 std::filesystem::path privateRuntimeRoot() {
-    const auto rootName = "hyprcapture-" + std::to_string(static_cast<unsigned long long>(geteuid()));
+    const auto rootName = "plasmashot-" + std::to_string(static_cast<unsigned long long>(geteuid()));
     for (const auto& base : {std::filesystem::path{"/dev/shm"}, std::filesystem::path{"/tmp"}, std::filesystem::temp_directory_path()}) {
         const auto root = base / rootName;
         if (!ensurePrivateDirectory(root))
@@ -717,7 +717,7 @@ void cleanupStaleArtifactRoots(const std::filesystem::path& userRoot) {
 }
 
 std::filesystem::path artifactRoot(const std::string& sessionId) {
-    const auto rootName = "hyprcapture-" + std::to_string(static_cast<unsigned long long>(geteuid()));
+    const auto rootName = "plasmashot-" + std::to_string(static_cast<unsigned long long>(geteuid()));
     for (const auto& base : {std::filesystem::path{"/dev/shm"}, std::filesystem::path{"/tmp"}, std::filesystem::temp_directory_path()}) {
         const auto userRoot = base / rootName;
         if (!ensurePrivateDirectory(userRoot))
@@ -733,7 +733,7 @@ std::filesystem::path artifactRoot(const std::string& sessionId) {
 }
 
 std::vector<std::filesystem::path> artifactRootCandidates(const std::string& sessionId) {
-    const auto rootName = "hyprcapture-" + std::to_string(static_cast<unsigned long long>(geteuid()));
+    const auto rootName = "plasmashot-" + std::to_string(static_cast<unsigned long long>(geteuid()));
     std::vector<std::filesystem::path> roots;
     for (const auto& base : {std::filesystem::path{"/dev/shm"}, std::filesystem::path{"/tmp"}, std::filesystem::temp_directory_path()}) {
         const auto root = base / rootName / sessionId;
@@ -1973,7 +1973,7 @@ SP<CFramebuffer> resolveSdrFramebuffer(CFramebuffer& source, const PHLMONITOR& m
     auto found = std::ranges::find_if(g_sdrResolveTargets, [&](const auto& target) { return target.source.lock() == texture; });
     if (found == g_sdrResolveTargets.end()) {
         if (g_sdrResolveTargets.size() >= 64) { restore(); return {}; }
-        g_sdrResolveTargets.push_back({texture, g_pHyprRenderer->createFB("hyprcapture-sdr-resolve")});
+        g_sdrResolveTargets.push_back({texture, g_pHyprRenderer->createFB("plasmashot-sdr-resolve")});
         found = std::prev(g_sdrResolveTargets.end());
     }
     auto output = found->output;
@@ -2155,7 +2155,7 @@ bool hyprctlOk(const std::string& response) {
 class HymissionRawWindowRenderScope {
   public:
     HymissionRawWindowRenderScope() {
-        m_token = "hyprcapture-" + makeSessionId();
+        m_token = "plasmashot-" + makeSessionId();
         m_active = hyprctlOk(HyprlandAPI::invokeHyprctlCommand("hymission-raw-window-render", "begin " + m_token));
     }
 
@@ -2328,7 +2328,7 @@ RgbaReadback renderMonitorReadback(const PHLMONITOR& monitor,
         return {};
 
     auto framebuffer = persistent ? *persistent : SP<CFramebuffer>{};
-    if (!ensureFramebuffer(framebuffer, "hyprcapture-monitor", width, height))
+    if (!ensureFramebuffer(framebuffer, "plasmashot-monitor", width, height))
         return {};
     if (persistent) *persistent = framebuffer;
 
@@ -2451,7 +2451,7 @@ bool renderCursorArtifact(const PHLMONITOR& monitor,
     if (!checkedRgbaByteSize(width, height, framebufferBytes) || !budget.canFit(framebufferBytes))
         return false;
 
-    auto framebuffer = createFramebuffer("hyprcapture-cursor", positiveRoundedIntFromDouble(monitor->m_transformedSize.x),
+    auto framebuffer = createFramebuffer("plasmashot-cursor", positiveRoundedIntFromDouble(monitor->m_transformedSize.x),
         positiveRoundedIntFromDouble(monitor->m_transformedSize.y), monitor->m_output->state->state().drmFormat);
     if (!framebuffer)
         return false;
@@ -2557,7 +2557,7 @@ std::optional<RecordingCursorImage> readRecordingCursor(const PHLMONITOR& monito
     std::size_t bytes = 0;
     if (!checkedRgbaByteSize(width, height, bytes))
         return std::nullopt;
-    auto framebuffer = createFramebuffer("hyprcapture-recording-cursor", width, height);
+    auto framebuffer = createFramebuffer("plasmashot-recording-cursor", width, height);
     if (!framebuffer)
         return std::nullopt;
 
@@ -2631,7 +2631,7 @@ RgbaReadback renderWindowArtifactReadback(const PHLWINDOW& window,
     SP<CFramebuffer> localFramebuffer;
     SP<CFramebuffer>& framebuffer = options.framebufferOverride ? *options.framebufferOverride :
         ((!budget && !trimToAlphaBounds) ? reusableWindowRecordingFramebuffer() : localFramebuffer);
-    if (!ensureFramebuffer(framebuffer, "hyprcapture-window", framebufferWidth, framebufferHeight, drmFormat))
+    if (!ensureFramebuffer(framebuffer, "plasmashot-window", framebufferWidth, framebufferHeight, drmFormat))
         return {};
     if (timingEnabled())
         traceTiming(std::format("window.target.{}x{}", framebufferWidth, framebufferHeight));
@@ -2688,7 +2688,7 @@ RgbaReadback renderWindowArtifactReadback(const PHLWINDOW& window,
     RgbaReadback readback;
     if (options.backgroundTexture && options.clipBackgroundToWindow) {
         auto& matteFramebuffer = reusableWindowRecordingMaskFramebuffer();
-        if (!ensureFramebuffer(matteFramebuffer, "hyprcapture-window-mask", width, height, drmFormat))
+        if (!ensureFramebuffer(matteFramebuffer, "plasmashot-window-mask", width, height, drmFormat))
             return {};
 
         const auto renderMask = [&]() {
@@ -2899,7 +2899,7 @@ std::vector<RgbaReadback> renderRealBackgroundReadbacksForMonitor(const PHLMONIT
         return readbacks;
 
     const auto drmFormat = monitor->m_output && monitor->m_output->state ? monitor->m_output->state->state().drmFormat : DRM_FORMAT_ABGR8888;
-    auto framebuffer = createFramebuffer("hyprcapture-real-background", framebufferWidth, framebufferHeight, drmFormat);
+    auto framebuffer = createFramebuffer("plasmashot-real-background", framebufferWidth, framebufferHeight, drmFormat);
     if (!framebuffer)
         return readbacks;
 
@@ -2982,7 +2982,7 @@ bool renderRealBackgroundFramebufferForMonitor(const PHLMONITOR& monitor,
     states.push_back(std::move(state));
 
     const auto drmFormat = monitor->m_output && monitor->m_output->state ? monitor->m_output->state->state().drmFormat : DRM_FORMAT_ABGR8888;
-    auto framebuffer = createFramebuffer("hyprcapture-real-background-framebuffer", framebufferWidth, framebufferHeight, drmFormat);
+    auto framebuffer = createFramebuffer("plasmashot-real-background-framebuffer", framebufferWidth, framebufferHeight, drmFormat);
     if (!framebuffer)
         return false;
 
@@ -3848,7 +3848,7 @@ std::optional<RecordingFrame> captureDesktopRegionRecordingFrame(const Rect& tar
         // Drop the whole frame on a failed intersecting output. A partial
         // frame would replace that output with black for this sample.
         if (readback.pixels.empty()) {
-            LOG(Log::WARN, "[HyprCapture] recording readback failed on {}", monitor->m_name);
+            LOG(Log::WARN, "[PlasmaShot] recording readback failed on {}", monitor->m_name);
             return std::nullopt;
         }
 
@@ -3883,7 +3883,7 @@ const RealBackgroundRecordingCache* captureWindowRealBackgroundRecordingFrame(co
         framebuffer = g_realBackgroundRecordingCache->framebuffer;
 
     const auto drmFormat = monitor->m_output && monitor->m_output->state ? monitor->m_output->state->state().drmFormat : DRM_FORMAT_ABGR8888;
-    if (!ensureFramebuffer(framebuffer, "hyprcapture-recording-real-background", width, height, drmFormat))
+    if (!ensureFramebuffer(framebuffer, "plasmashot-recording-real-background", width, height, drmFormat))
         return nullptr;
 
     if (!renderRealBackgroundFramebufferForMonitor(monitor, frozenTime, {.window = window, .artifactBox = artifactBox}, *framebuffer))
@@ -5113,4 +5113,4 @@ void shutdownArtifactCapture() {
     shutdownRealBackgroundHooks();
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

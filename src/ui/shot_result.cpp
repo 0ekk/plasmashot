@@ -11,7 +11,7 @@
 #include <poll.h>
 #include <fcntl.h>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 namespace { int resultFd = -1; bool finished = false; std::function<bool()> cancellationCheck; }
 void enableShotResult(int fd) {
     resultFd = fd;

@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 struct StageCaptureTarget {
     std::string address;
@@ -67,4 +67,4 @@ inline std::vector<StageCaptureTarget> parseStageCaptureTargets(std::string_view
     return result;
 }
 
-} // namespace hyprcapture
+} // namespace plasmashot

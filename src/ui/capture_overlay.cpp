@@ -24,6 +24,7 @@
 #include "ui/clipboard_utils.hpp"
 #include "ui/color_mix.hpp"
 #include "ui/overlay_paint.hpp"
+#include "ui/overlay_screen.hpp"
 #include "ui/remembered_settings.hpp"
 #include "audio/aec_policy.hpp"
 #include "ui/result_thumbnail.hpp"
@@ -200,11 +201,11 @@ QString normalizedChoice(QString value) {
 }
 
 QString normalizedRecordFormat(QString value) {
-    return qString(hyprcapture::normalizeRecordFormat(value.toStdString()));
+    return qString(plasmashot::normalizeRecordFormat(value.toStdString()));
 }
 
 bool isImageAnimationRecordFormat(const QString& format) {
-    return hyprcapture::recordFormatIsImageAnimation(format.toStdString());
+    return plasmashot::recordFormatIsImageAnimation(format.toStdString());
 }
 
 QString recordFormatFromTemplate(const std::string& filenameTemplate) {
@@ -233,37 +234,37 @@ QString animationDurationChoice(std::int64_t seconds) {
     return QStringLiteral("%1s").arg(animationDurationSeconds(QString::number(seconds)));
 }
 
-QString defaultRecordFormat(const hyprcapture::CaptureDefaults& defaults) {
+QString defaultRecordFormat(const plasmashot::CaptureDefaults& defaults) {
     const QString configured = normalizedRecordFormat(qString(defaults.recordFormat));
     if (!configured.isEmpty())
         return configured;
     return recordFormatFromTemplate(defaults.recordFilenameTemplate);
 }
 
-bool solidAlphaBackground(hyprcapture::WindowBackground background) {
-    return background == hyprcapture::WindowBackground::White || background == hyprcapture::WindowBackground::Black ||
-        background == hyprcapture::WindowBackground::FollowSystem;
+bool solidAlphaBackground(plasmashot::WindowBackground background) {
+    return background == plasmashot::WindowBackground::White || background == plasmashot::WindowBackground::Black ||
+        background == plasmashot::WindowBackground::FollowSystem;
 }
 
-bool solidAlphaRecordingRequested(const hyprcapture::CaptureDefaults& defaults, hyprcapture::WindowBackground background) {
+bool solidAlphaRecordingRequested(const plasmashot::CaptureDefaults& defaults, plasmashot::WindowBackground background) {
     return defaults.recordSolidAlpha && solidAlphaBackground(background);
 }
 
-bool alphaRecordingRequested(const hyprcapture::CaptureDefaults& defaults, hyprcapture::WindowBackground background) {
-    return background == hyprcapture::WindowBackground::Transparent || solidAlphaRecordingRequested(defaults, background);
+bool alphaRecordingRequested(const plasmashot::CaptureDefaults& defaults, plasmashot::WindowBackground background) {
+    return background == plasmashot::WindowBackground::Transparent || solidAlphaRecordingRequested(defaults, background);
 }
 
-bool transparencyRequired(hyprcapture::WindowBackground background) {
-    return background == hyprcapture::WindowBackground::Transparent;
+bool transparencyRequired(plasmashot::WindowBackground background) {
+    return background == plasmashot::WindowBackground::Transparent;
 }
 
-QString defaultRecordFormatForBackground(const hyprcapture::CaptureDefaults& defaults, hyprcapture::WindowBackground background) {
+QString defaultRecordFormatForBackground(const plasmashot::CaptureDefaults& defaults, plasmashot::WindowBackground background) {
     if (transparencyRequired(background))
         return normalizedRecordFormat(qString(defaults.recordTransparentFormat));
     return defaultRecordFormat(defaults);
 }
 
-QStringList recordFpsChoices(const hyprcapture::CaptureDefaults& defaults) {
+QStringList recordFpsChoices(const plasmashot::CaptureDefaults& defaults) {
     QStringList choices;
     const QStringList tokens = qString(defaults.recordFpsOptions).split(QRegularExpression(QStringLiteral("[,;\\s]+")), Qt::SkipEmptyParts);
     for (const QString& token : tokens) {
@@ -301,7 +302,7 @@ QString codecChoiceFromConfig(const std::string& codec) {
     return QStringLiteral("auto");
 }
 
-QString defaultRecordCodecForBackground(const hyprcapture::CaptureDefaults& defaults, hyprcapture::WindowBackground background) {
+QString defaultRecordCodecForBackground(const plasmashot::CaptureDefaults& defaults, plasmashot::WindowBackground background) {
     if (transparencyRequired(background))
         return codecChoiceFromConfig(defaults.recordTransparentCodec);
     return codecChoiceFromConfig(defaults.recordCodec);
@@ -353,7 +354,7 @@ bool runProbeProcess(const QString& program, const QStringList& args, QByteArray
     QProcess process;
     process.setProgram(program);
     process.setArguments(args);
-    process.setProcessEnvironment(hyprcapture::ui::trustedProcessEnvironment());
+    process.setProcessEnvironment(plasmashot::ui::trustedProcessEnvironment());
     process.start();
     if (!process.waitForStarted(1000))
         return false;
@@ -370,7 +371,7 @@ bool runProbeProcess(const QString& program, const QStringList& args, QByteArray
 }
 
 bool decodedFrameHasAlpha(const QString& path) {
-    const QString ffmpeg = hyprcapture::ui::trustedSystemProgram(QStringLiteral("ffmpeg"));
+    const QString ffmpeg = plasmashot::ui::trustedSystemProgram(QStringLiteral("ffmpeg"));
     QByteArray decoded;
     if (!runProbeProcess(ffmpeg,
                          QStringList{QStringLiteral("-hide_banner"),
@@ -397,7 +398,7 @@ bool decodedFrameHasAlpha(const QString& path) {
 }
 
 bool webmHasAlphaMode(const QString& path) {
-    const QString ffprobe = hyprcapture::ui::trustedSystemProgram(QStringLiteral("ffprobe"));
+    const QString ffprobe = plasmashot::ui::trustedSystemProgram(QStringLiteral("ffprobe"));
     QByteArray output;
     if (!runProbeProcess(ffprobe,
                          QStringList{QStringLiteral("-hide_banner"),
@@ -421,7 +422,7 @@ bool alphaProbeSucceeded(const QString& format, const QString& codecChoice) {
     if (const auto it = cache.find(key); it != cache.end())
         return it->second;
 
-    const QString ffmpeg = hyprcapture::ui::trustedSystemProgram(QStringLiteral("ffmpeg"));
+    const QString ffmpeg = plasmashot::ui::trustedSystemProgram(QStringLiteral("ffmpeg"));
     QTemporaryDir dir;
     if (ffmpeg.isEmpty() || !dir.isValid()) {
         cache[key] = false;
@@ -500,25 +501,25 @@ QString recordTemplateWithFormat(const std::string& filenameTemplate, const QStr
     return value + QLatin1Char('.') + normalizedRecordFormat(format);
 }
 
-using hyprcapture::ui::traceTiming;
-using hyprcapture::ui::CaptureOutputResult;
-using hyprcapture::ui::savePng;
-using hyprcapture::ui::plannedCaptureOutputPath;
-using hyprcapture::ui::sdrCaptureOutputPath;
-using hyprcapture::ui::writeCaptureOutput;
-using hyprcapture::ui::ScopedUiTiming;
+using plasmashot::ui::traceTiming;
+using plasmashot::ui::CaptureOutputResult;
+using plasmashot::ui::savePng;
+using plasmashot::ui::plannedCaptureOutputPath;
+using plasmashot::ui::sdrCaptureOutputPath;
+using plasmashot::ui::writeCaptureOutput;
+using plasmashot::ui::ScopedUiTiming;
 
-void applyHdrWatermark(QImage& image, const hyprcapture::CaptureDefaults& defaults) {
+void applyHdrWatermark(QImage& image, const plasmashot::CaptureDefaults& defaults) {
     if (image.isNull() || defaults.watermark.empty()) return;
     QImage layer(image.size(), QImage::Format_ARGB32_Premultiplied);
     layer.fill(Qt::transparent);
-    hyprcapture::ui::applyWatermark(layer, defaults);
+    plasmashot::ui::applyWatermark(layer, defaults);
     QPainter painter(&image);
-    painter.drawImage(QPoint(0, 0), hyprcapture::ui::sdrToHdr(layer));
+    painter.drawImage(QPoint(0, 0), plasmashot::ui::sdrToHdr(layer));
 }
 
 bool writePrivateTextFile(const QString& path, const QByteArray& bytes) {
-    if (path.isEmpty() || bytes.isEmpty() || !hyprcapture::ui::isPrivateRuntimePath(path))
+    if (path.isEmpty() || bytes.isEmpty() || !plasmashot::ui::isPrivateRuntimePath(path))
         return false;
 
     QFile file(path);
@@ -539,8 +540,8 @@ QString compactProcessErrorText(const QByteArray& stderrData, const QByteArray& 
     QString error = QString::fromUtf8(stderrData).trimmed();
     if (error.isEmpty())
         error = QString::fromUtf8(stdoutData).trimmed();
-    if (error.startsWith(QStringLiteral("[hyprcapture] ")))
-        error = error.mid(QStringLiteral("[hyprcapture] ").size()).trimmed();
+    if (error.startsWith(QStringLiteral("[plasmashot] ")))
+        error = error.mid(QStringLiteral("[plasmashot] ").size()).trimmed();
     if (error.isEmpty())
         error = fallback;
     return error.left(160);
@@ -553,15 +554,15 @@ bool hyprctlOutputHasError(const QByteArray& stderrData, const QByteArray& stdou
         stdoutText.startsWith(QStringLiteral("error:"), Qt::CaseInsensitive);
 }
 
-DispatchCommandResult evalHyprcaptureExpression(const QString& expression) {
-    const QString hyprctl = hyprcapture::ui::trustedSystemProgram(QStringLiteral("hyprctl"));
+DispatchCommandResult evalPlasmashotExpression(const QString& expression) {
+    const QString hyprctl = plasmashot::ui::trustedSystemProgram(QStringLiteral("hyprctl"));
     if (hyprctl.isEmpty() || expression.isEmpty())
         return {.success = false, .error = QStringLiteral("hyprctl unavailable")};
 
     QProcess process;
     process.setProgram(hyprctl);
     process.setArguments(QStringList{QStringLiteral("eval"), expression});
-    process.setProcessEnvironment(hyprcapture::ui::trustedProcessEnvironment());
+    process.setProcessEnvironment(plasmashot::ui::trustedProcessEnvironment());
     process.start();
     if (!process.waitForStarted(1000))
         return {.success = false, .error = QStringLiteral("hyprctl start failed")};
@@ -578,14 +579,14 @@ DispatchCommandResult evalHyprcaptureExpression(const QString& expression) {
 }
 
 DispatchCommandResult runHymissionCaptureInputCommand(const QString& action, const QString& token) {
-    const QString hyprctl = hyprcapture::ui::trustedSystemProgram(QStringLiteral("hyprctl"));
+    const QString hyprctl = plasmashot::ui::trustedSystemProgram(QStringLiteral("hyprctl"));
     if (hyprctl.isEmpty() || action.isEmpty() || token.isEmpty())
         return {.success = false, .error = QStringLiteral("hyprctl unavailable")};
 
     QProcess process;
     process.setProgram(hyprctl);
     process.setArguments(QStringList{QStringLiteral("hymission-capture-input"), action, token});
-    process.setProcessEnvironment(hyprcapture::ui::trustedProcessEnvironment());
+    process.setProcessEnvironment(plasmashot::ui::trustedProcessEnvironment());
     process.start();
     if (!process.waitForStarted(1000))
         return {.success = false, .error = QStringLiteral("hyprctl start failed")};
@@ -611,39 +612,39 @@ QString luaStringLiteral(const QString& value) {
     return json.size() >= 2 ? json.mid(1, json.size() - 2) : QStringLiteral("\"\"");
 }
 
-DispatchCommandResult evalHyprcaptureLuaFunction(const QString& function, const QString& argument = {}) {
+DispatchCommandResult evalPlasmashotLuaFunction(const QString& function, const QString& argument = {}) {
     if (function.isEmpty())
         return {.success = false, .error = QStringLiteral("lua function missing")};
 
-    QString expression = QStringLiteral("hl.plugin.hyprcapture.%1(").arg(function);
+    QString expression = QStringLiteral("hl.plugin.plasmashot.%1(").arg(function);
     if (!argument.isEmpty())
         expression += luaStringLiteral(argument);
     expression += QStringLiteral(")");
-    return evalHyprcaptureExpression(expression);
+    return evalPlasmashotExpression(expression);
 }
 
 DispatchCommandResult dispatchRecordingStart(const QString& requestPath) {
     if (requestPath.isEmpty())
         return {.success = false, .error = QStringLiteral("record request missing")};
 
-    return evalHyprcaptureLuaFunction(QStringLiteral("record_start"), requestPath);
+    return evalPlasmashotLuaFunction(QStringLiteral("record_start"), requestPath);
 }
 
 DispatchCommandResult dispatchWindowCapture(const QString& requestPath) {
     if (requestPath.isEmpty())
         return {.success = false, .error = QStringLiteral("window capture request missing")};
 
-    return evalHyprcaptureLuaFunction(QStringLiteral("window_capture"), requestPath);
+    return evalPlasmashotLuaFunction(QStringLiteral("window_capture"), requestPath);
 }
 
 DispatchCommandResult dispatchRecordingStop() {
-    return evalHyprcaptureLuaFunction(QStringLiteral("record_stop"));
+    return evalPlasmashotLuaFunction(QStringLiteral("record_stop"));
 }
 
 void cleanupArtifactFiles(const QStringList& paths) {
     QStringList dirs;
     for (const QString& path : paths) {
-        if (!hyprcapture::ui::isPrivateRuntimePath(path))
+        if (!plasmashot::ui::isPrivateRuntimePath(path))
             continue;
         QFile::remove(path);
         const QString dir = QFileInfo(path).absolutePath();
@@ -652,42 +653,42 @@ void cleanupArtifactFiles(const QStringList& paths) {
     }
 
     for (const QString& dir : dirs) {
-        if (!hyprcapture::ui::isPrivateRuntimePath(dir))
+        if (!plasmashot::ui::isPrivateRuntimePath(dir))
             continue;
         QDir parent(QFileInfo(dir).absolutePath());
         parent.rmdir(QFileInfo(dir).fileName());
     }
 }
 
-QString thumbnailTargetPath(const hyprcapture::CaptureDefaults& defaults, const QString& plannedOutputPath) {
+QString thumbnailTargetPath(const plasmashot::CaptureDefaults& defaults, const QString& plannedOutputPath) {
     if (defaults.save)
         return plannedOutputPath;
     if (!defaults.showThumbnail)
         return {};
-    return hyprcapture::ui::runtimeFile("thumbnail-full", defaults.screenshotFormat == "heic" ? ".heic" : ".png");
+    return plasmashot::ui::runtimeFile("thumbnail-full", defaults.screenshotFormat == "heic" ? ".heic" : ".png");
 }
 
-QString thumbnailDeleteRoot(const hyprcapture::CaptureDefaults& defaults) {
+QString thumbnailDeleteRoot(const plasmashot::CaptureDefaults& defaults) {
     if (!defaults.save)
         return {};
-    return QString::fromStdString(hyprcapture::expandUserPath(defaults.saveDir).string());
+    return QString::fromStdString(plasmashot::expandUserPath(defaults.saveDir).string());
 }
 
-QString saveThumbnailPreview(const QImage &image, const hyprcapture::CaptureDefaults &defaults) {
+QString saveThumbnailPreview(const QImage &image, const plasmashot::CaptureDefaults &defaults) {
     if (image.isNull())
         return {};
 
     QElapsedTimer timer;
     timer.start();
-    const auto bounded = hyprcapture::normalizedThumbnailDefaults(defaults);
+    const auto bounded = plasmashot::normalizedThumbnailDefaults(defaults);
     const QSize maxSize(std::max<int>(kThumbnailPreviewMaxWidth, bounded.thumbnailMaxWidth * 4),
                         std::max<int>(kThumbnailPreviewMaxHeight, bounded.thumbnailMaxHeight * 4));
     QImage preview = image;
     if (preview.width() > maxSize.width() || preview.height() > maxSize.height())
         preview = preview.scaled(maxSize, Qt::KeepAspectRatio, Qt::FastTransformation);
 
-    const QString path = hyprcapture::ui::runtimeFile("thumbnail-preview", ".png");
-    if (!hyprcapture::ui::savePrivatePng(preview, path))
+    const QString path = plasmashot::ui::runtimeFile("thumbnail-preview", ".png");
+    if (!plasmashot::ui::savePrivatePng(preview, path))
         return {};
     traceTiming(QStringLiteral("thumbnail_preview_save"), timer.elapsed());
     return path;
@@ -701,7 +702,7 @@ double maxScreenDevicePixelRatio() {
 }
 
 QIcon toolbarIcon(std::string_view name, double rotationDegrees = 0.0) {
-    return hyprcapture::ui::materialIcon(name, QApplication::palette().color(QPalette::WindowText), rotationDegrees);
+    return plasmashot::ui::materialIcon(name, QApplication::palette().color(QPalette::WindowText), rotationDegrees);
 }
 
 QColor followSystemColor() {
@@ -722,7 +723,7 @@ QString cssRgba(QColor color, int alpha = -1) {
     return QStringLiteral("rgba(%1,%2,%3,%4)").arg(color.red()).arg(color.green()).arg(color.blue()).arg(color.alpha());
 }
 
-using hyprcapture::ui::mixedColor;
+using plasmashot::ui::mixedColor;
 
 QString toolbarStyleSheet(const QPalette& palette) {
     const QColor window = palette.color(QPalette::Window);
@@ -836,7 +837,7 @@ bool boundedDoubleToInt(double value, int minimum, int maximum, bool ceilValue, 
     return true;
 }
 
-QRect protocolRect(const hyprcapture::Rect& rect) {
+QRect protocolRect(const plasmashot::Rect& rect) {
     int x = 0;
     int y = 0;
     int width = 0;
@@ -850,7 +851,7 @@ QRect protocolRect(const hyprcapture::Rect& rect) {
     return QRect(QPoint(x, y), QSize(width, height));
 }
 
-bool protocolPoint(const hyprcapture::Point& input, QPoint& point) {
+bool protocolPoint(const plasmashot::Point& input, QPoint& point) {
     int x = 0;
     int y = 0;
     if (!boundedDoubleToInt(input.x, -kMaxLogicalCoordinate, kMaxLogicalCoordinate, false, x) ||
@@ -876,17 +877,17 @@ QImage loadRawRgba(const QString& path, int width, int height, bool topDown, qin
         if (linear) {
             if (hdr) *hdr = image;
             ScopedUiTiming timing("overlay.render.hdr_to_sdr");
-            return hyprcapture::ui::hdrToSdr(image, referenceNits);
+            return plasmashot::ui::hdrToSdr(image, referenceNits);
         }
         return image;
     };
-    if (expected <= 0 || expected > kMaxArtifactBytes || expected > remainingSessionBytes || !hyprcapture::ui::isPrivateRuntimeFile(path, expected) ||
+    if (expected <= 0 || expected > kMaxArtifactBytes || expected > remainingSessionBytes || !plasmashot::ui::isPrivateRuntimeFile(path, expected) ||
         !file.open(QIODevice::ReadOnly))
         return {};
 
     if (file.size() != expected)
         return {};
-    QImage image = hyprcapture::ui::mapRawRgba(file, width, height, pixelFormat);
+    QImage image = plasmashot::ui::mapRawRgba(file, width, height, pixelFormat);
     if (!image.isNull()) {
         remainingSessionBytes -= expected;
         return finish(image);
@@ -1053,22 +1054,22 @@ QPainterPath roundedWindowFramePath(const QRectF& rawRect, double radius, double
     return path;
 }
 
-bool paintWindowBackground(QImage& background, hyprcapture::WindowBackground bg, QColor systemColor = {}) {
-    if (background.isNull() || bg == hyprcapture::WindowBackground::Transparent)
+bool paintWindowBackground(QImage& background, plasmashot::WindowBackground bg, QColor systemColor = {}) {
+    if (background.isNull() || bg == plasmashot::WindowBackground::Transparent)
         return false;
 
     QPainter backgroundPainter(&background);
-    if (bg == hyprcapture::WindowBackground::Real) {
+    if (bg == plasmashot::WindowBackground::Real) {
         // A monitor image already contains the foreground. It cannot supply
         // an independent background, especially after a scrolling extension.
         return false;
     }
 
-    if (bg == hyprcapture::WindowBackground::White)
+    if (bg == plasmashot::WindowBackground::White)
         backgroundPainter.fillRect(background.rect(), Qt::white);
-    else if (bg == hyprcapture::WindowBackground::Black)
+    else if (bg == plasmashot::WindowBackground::Black)
         backgroundPainter.fillRect(background.rect(), Qt::black);
-    else if (bg == hyprcapture::WindowBackground::FollowSystem)
+    else if (bg == plasmashot::WindowBackground::FollowSystem)
         backgroundPainter.fillRect(background.rect(), systemColor.isValid() ? systemColor : followSystemColor());
     else
         backgroundPainter.fillRect(background.rect(), QColor(30, 34, 38));
@@ -1179,7 +1180,7 @@ void repairMissingWindowTail(QImage& image, const QRect& fullGeometry, const QRe
 } // namespace
 
 PillToggle::PillToggle(std::string_view icon, const QString& text, QWidget* parent) : QAbstractButton(parent), m_iconName(icon) {
-    setText(hyprcapture::ui::uiText(text));
+    setText(plasmashot::ui::uiText(text));
     setAccessibleName(this->text());
     setCheckable(true);
     setFocusPolicy(Qt::NoFocus);
@@ -1239,7 +1240,7 @@ void PillToggle::paintEvent(QPaintEvent*) {
     // The icon brightens with the switch so the state reads at a glance.
     const QRect iconRect(10, (height() - 16) / 2, 16, 16);
     painter.setOpacity(0.5 + 0.5 * on);
-    hyprcapture::ui::materialIcon(m_iconName, mixedColor(ink, highlight, 0.6 * on)).paint(&painter, iconRect);
+    plasmashot::ui::materialIcon(m_iconName, mixedColor(ink, highlight, 0.6 * on)).paint(&painter, iconRect);
     painter.setOpacity(1.0);
     painter.setPen(ink);
     const QRect track(width() - 10 - 26, (height() - 14) / 2, 26, 14);
@@ -1302,7 +1303,7 @@ void InlineSelect::addItems(const QStringList& items) {
 
     for (const auto& item : m_items) {
         const auto found = m_labels.find(item);
-        const auto label = hyprcapture::ui::uiText(found == m_labels.end() ? item : found->second);
+        const auto label = plasmashot::ui::uiText(found == m_labels.end() ? item : found->second);
         auto* button = new QPushButton(m_button->fontMetrics().elidedText(label, Qt::ElideRight, 380), m_panelLayout->parentWidget());
         button->setToolTip(label);
         button->setProperty("value", item);
@@ -1332,7 +1333,7 @@ void InlineSelect::addItems(const QStringList& items) {
 }
 
 void InlineSelect::setPrefix(const QString& prefix) {
-    m_prefix = hyprcapture::ui::uiText(prefix);
+    m_prefix = plasmashot::ui::uiText(prefix);
     if (!m_current.isEmpty())
         m_button->setText(buttonText(m_current));
 }
@@ -1392,7 +1393,7 @@ bool InlineSelect::isPopupVisible() const {
 
 QString InlineSelect::buttonText(const QString& text) const {
     const auto found = m_labels.find(text);
-    const auto label = hyprcapture::ui::uiText(found == m_labels.end() ? text : found->second);
+    const auto label = plasmashot::ui::uiText(found == m_labels.end() ? text : found->second);
     if (m_prefix.isEmpty()) return label;
     return m_prefix + QStringLiteral(": ") + label;
 }
@@ -1434,8 +1435,8 @@ void InlineSelect::choose(const QString& text) {
         m_onChanged();
 }
 
-CaptureOverlay::CaptureOverlay(hyprcapture::CaptureDefaults defaults, bool quick, bool record, bool recordActive, QString sessionJson, QWidget* parent,
-                               hyprcapture::ui::SessionLockGuard* lockGuard)
+CaptureOverlay::CaptureOverlay(plasmashot::CaptureDefaults defaults, bool quick, bool record, bool recordActive, QString sessionJson, QWidget* parent,
+                               plasmashot::ui::SessionLockGuard* lockGuard)
     : QMainWindow(parent), m_defaults(std::move(defaults)), m_mode(m_defaults.mode), m_quick(quick), m_record(record), m_recordActive(recordActive) {
     QElapsedTimer constructorTimer;
     constructorTimer.start();
@@ -1443,12 +1444,12 @@ CaptureOverlay::CaptureOverlay(hyprcapture::CaptureDefaults defaults, bool quick
     parseTimer.start();
     const std::string requestedLanguage = m_defaults.language;
     parseSessionJson(sessionJson);
-    if (hyprcapture::ui::shotResultEnabled()) hyprcapture::shot::applyOverrides(m_defaults);
+    if (plasmashot::ui::shotResultEnabled()) plasmashot::shot::applyOverrides(m_defaults);
     if (!requestedLanguage.empty() && requestedLanguage != "auto" && requestedLanguage != "system")
         m_defaults.language = requestedLanguage;
-    hyprcapture::ui::installUiTranslations(qString(m_defaults.language));
-    hyprcapture::ui::restoreAecPreferences(m_defaults);
-    if (!m_quick && !m_recordActive && hyprcapture::ui::restoreSettings(m_defaults)) {
+    plasmashot::ui::installUiTranslations(qString(m_defaults.language));
+    plasmashot::ui::restoreAecPreferences(m_defaults);
+    if (!m_quick && !m_recordActive && plasmashot::ui::restoreSettings(m_defaults)) {
         m_mode = m_defaults.mode;
         m_recordFormatAuto = false;
         m_recordCodecAuto = false;
@@ -1466,7 +1467,7 @@ CaptureOverlay::CaptureOverlay(hyprcapture::CaptureDefaults defaults, bool quick
     if (!m_quick && m_hasHdrScreen && std::ranges::any_of(m_monitorArtifacts, [](const auto& artifact) { return !artifact.hdrImage.isNull(); })) {
         for (auto& artifact : m_monitorArtifacts)
             if (artifact.hdrActive && !artifact.hdrImage.isNull())
-                artifact.hdrUpload = hyprcapture::ui::HdrUpload::request(artifact.hdrImage, artifact.referenceNits);
+                artifact.hdrUpload = plasmashot::ui::HdrUpload::request(artifact.hdrImage, artifact.referenceNits);
     }
     initializeOverlay(preferredOverlayLogicalGeometry());
     traceTiming(QStringLiteral("overlay_construct"), constructorTimer.elapsed());
@@ -1524,22 +1525,7 @@ void CaptureOverlay::initializeOverlay(const QRect& overlayGeometry) {
     connect(this, &CaptureOverlay::finishingStarted, this, &CaptureOverlay::saveRememberedSettings);
     traceTiming(QStringLiteral("build_toolbar"), toolbarTimer.elapsed());
 
-    winId();
-    QScreen* targetScreen = screenForOverlayGeometry(m_overlayLogicalGeometry);
-    if (targetScreen && windowHandle())
-        windowHandle()->setScreen(targetScreen);
-    if (auto* layerWindow = LayerShellQt::Window::get(windowHandle())) {
-        layerWindow->setScope("hyprcapture-ui");
-        layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
-        if (targetScreen)
-            layerWindow->setScreen(targetScreen);
-        layerWindow->setAnchors(LayerShellQt::Window::Anchors{LayerShellQt::Window::AnchorTop} | LayerShellQt::Window::AnchorBottom |
-                                LayerShellQt::Window::AnchorLeft | LayerShellQt::Window::AnchorRight);
-        layerWindow->setExclusiveZone(-1);
-        layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityExclusive);
-        layerWindow->setActivateOnShow(true);
-        layerWindow->setDesiredSize(QSize(0, 0));
-    }
+    plasmashot::ui::bindCaptureScreen(*this, screenForOverlayGeometry(m_overlayLogicalGeometry));
     if (m_toolbar)
         m_toolbar->setVisible(m_overlayActive && !m_hdrStartupWaiting);
 }
@@ -1552,10 +1538,11 @@ void CaptureOverlay::saveRememberedSettings() {
     snapshot.fullscreenScope = currentFullscreenScope();
     snapshot.windowBackground = currentWindowBackground();
     snapshot.recordFps = currentRecordFps();
-    snapshot.recordMaxSeconds = currentRecordMaxSeconds();
     snapshot.recordWindowBackend = currentRecordBackend();
     if (m_record) {
-        if (currentRecordBackground() == hyprcapture::WindowBackground::Transparent) {
+        if (isImageAnimationRecordFormat(currentRecordFormat()))
+            snapshot.recordAnimationSeconds = currentRecordMaxSeconds();
+        if (currentRecordBackground() == plasmashot::WindowBackground::Transparent) {
             snapshot.recordTransparentFormat = currentRecordFormat().toStdString();
             snapshot.recordTransparentCodec = currentRecordCodec().toStdString();
         } else {
@@ -1565,8 +1552,8 @@ void CaptureOverlay::saveRememberedSettings() {
     }
     if (m_systemGain) snapshot.recordAudioSystemGain = m_systemGain->value();
     if (m_micGain) snapshot.recordAudioMicGain = m_micGain->value();
-    if (!hyprcapture::ui::saveSettings(snapshot))
-        qWarning("HyprCapture: could not save remembered settings");
+    if (!plasmashot::ui::saveSettings(snapshot))
+        qWarning("PlasmaShot: could not save remembered settings");
 }
 
 CaptureOverlay::~CaptureOverlay() {
@@ -1601,7 +1588,7 @@ QScreen* CaptureOverlay::overlayScreen() const {
     return screenForOverlayGeometry(m_overlayLogicalGeometry);
 }
 
-hyprcapture::OverlayScope CaptureOverlay::overlayScope() const {
+plasmashot::OverlayScope CaptureOverlay::overlayScope() const {
     return m_defaults.overlayScope;
 }
 
@@ -1660,16 +1647,16 @@ void CaptureOverlay::adoptInteractionState(const CaptureOverlay& source) {
     m_defaults.recordAudio = source.m_defaults.recordAudio;
     m_defaults.recordAudioOutput = source.m_defaults.recordAudioOutput;
     m_defaults.recordAudioInput = source.m_defaults.recordAudioInput;
-    if (m_soundMode) m_soundMode->setCurrentText(qString(hyprcapture::toString(m_defaults.recordAudio)));
+    if (m_soundMode) m_soundMode->setCurrentText(qString(plasmashot::toString(m_defaults.recordAudio)));
     if (m_soundOutput) m_soundOutput->setCurrentText(qString(m_defaults.recordAudioOutput));
     if (m_soundInput) m_soundInput->setCurrentText(qString(m_defaults.recordAudioInput));
 
     if (m_recordToggle)
         m_recordToggle->setChecked(m_record);
     if (m_fullscreenScope)
-        m_fullscreenScope->setCurrentText(qString(hyprcapture::toString(source.currentFullscreenScope())));
+        m_fullscreenScope->setCurrentText(qString(plasmashot::toString(source.currentFullscreenScope())));
     if (m_windowBackground)
-        m_windowBackground->setCurrentText(qString(hyprcapture::toString(source.currentWindowBackground())));
+        m_windowBackground->setCurrentText(qString(plasmashot::toString(source.currentWindowBackground())));
     if (m_record && !m_recordActive)
         ensureRecordControls();
     if (m_recordFormat)
@@ -1681,7 +1668,7 @@ void CaptureOverlay::adoptInteractionState(const CaptureOverlay& source) {
     if (m_recordDuration)
         m_recordDuration->setCurrentText(animationDurationChoice(source.currentRecordMaxSeconds()));
     if (m_recordBackend)
-        m_recordBackend->setCurrentText(qString(hyprcapture::toString(source.currentRecordBackend())));
+        m_recordBackend->setCurrentText(qString(plasmashot::toString(source.currentRecordBackend())));
     clearPendingConfirm();
     updateToolbarControlsForMode();
     updateRecordWarning();
@@ -1696,7 +1683,7 @@ bool CaptureOverlay::requestActivation() {
 
 void CaptureOverlay::parseSessionJson(const QString& json) {
     const QByteArray encoded = json.toUtf8();
-    const auto       decoded = hyprcapture::decodeSessionJson(std::string(encoded.constData(), static_cast<std::size_t>(encoded.size())));
+    const auto       decoded = plasmashot::decodeSessionJson(std::string(encoded.constData(), static_cast<std::size_t>(encoded.size())));
     if (!decoded)
         return;
 
@@ -1706,7 +1693,7 @@ void CaptureOverlay::parseSessionJson(const QString& json) {
     // modes never construct an overlay; SDR and quick sessions do no warmup.
     if (!m_quick && m_hasHdrScreen) {
         traceTiming("overlay.hdr_prewarm");
-        m_hdrNativeWarmup = hyprcapture::ui::HdrBackdrop::prewarm();
+        m_hdrNativeWarmup = plasmashot::ui::HdrBackdrop::prewarm();
     }
     m_regionCaptureAvailable = decoded->regionCaptureAvailable;
     m_scrollSessionVersion = decoded->scrollSessionVersion;
@@ -1743,7 +1730,7 @@ void CaptureOverlay::parseSessionJson(const QString& json) {
         artifact.referenceNits = info.artifactReferenceNits;
         artifact.hdrImage = normalizeMonitorArtifactImage(artifact.hdrImage, artifact.transform, artifact.logicalGeometry);
         artifact.previewCornerRadii =
-            hyprcapture::ui::detectScreenCornerRadii(artifact.image, artifact.logicalGeometry.size());
+            plasmashot::ui::detectScreenCornerRadii(artifact.image, artifact.logicalGeometry.size());
         artifact.cursorImage =
             loadRawRgba(cursorArtifactPath,
                         info.cursorArtifactWidth,
@@ -1802,7 +1789,7 @@ void CaptureOverlay::parseSessionJson(const QString& json) {
     cleanupArtifactFiles(artifactFiles);
 }
 
-void CaptureOverlay::captureScreensBeforeOverlay(hyprcapture::ui::SessionLockGuard* lockGuard) {
+void CaptureOverlay::captureScreensBeforeOverlay(plasmashot::ui::SessionLockGuard* lockGuard) {
     if (!m_desktopGeometry.isValid())
         for (const auto* screen : QGuiApplication::screens())
             m_desktopGeometry = m_desktopGeometry.united(screen->geometry());
@@ -1816,7 +1803,7 @@ void CaptureOverlay::captureScreensBeforeOverlay(hyprcapture::ui::SessionLockGua
         return;
 
     if (lockGuard && lockGuard->cancelled()) return;
-    const QString grimProgram = hyprcapture::ui::trustedSystemProgram(QStringLiteral("grim"));
+    const QString grimProgram = plasmashot::ui::trustedSystemProgram(QStringLiteral("grim"));
     QProcess      grim;
     const auto terminateGrim = [&] {
         if (grim.state() == QProcess::NotRunning) return;
@@ -1825,7 +1812,7 @@ void CaptureOverlay::captureScreensBeforeOverlay(hyprcapture::ui::SessionLockGua
     };
     const auto cleanupGrim = qScopeGuard(terminateGrim);
     if (!grimProgram.isEmpty()) {
-        grim.setProcessEnvironment(hyprcapture::ui::trustedProcessEnvironment());
+        grim.setProcessEnvironment(plasmashot::ui::trustedProcessEnvironment());
         grim.start(grimProgram, {"-t", "png", "-"});
     }
     bool finished = false;
@@ -1970,22 +1957,22 @@ void CaptureOverlay::buildToolbar() {
     rootLayout->addLayout(layout);
 
     auto* group = new QButtonGroup(this);
-    const auto addMode = [&](const QString& tooltip, hyprcapture::CaptureMode mode, const QIcon& icon) {
+    const auto addMode = [&](const QString& tooltip, plasmashot::CaptureMode mode, const QIcon& icon) {
         auto* button = new QPushButton(m_toolbar);
         button->setObjectName("captureModeButton");
-        button->setProperty("captureMode", qString(hyprcapture::toString(mode)));
+        button->setProperty("captureMode", qString(plasmashot::toString(mode)));
         button->setFlat(true);
         button->setFocusPolicy(Qt::NoFocus);
         button->setIcon(icon);
         button->setIconSize(QSize(kModeIconSize, kModeIconSize));
         button->setFixedSize(36, 32);
-        button->setToolTip(hyprcapture::ui::uiText(tooltip));
-        button->setAccessibleName(hyprcapture::ui::uiText(tooltip));
+        button->setToolTip(plasmashot::ui::uiText(tooltip));
+        button->setAccessibleName(plasmashot::ui::uiText(tooltip));
         button->setCheckable(true);
         button->setChecked(mode == m_mode);
         group->addButton(button);
         layout->addWidget(button);
-        if (m_defaults.fushionMode && mode != hyprcapture::CaptureMode::Fullscreen) {
+        if (m_defaults.fushionMode && mode != plasmashot::CaptureMode::Fullscreen) {
             button->hide();
             button->setFixedSize(0, 0);
             button->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
@@ -1996,17 +1983,17 @@ void CaptureOverlay::buildToolbar() {
             const bool wasEditing = m_editing;
             const bool wasActiveMode = m_mode == mode;
             setMode(mode);
-            if (mode == hyprcapture::CaptureMode::Fullscreen && (m_defaults.fushionMode || wasActiveMode || wasEditing)) {
+            if (mode == plasmashot::CaptureMode::Fullscreen && (m_defaults.fushionMode || wasActiveMode || wasEditing)) {
                 if (confirmBeforeCaptureEnabled())
-                    beginPendingConfirm(hyprcapture::CaptureMode::Fullscreen);
+                    beginPendingConfirm(plasmashot::CaptureMode::Fullscreen);
                 else
                     finishCapture();
             }
         });
     };
-    addMode("Fullscreen", hyprcapture::CaptureMode::Fullscreen, toolbarIcon("screenshot_monitor"));
-    addMode("Region", hyprcapture::CaptureMode::Region, toolbarIcon("select_all"));
-    addMode("Window", hyprcapture::CaptureMode::Window, toolbarIcon("select_window"));
+    addMode("Fullscreen", plasmashot::CaptureMode::Fullscreen, toolbarIcon("screenshot_monitor"));
+    addMode("Region", plasmashot::CaptureMode::Region, toolbarIcon("select_all"));
+    addMode("Window", plasmashot::CaptureMode::Window, toolbarIcon("select_window"));
 
     m_dynamicRangeControl = new QWidget(m_toolbar);
     m_dynamicRangeControl->setObjectName("dynamicRangeControl");
@@ -2024,7 +2011,7 @@ void CaptureOverlay::buildToolbar() {
     dynamicRangeLayout->setContentsMargins(3, 3, 3, 3);
     dynamicRangeLayout->setSpacing(2);
     auto* dynamicRangeGroup = new QButtonGroup(m_dynamicRangeControl);
-    const bool hdrAvailable = m_hasHdrScreen && hyprcapture::ui::hdrHeicAvailable();
+    const bool hdrAvailable = m_hasHdrScreen && plasmashot::ui::hdrHeicAvailable();
     m_dynamicRangeControl->setEnabled(hdrAvailable);
     if (!hdrAvailable) m_defaults.screenshotFormat = "png";
     const auto addDynamicRange = [&](const char* text, const char* name, const char* format) {
@@ -2058,7 +2045,7 @@ void CaptureOverlay::buildToolbar() {
     m_fullscreenScope = new InlineSelect(this, m_toolbar);
     m_fullscreenScope->setPrefix("Full");
     m_fullscreenScope->addItems(QStringList{"all", "current", "per-monitor"});
-    m_fullscreenScope->setCurrentText(qString(hyprcapture::toString(m_defaults.fullscreenScope)));
+    m_fullscreenScope->setCurrentText(qString(plasmashot::toString(m_defaults.fullscreenScope)));
         m_fullscreenScope->setOnChanged([this] {
         if (m_editing) {
             m_editImageRect = captureRectForMode();
@@ -2074,7 +2061,7 @@ void CaptureOverlay::buildToolbar() {
     m_windowBackground->setObjectName("windowBackground");
     m_windowBackground->setPrefix("Bg");
     m_windowBackground->addItems(QStringList{"follow-system", "white", "black", "real", "transparent"});
-    m_windowBackground->setCurrentText(qString(hyprcapture::toString(m_defaults.windowBackground)));
+    m_windowBackground->setCurrentText(qString(plasmashot::toString(m_defaults.windowBackground)));
     m_windowBackground->setOnChanged([this] {
         if (m_record)
             applyRecordDefaultsForCurrentBackground();
@@ -2094,13 +2081,13 @@ void CaptureOverlay::buildToolbar() {
     m_recordToggle->setIcon(toolbarIcon("radio_button_checked"));
     m_recordToggle->setIconSize(QSize(kModeIconSize, kModeIconSize));
     m_recordToggle->setFixedSize(36, 32);
-    m_recordToggle->setToolTip(hyprcapture::ui::uiText(m_recordActive ? "Stop recording" : "Record"));
-    m_recordToggle->setAccessibleName(hyprcapture::ui::uiText(m_recordActive ? "Stop recording" : "Record"));
+    m_recordToggle->setToolTip(plasmashot::ui::uiText(m_recordActive ? "Stop recording" : "Record"));
+    m_recordToggle->setAccessibleName(plasmashot::ui::uiText(m_recordActive ? "Stop recording" : "Record"));
     m_recordToggle->setCheckable(true);
     m_recordToggle->setChecked(m_record || m_recordActive);
     layout->addWidget(m_recordToggle);
     connect(m_recordToggle, &QPushButton::clicked, this, [this] {
-        if (hyprcapture::ui::shotResultEnabled()) { m_recordToggle->setChecked(false); return; }
+        if (plasmashot::ui::shotResultEnabled()) { m_recordToggle->setChecked(false); return; }
         if (m_recordActive) {
             m_recordToggle->setChecked(true);
             if (stopRecording()) {
@@ -2132,8 +2119,8 @@ void CaptureOverlay::buildToolbar() {
     cancel->setIcon(toolbarIcon("close"));
     cancel->setIconSize(QSize(kCancelIconSize, kCancelIconSize));
     cancel->setFixedSize(36, 32);
-    cancel->setToolTip(hyprcapture::ui::uiText("Cancel"));
-    cancel->setAccessibleName(hyprcapture::ui::uiText("Cancel"));
+    cancel->setToolTip(plasmashot::ui::uiText("Cancel"));
+    cancel->setAccessibleName(plasmashot::ui::uiText("Cancel"));
     layout->addWidget(cancel);
     connect(cancel, &QPushButton::clicked, this, &CaptureOverlay::cancelCapture);
 
@@ -2143,8 +2130,8 @@ void CaptureOverlay::buildToolbar() {
     m_confirmButton->setIcon(toolbarIcon("check"));
     m_confirmButton->setIconSize(QSize(kConfirmIconSize, kConfirmIconSize));
     m_confirmButton->setFixedSize(36, 32);
-    m_confirmButton->setToolTip(hyprcapture::ui::uiText("Capture"));
-    m_confirmButton->setAccessibleName(hyprcapture::ui::uiText("Capture"));
+    m_confirmButton->setToolTip(plasmashot::ui::uiText("Capture"));
+    m_confirmButton->setAccessibleName(plasmashot::ui::uiText("Capture"));
     layout->addWidget(m_confirmButton);
     connect(m_confirmButton, &QPushButton::clicked, this, &CaptureOverlay::confirmPendingCapture);
 
@@ -2215,22 +2202,23 @@ void CaptureOverlay::ensureRecordControls() {
     recordLayout->addWidget(m_recordFps);
 
     m_recordDuration = new InlineSelect(this, m_recordOptions);
+    m_recordDuration->setObjectName("recordDuration");
     m_recordDuration->setPrefix("Duration");
     m_recordDuration->addItems(animationDurationChoices());
-    m_recordDuration->setCurrentText(animationDurationChoice(m_defaults.recordMaxSeconds));
+    m_recordDuration->setCurrentText(animationDurationChoice(plasmashot::initialAnimationSeconds(m_defaults)));
     m_recordDuration->setOnChanged(onRecordOptionChanged);
     recordLayout->addWidget(m_recordDuration);
 
     m_recordBackend = new InlineSelect(this, m_recordOptions);
     m_recordBackend->setPrefix("Backend");
     m_recordBackend->addItems(QStringList{"auto", "compositor", "gsr-visible"});
-    m_recordBackend->setCurrentText(qString(hyprcapture::toString(m_defaults.recordWindowBackend)));
+    m_recordBackend->setCurrentText(qString(plasmashot::toString(m_defaults.recordWindowBackend)));
     m_recordBackend->setOnChanged(onRecordOptionChanged);
     recordLayout->addWidget(m_recordBackend);
 
     m_recordCursor = new PillToggle("pointer", "Cursor", m_recordOptions);
     m_recordCursor->setObjectName("recordCursor");
-    m_recordCursor->setToolTip(hyprcapture::ui::uiText("Show the mouse pointer in this recording"));
+    m_recordCursor->setToolTip(plasmashot::ui::uiText("Show the mouse pointer in this recording"));
     m_recordCursor->setChecked(m_defaults.includeCursor);
     recordLayout->addWidget(m_recordCursor);
 
@@ -2246,9 +2234,9 @@ void CaptureOverlay::ensureRecordControls() {
     m_soundMode->setPrefix("Sound");
     m_soundMode->addItems({"off", "system", "microphone", "mix"});
     m_soundMode->setLabels({{"off", "Off"}, {"system", "System"}, {"microphone", "Microphone"}, {"mix", "Mix"}});
-    m_soundMode->setCurrentText(qString(hyprcapture::toString(m_defaults.recordAudio)));
+    m_soundMode->setCurrentText(qString(plasmashot::toString(m_defaults.recordAudio)));
     m_soundMode->setOnChanged([this, onRecordOptionChanged] {
-        m_defaults.recordAudio = hyprcapture::parseRecordAudio(m_soundMode->currentText().toStdString());
+        m_defaults.recordAudio = plasmashot::parseRecordAudio(m_soundMode->currentText().toStdString());
         onRecordOptionChanged();
     });
     soundLayout->addWidget(m_soundMode);
@@ -2298,7 +2286,7 @@ void CaptureOverlay::ensureRecordControls() {
     m_echoCancellation->setCurrentText(QString::number(m_defaults.recordAudioEchoCancellation));
     m_echoCancellation->setOnChanged([this] {
         m_defaults.recordAudioEchoCancellation = m_echoCancellation->currentText().toInt();
-        hyprcapture::ui::saveAecPreferences(m_defaults); refreshAecStatus(); updateSoundMeter();
+        plasmashot::ui::saveAecPreferences(m_defaults); refreshAecStatus(); updateSoundMeter();
     });
     aecLayout->addWidget(m_echoCancellation);
     m_echoBackend = new InlineSelect(this,m_aecOptions);
@@ -2308,7 +2296,7 @@ void CaptureOverlay::ensureRecordControls() {
     m_echoBackend->setCurrentText(qString(m_defaults.recordAudioEchoBackend));
     m_echoBackend->setOnChanged([this] {
         m_defaults.recordAudioEchoBackend=m_echoBackend->currentText().toStdString();
-        hyprcapture::ui::saveAecPreferences(m_defaults);refreshAecStatus();updateSoundMeter();
+        plasmashot::ui::saveAecPreferences(m_defaults);refreshAecStatus();updateSoundMeter();
     });
     aecLayout->addWidget(m_echoBackend);
     m_aecTest = new QPushButton("Test now",m_aecOptions);m_aecTest->setObjectName("aecRetest");
@@ -2505,9 +2493,9 @@ void CaptureOverlay::updateConfirmButtonVisibility() {
         return;
 
     const bool targetValid = pendingConfirmActive() &&
-        (m_mode == hyprcapture::CaptureMode::Fullscreen ||
-         (m_mode == hyprcapture::CaptureMode::Region && regionSelectionValid(normalizedSelection())) ||
-         (m_mode == hyprcapture::CaptureMode::Window && selectedWindow()));
+        (m_mode == plasmashot::CaptureMode::Fullscreen ||
+         (m_mode == plasmashot::CaptureMode::Region && regionSelectionValid(normalizedSelection())) ||
+         (m_mode == plasmashot::CaptureMode::Window && selectedWindow()));
 
     if (!targetValid) {
         m_confirmButton->hide();
@@ -2521,7 +2509,7 @@ void CaptureOverlay::updateConfirmButtonVisibility() {
     m_confirmButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 }
 
-void CaptureOverlay::beginPendingConfirm(hyprcapture::CaptureMode mode) {
+void CaptureOverlay::beginPendingConfirm(plasmashot::CaptureMode mode) {
     if (!confirmBeforeCaptureEnabled()) {
         finishCapture();
         return;
@@ -2532,7 +2520,7 @@ void CaptureOverlay::beginPendingConfirm(hyprcapture::CaptureMode mode) {
     m_pendingConfirm = true;
     m_confirmDragMode = ConfirmDragMode::None;
     m_dragging = false;
-    if (mode != hyprcapture::CaptureMode::Window) {
+    if (mode != plasmashot::CaptureMode::Window) {
         m_selectedWindowIndex = -1;
         resetWindowCycle();
     }
@@ -2555,9 +2543,9 @@ void CaptureOverlay::confirmPendingCapture() {
     if (!pendingConfirmActive())
         return;
 
-    if (m_mode == hyprcapture::CaptureMode::Region && !regionSelectionValid(normalizedSelection()))
+    if (m_mode == plasmashot::CaptureMode::Region && !regionSelectionValid(normalizedSelection()))
         return;
-    if (m_mode == hyprcapture::CaptureMode::Window && !selectedWindow())
+    if (m_mode == plasmashot::CaptureMode::Window && !selectedWindow())
         return;
 
     m_pendingConfirm = false;
@@ -2616,7 +2604,7 @@ Qt::CursorShape CaptureOverlay::cursorForConfirmDragMode(ConfirmDragMode mode) c
 }
 
 void CaptureOverlay::updateConfirmCursor(const QPoint& point) {
-    if (!pendingConfirmActive() || m_mode != hyprcapture::CaptureMode::Region) {
+    if (!pendingConfirmActive() || m_mode != plasmashot::CaptureMode::Region) {
         setCursor(Qt::CrossCursor);
         return;
     }
@@ -2678,7 +2666,7 @@ QRect CaptureOverlay::regionSelectionForDrag(const QPoint& point) const {
     return QRect(QPoint(left, top), QPoint(right, bottom)).normalized().intersected(bounds);
 }
 
-void CaptureOverlay::setMode(hyprcapture::CaptureMode mode) {
+void CaptureOverlay::setMode(plasmashot::CaptureMode mode) {
     hideOptionPopups();
     if (m_editing)
         leaveInPlaceEdit();
@@ -2696,31 +2684,31 @@ void CaptureOverlay::setMode(hyprcapture::CaptureMode mode) {
 void CaptureOverlay::updateToolbarControlsForMode() {
     if (m_dynamicRangeControl) m_dynamicRangeControl->setVisible(m_defaults.showHdrControl && m_hasHdrScreen && !m_record && !m_recordActive);
     if (m_hdrButton) {
-        m_hdrButton->setEnabled((!m_scrollResult || !m_scrollHdrOriginal.isNull()) && m_hasHdrScreen && hyprcapture::ui::hdrHeicAvailable());
+        m_hdrButton->setEnabled((!m_scrollResult || !m_scrollHdrOriginal.isNull()) && m_hasHdrScreen && plasmashot::ui::hdrHeicAvailable());
         m_hdrButton->setToolTip(m_scrollResult && m_scrollHdrOriginal.isNull() ? tr("HDR frames are unavailable for this scrolling screenshot") : QString{});
     }
     if (auto* cancel = m_toolbar->findChild<QPushButton*>("captureCancel"))
         cancel->setVisible(!m_editing);
     for (auto* button : m_toolbar->findChildren<QPushButton*>("captureModeButton")) {
-        const auto mode = hyprcapture::parseCaptureMode(button->property("captureMode").toString().toStdString());
-        const bool visible = !m_scrollResult && (m_editing || !m_defaults.fushionMode || mode == hyprcapture::CaptureMode::Fullscreen);
+        const auto mode = plasmashot::parseCaptureMode(button->property("captureMode").toString().toStdString());
+        const bool visible = !m_scrollResult && (m_editing || !m_defaults.fushionMode || mode == plasmashot::CaptureMode::Fullscreen);
         button->setVisible(visible);
         button->setFixedSize(visible ? QSize(36, 32) : QSize(0, 0));
         button->setChecked(mode == m_mode);
     }
     if (m_fullscreenScope) {
-        const bool visible = !m_scrollResult && hasMultipleMonitors() && (m_defaults.fushionMode || m_mode == hyprcapture::CaptureMode::Fullscreen);
+        const bool visible = !m_scrollResult && hasMultipleMonitors() && (m_defaults.fushionMode || m_mode == plasmashot::CaptureMode::Fullscreen);
         m_fullscreenScope->setControlVisible(visible);
     }
 
     if (m_windowBackground) {
         const bool visible = m_scrollResult ? !m_scrollOriginal.isNull() :
-            (m_defaults.fushionMode || m_mode == hyprcapture::CaptureMode::Window);
+            (m_defaults.fushionMode || m_mode == plasmashot::CaptureMode::Window);
         m_windowBackground->setControlVisible(visible);
     }
 
     if (m_recordToggle) {
-        const bool visible = !m_scrollResult && !hyprcapture::ui::shotResultEnabled();
+        const bool visible = !m_scrollResult && !plasmashot::ui::shotResultEnabled();
         m_recordToggle->setVisible(visible);
         m_recordToggle->setFixedSize(visible ? QSize(36, 32) : QSize(0, 0));
     }
@@ -2737,30 +2725,30 @@ bool CaptureOverlay::hasMultipleMonitors() const {
     return monitorCount() > 1;
 }
 
-hyprcapture::FullscreenScope CaptureOverlay::currentFullscreenScope() const {
+plasmashot::FullscreenScope CaptureOverlay::currentFullscreenScope() const {
     if (!m_fullscreenScope || !hasMultipleMonitors())
-        return hyprcapture::FullscreenScope::All;
-    return hyprcapture::parseFullscreenScope(m_fullscreenScope->currentText().toStdString(), m_defaults.fullscreenScope);
+        return plasmashot::FullscreenScope::All;
+    return plasmashot::parseFullscreenScope(m_fullscreenScope->currentText().toStdString(), m_defaults.fullscreenScope);
 }
 
-hyprcapture::WindowBackground CaptureOverlay::currentWindowBackground() const {
+plasmashot::WindowBackground CaptureOverlay::currentWindowBackground() const {
     if (!m_windowBackground)
         return m_defaults.windowBackground;
-    return hyprcapture::parseWindowBackground(m_windowBackground->currentText().toStdString(), m_defaults.windowBackground);
+    return plasmashot::parseWindowBackground(m_windowBackground->currentText().toStdString(), m_defaults.windowBackground);
 }
 
-hyprcapture::WindowBackground CaptureOverlay::currentRecordBackground() const {
-    if (m_mode != hyprcapture::CaptureMode::Window)
-        return hyprcapture::WindowBackground::FollowSystem;
+plasmashot::WindowBackground CaptureOverlay::currentRecordBackground() const {
+    if (m_mode != plasmashot::CaptureMode::Window)
+        return plasmashot::WindowBackground::FollowSystem;
     return currentWindowBackground();
 }
 
 bool CaptureOverlay::currentRecordTransparencyRequired() const {
-    return m_mode == hyprcapture::CaptureMode::Window && transparencyRequired(currentWindowBackground());
+    return m_mode == plasmashot::CaptureMode::Window && transparencyRequired(currentWindowBackground());
 }
 
 bool CaptureOverlay::currentRecordAlphaRequested() const {
-    return m_mode == hyprcapture::CaptureMode::Window && alphaRecordingRequested(m_defaults, currentWindowBackground());
+    return m_mode == plasmashot::CaptureMode::Window && alphaRecordingRequested(m_defaults, currentWindowBackground());
 }
 
 QString CaptureOverlay::currentRecordFormat() const {
@@ -2785,7 +2773,8 @@ int CaptureOverlay::currentRecordFps() const {
 
 int CaptureOverlay::currentRecordMaxSeconds() const {
     if (isImageAnimationRecordFormat(currentRecordFormat()))
-        return animationDurationSeconds(m_recordDuration ? m_recordDuration->currentText() : animationDurationChoice(m_defaults.recordMaxSeconds));
+        return animationDurationSeconds(m_recordDuration ? m_recordDuration->currentText()
+                                                         : animationDurationChoice(plasmashot::initialAnimationSeconds(m_defaults)));
     return std::clamp<std::int64_t>(m_defaults.recordMaxSeconds, 0, 24 * 60 * 60);
 }
 
@@ -2793,17 +2782,17 @@ int CaptureOverlay::currentRecordCountdownSeconds() const {
     return std::clamp<std::int64_t>(m_defaults.recordCountdownSeconds, 0, kMaxRecordCountdownSeconds);
 }
 
-hyprcapture::RecordWindowBackend CaptureOverlay::currentRecordBackend() const {
+plasmashot::RecordWindowBackend CaptureOverlay::currentRecordBackend() const {
     if (!m_recordBackend)
         return m_defaults.recordWindowBackend;
-    return hyprcapture::parseRecordWindowBackend(m_recordBackend->currentText().toStdString(), m_defaults.recordWindowBackend);
+    return plasmashot::parseRecordWindowBackend(m_recordBackend->currentText().toStdString(), m_defaults.recordWindowBackend);
 }
 
 void CaptureOverlay::applyRecordDefaultsForCurrentBackground() {
     ensureRecordControls();
     const auto background = currentRecordBackground();
 
-    if (background != hyprcapture::WindowBackground::Transparent) {
+    if (background != plasmashot::WindowBackground::Transparent) {
         if (m_recordFormatAuto && m_recordFormat)
             m_recordFormat->setCurrentText(defaultRecordFormatForBackground(m_defaults, background));
         if (m_recordCodecAuto && m_recordCodec)
@@ -2841,7 +2830,7 @@ QString CaptureOverlay::recordOptionsConflict() const {
     if (imageAnimation)
         return {};
 
-    if (alphaRequested && currentRecordBackend() == hyprcapture::RecordWindowBackend::GsrVisible)
+    if (alphaRequested && currentRecordBackend() == plasmashot::RecordWindowBackend::GsrVisible)
         return QStringLiteral("selected backend does not support transparency");
     if (alphaRequested && format == "mp4")
         return QStringLiteral("mp4 does not support transparency");
@@ -3008,19 +2997,19 @@ void CaptureOverlay::refreshAecStatus(bool retest) {
         const auto statusPolicy = retest && m_defaults.recordAudioEchoCancellation == 0 ? -1 : m_defaults.recordAudioEchoCancellation;
         QStringList statusArgs{"--status",QString::number(statusPolicy)};
         if(qString(m_defaults.recordAudioEchoBackend)=="npu")statusArgs<<"--npu";
-        status->start(hyprcapture::audio::aec::workerPath(),statusArgs);
+        status->start(plasmashot::audio::aec::workerPath(),statusArgs);
     };
     connect(process,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,[finish](int,QProcess::ExitStatus){finish();});
     connect(process,&QProcess::errorOccurred,this,[finish](QProcess::ProcessError e){if(e==QProcess::FailedToStart)finish();});
     QTimer::singleShot(180000,process,[process]{if(process->state()!=QProcess::NotRunning){process->setProperty("aecTimedOut",true);process->kill();}});
-    process->start(hyprcapture::audio::aec::workerPath(),args);
+    process->start(plasmashot::audio::aec::workerPath(),args);
 }
 
 void CaptureOverlay::updateSoundMeter() {
     const bool wanted = !m_aecChecking && isVisible() && m_overlayActive && m_soundMixer && m_soundMixer->isVisible();
     const auto* target = selectedWindow();
     if (!target) target = hoveredWindow();
-    const auto source = hyprcapture::audio::resolveOutput(m_defaults.recordAudioOutput, m_mode, target ? target->address.toStdString() : "");
+    const auto source = plasmashot::audio::resolveOutput(m_defaults.recordAudioOutput, m_mode, target ? target->address.toStdString() : "");
     if (m_soundOutput) {
         const bool windowSource = source.starts_with("window:");
         QString hint;
@@ -3054,7 +3043,7 @@ void CaptureOverlay::updateSoundMeter() {
             if (object.contains("aec") && m_aecStatus) {
                 const auto state = object["aec"].toString();
                 auto text = state == "unavailable" ? "AEC unavailable · raw mic" : object["description"].toString(
-                    hyprcapture::audio::aec::description(object,int(m_defaults.recordAudioEchoCancellation)));
+                    plasmashot::audio::aec::description(object,int(m_defaults.recordAudioEchoCancellation)));
                 if (state == "unavailable") m_aecTestResult.clear();
                 if (!m_aecTestResult.isEmpty()) text = m_aecTestResult;
                 m_aecStatus->setText(m_aecStatus->fontMetrics().elidedText(text, Qt::ElideRight, 270)); m_aecStatus->setToolTip(text);
@@ -3116,7 +3105,7 @@ void CaptureOverlay::updateRecordOptionsVisibility() {
     m_soundMode->setEnabled(!imageAnimation);
     m_soundMode->setToolTip(imageAnimation ? "Animation formats do not support sound" : "Recording sound");
     if (imageAnimation) m_soundMode->setCurrentText("Not supported");
-    else m_soundMode->setCurrentText(qString(hyprcapture::toString(m_defaults.recordAudio)));
+    else m_soundMode->setCurrentText(qString(plasmashot::toString(m_defaults.recordAudio)));
 
 
     m_recordOptions->setVisible(visible);
@@ -3132,11 +3121,11 @@ void CaptureOverlay::updateRecordOptionsVisibility() {
     updateRecordWarning();
 }
 
-hyprcapture::DecorationPolicy CaptureOverlay::currentWindowBorder() const {
+plasmashot::DecorationPolicy CaptureOverlay::currentWindowBorder() const {
     return m_defaults.windowBorder;
 }
 
-hyprcapture::DecorationPolicy CaptureOverlay::currentWindowShadow() const {
+plasmashot::DecorationPolicy CaptureOverlay::currentWindowShadow() const {
     return m_defaults.windowShadow;
 }
 
@@ -3169,7 +3158,7 @@ void CaptureOverlay::queuePqBackdrop(const QRect& geometry) {
         [overlay, image = artifact->hdrImage, geometry, reference = artifact->referenceNits] {
             ScopedUiTiming timing(QStringLiteral("overlay.hdr_backdrop_convert"));
             float peak = 0;
-            const QImage pq = hyprcapture::ui::hdrToPq10(image, &peak, reference);
+            const QImage pq = plasmashot::ui::hdrToPq10(image, &peak, reference);
             QMetaObject::invokeMethod(QCoreApplication::instance(), [overlay, pq, geometry, peak, reference] {
                 if (!overlay || pq.isNull() || !overlay->windowHandle()) return;
                 auto* self = overlay.data();
@@ -3177,7 +3166,7 @@ void CaptureOverlay::queuePqBackdrop(const QRect& geometry) {
                 if (slot == self->m_hdrBackdrops.end()) return;
                 ScopedUiTiming timing(QStringLiteral("overlay.hdr_backdrop_upload"));
                 // PQ must obey the same atomic parent/child commit rule as FP16.
-                auto surface = std::make_unique<hyprcapture::ui::HdrBackdrop>(self->windowHandle(), false, true);
+                auto surface = std::make_unique<plasmashot::ui::HdrBackdrop>(self->windowHandle(), false, true);
                 surface->setVisible(false);
                 surface->setReadyCallback([overlay](bool) {
                     if (!overlay) return;
@@ -3185,7 +3174,7 @@ void CaptureOverlay::queuePqBackdrop(const QRect& geometry) {
                     overlay->update();
                 });
                 if (!surface->setPqImage(pq, self->globalToLocalRect(geometry), peak, reference))
-                    qWarning("HyprCapture: native HDR preview unavailable; using SDR preview");
+                    qWarning("PlasmaShot: native HDR preview unavailable; using SDR preview");
                 slot->surface = std::move(surface);
                 self->update();
             }, Qt::QueuedConnection);
@@ -3206,7 +3195,7 @@ void CaptureOverlay::prepareHdrBackdrops() {
         if (frame) {
             slot->fp16Submitted = true;
             QPointer<CaptureOverlay> overlay(this);
-            auto surface = std::make_unique<hyprcapture::ui::HdrBackdrop>(windowHandle(), false, true);
+            auto surface = std::make_unique<plasmashot::ui::HdrBackdrop>(windowHandle(), false, true);
             surface->setVisible(false);
             surface->setReadyCallback([overlay, geometry = artifact.logicalGeometry](bool ready) {
                 if (!overlay) return;
@@ -3216,7 +3205,7 @@ void CaptureOverlay::prepareHdrBackdrops() {
             if (!surface->setPreparedImage(frame, globalToLocalRect(artifact.logicalGeometry)))
                 queuePqBackdrop(artifact.logicalGeometry);
             slot->surface = std::move(surface);
-        } else if (!artifact.hdrUpload || artifact.hdrUpload->state() == hyprcapture::ui::HdrUpload::State::Failed ||
+        } else if (!artifact.hdrUpload || artifact.hdrUpload->state() == plasmashot::ui::HdrUpload::State::Failed ||
                    (m_hdrStartupDeadline != std::chrono::steady_clock::time_point{} &&
                     std::chrono::steady_clock::now() >= m_hdrStartupDeadline)) {
             // A stalled GPU cannot leave a polling timer running forever. PQ
@@ -3228,13 +3217,13 @@ void CaptureOverlay::prepareHdrBackdrops() {
 bool CaptureOverlay::canKeepHdrDesktopInEditor() const {
     if (!m_editor || m_scrollResult || m_scrolling || !m_editImageRect.isValid() ||
         m_editor->canvasGeometry() != m_editImageRect) return false;
-    if (m_mode == hyprcapture::CaptureMode::Window) {
+    if (m_mode == plasmashot::CaptureMode::Window) {
         const auto* window = selectedWindow();
-        if (!window || window->stagePreview || currentWindowBackground() != hyprcapture::WindowBackground::Real) return false;
+        if (!window || window->stagePreview || currentWindowBackground() != plasmashot::WindowBackground::Real) return false;
         for (const auto& other : m_windowArtifacts)
             if (&other != window && !other.stagePreview && other.zIndex <= window->zIndex &&
                 other.fullGeometry.intersects(window->fullGeometry)) return false;
-    } else if (m_mode != hyprcapture::CaptureMode::Region && m_mode != hyprcapture::CaptureMode::Fullscreen) return false;
+    } else if (m_mode != plasmashot::CaptureMode::Region && m_mode != plasmashot::CaptureMode::Fullscreen) return false;
     if (m_hdrBaseFailed) return false;
     // The frozen desktop is a temporary display while the isolated HDR base is
     // composed. Never substitute this preview for the HDR export pixels.
@@ -3320,7 +3309,7 @@ void CaptureOverlay::updateHdrEditBackdrop() {
             }
             auto& surface = baseOnly ? self->m_hdrEditBackdrop : self->m_hdrEditCompositeBackdrop;
             if (!surface) {
-                surface = std::make_unique<hyprcapture::ui::HdrBackdrop>(self->windowHandle(), false, true);
+                surface = std::make_unique<plasmashot::ui::HdrBackdrop>(self->windowHandle(), false, true);
                 surface->setReadyCallback([overlay](bool) {
                     if (overlay) { overlay->updateHdrEditPresentation(); overlay->update(); }
                 });
@@ -3364,7 +3353,7 @@ void CaptureOverlay::paintDesktop(QPainter& painter, const QRect& target) const 
                 continue;
 
             const QRect destination = globalToLocalRect(artifact.logicalGeometry);
-            hyprcapture::ui::paintClippedImage(painter, target, destination, artifact.image);
+            plasmashot::ui::paintClippedImage(painter, target, destination, artifact.image);
         }
         painter.restore();
         return;
@@ -3377,7 +3366,7 @@ void CaptureOverlay::paintDesktop(QPainter& painter, const QRect& target) const 
 
     const QRect destination = globalToLocalRect(m_desktopGeometry);
     if (destination.isValid())
-        hyprcapture::ui::paintClippedImage(painter, target, destination, m_desktopImage);
+        plasmashot::ui::paintClippedImage(painter, target, destination, m_desktopImage);
     else
         painter.fillRect(target, QColor(30, 34, 38));
 }
@@ -3393,16 +3382,16 @@ void CaptureOverlay::paintCursorSnapshot(QPainter& painter, const QRect& outputR
 
         const QRect logicalPart = globalRect.intersected(artifact.logicalGeometry);
         const QRect source =
-            hyprcapture::ui::mapLogicalRectToPixels(logicalPart, artifact.logicalGeometry, artifact.cursorImage.rect());
-        const QRect target = hyprcapture::ui::mapLogicalRectToPixels(logicalPart, globalRect, outputRect);
+            plasmashot::ui::mapLogicalRectToPixels(logicalPart, artifact.logicalGeometry, artifact.cursorImage.rect());
+        const QRect target = plasmashot::ui::mapLogicalRectToPixels(logicalPart, globalRect, outputRect);
         if (!source.isValid() || !target.isValid())
             continue;
-        hyprcapture::ui::paintImageLayer(painter, target, hdr ? (artifact.hdrCursorImage.isNull() ? hyprcapture::ui::sdrToHdr(artifact.cursorImage) : artifact.hdrCursorImage) : artifact.cursorImage, source);
+        plasmashot::ui::paintImageLayer(painter, target, hdr ? (artifact.hdrCursorImage.isNull() ? plasmashot::ui::sdrToHdr(artifact.cursorImage) : artifact.hdrCursorImage) : artifact.cursorImage, source);
     }
 }
 
 bool CaptureOverlay::eventFilter(QObject* watched, QEvent* event) {
-    if (hyprcapture::ui::shotResultEnabled() && event->type() == QEvent::MouseButtonPress &&
+    if (plasmashot::ui::shotResultEnabled() && event->type() == QEvent::MouseButtonPress &&
         static_cast<QMouseEvent*>(event)->button() == Qt::RightButton) {
         cancelCapture();
         return true;
@@ -3417,12 +3406,12 @@ bool CaptureOverlay::eventFilter(QObject* watched, QEvent* event) {
 
 void CaptureOverlay::paintEvent(QPaintEvent*) {
     std::optional<ScopedUiTiming> paintTiming;
-    if (std::exchange(m_firstPaintPending, false) && hyprcapture::ui::timingEnabled())
+    if (std::exchange(m_firstPaintPending, false) && plasmashot::ui::timingEnabled())
         paintTiming.emplace(QStringLiteral("overlay.first_paint.%1.%2").arg(x()).arg(y()));
     prepareHdrBackdrops();
     const bool startupBlocked = hdrStartupBlocked();
     std::optional<ScopedUiTiming> visiblePaintTiming;
-    if (!startupBlocked && m_overlayActive && m_overlayOpacity > 0.0 && std::exchange(m_firstVisiblePaintPending, false) && hyprcapture::ui::timingEnabled())
+    if (!startupBlocked && m_overlayActive && m_overlayOpacity > 0.0 && std::exchange(m_firstVisiblePaintPending, false) && plasmashot::ui::timingEnabled())
         visiblePaintTiming.emplace(QStringLiteral("overlay.first_visible_paint.%1.%2").arg(x()).arg(y()));
     for(auto& b:m_hdrBackdrops) if (b.surface) b.surface->setVisible(!startupBlocked && m_overlayActive && !m_scrolling);
     updateHdrEditBackdrop();
@@ -3451,7 +3440,7 @@ void CaptureOverlay::paintEvent(QPaintEvent*) {
     const auto windowHighlight = [this](const WindowArtifact& window, bool outline = false) {
         const bool overview = hasOverviewSelectionGeometry(window);
         const QRect geometry = overview || outline ?
-            hyprcapture::ui::selectionOutlineGeometry(window.selectionGeometry.isValid() ? window.selectionGeometry : windowFrameGeometry(window),
+            plasmashot::ui::selectionOutlineGeometry(window.selectionGeometry.isValid() ? window.selectionGeometry : windowFrameGeometry(window),
                                                       window.selectionClipGeometry, m_overlayLogicalGeometry) : windowFrameGeometry(window);
         return WindowHighlight{globalToLocalRect(geometry), windowFrameRadius(window, true),
                                overview ? globalToLocalRect(window.selectionClipGeometry) : QRect{}};
@@ -3461,7 +3450,7 @@ void CaptureOverlay::paintEvent(QPaintEvent*) {
     dim.addRect(rect());
     QPainterPath undimmed;
     std::vector<QRect> fullscreenPreview;
-    if (m_mode == hyprcapture::CaptureMode::Fullscreen) {
+    if (m_mode == plasmashot::CaptureMode::Fullscreen) {
         if (perMonitorScreenshot() && m_defaults.save) {
             for (const auto& artifact : m_monitorArtifacts)
                 fullscreenPreview.push_back(globalToLocalRect(artifact.logicalGeometry));
@@ -3475,10 +3464,10 @@ void CaptureOverlay::paintEvent(QPaintEvent*) {
     // The mask follows the selection, independently of asynchronous HDR upload.
     if (m_editing && m_editor) {
         undimmed.addRect(m_editor->canvasGeometry());
-        if (m_mode == hyprcapture::CaptureMode::Window && !m_scrollResult) {
+        if (m_mode == plasmashot::CaptureMode::Window && !m_scrollResult) {
             if (const auto* window = selectedWindow()) {
-                const bool crop = (currentWindowBorder() == hyprcapture::DecorationPolicy::Remove ||
-                                   currentWindowShadow() == hyprcapture::DecorationPolicy::Remove) &&
+                const bool crop = (currentWindowBorder() == plasmashot::DecorationPolicy::Remove ||
+                                   currentWindowShadow() == plasmashot::DecorationPolicy::Remove) &&
                                   window->fullGeometry.contains(window->visibleGeometry);
                 const QRect source = crop ? window->visibleGeometry : window->fullGeometry;
                 if (source.isValid()) {
@@ -3495,13 +3484,13 @@ void CaptureOverlay::paintEvent(QPaintEvent*) {
             }
         }
     }
-    else if (m_mode == hyprcapture::CaptureMode::Fullscreen) {
+    else if (m_mode == plasmashot::CaptureMode::Fullscreen) {
         undimmed.setFillRule(Qt::WindingFill);
         for (const auto& preview : fullscreenPreview) undimmed.addRect(preview);
     }
-    else if ((m_mode==hyprcapture::CaptureMode::Region || m_defaults.fushionMode) && normalizedSelection().width()>4 && normalizedSelection().height()>4)
+    else if ((m_mode==plasmashot::CaptureMode::Region || m_defaults.fushionMode) && normalizedSelection().width()>4 && normalizedSelection().height()>4)
         undimmed.addRect(normalizedSelection().intersected(regionCaptureBounds()));
-    else if (m_mode==hyprcapture::CaptureMode::Window || m_defaults.fushionMode) {
+    else if (m_mode==plasmashot::CaptureMode::Window || m_defaults.fushionMode) {
         if (const auto* window=hoveredWindow()) {
             const auto highlight = windowHighlight(*window);
             if (highlight.target.isValid()) {
@@ -3524,7 +3513,7 @@ void CaptureOverlay::paintEvent(QPaintEvent*) {
     if (m_editing)
         return;
 
-    const bool fusionGesture = m_defaults.fushionMode && m_mode != hyprcapture::CaptureMode::Fullscreen;
+    const bool fusionGesture = m_defaults.fushionMode && m_mode != plasmashot::CaptureMode::Fullscreen;
     const bool fusionTargetPreview = fusionGesture && !pendingConfirmActive();
     const QRect sel = normalizedSelection().intersected(regionCaptureBounds());
     const bool selectionLargeEnough = sel.width() > 4 && sel.height() > 4;
@@ -3542,13 +3531,13 @@ void CaptureOverlay::paintEvent(QPaintEvent*) {
         painter.setPen(QPen(QColor(255, 255, 255, 230), penWidth));
         painter.setBrush(Qt::NoBrush);
         const QRectF frame = QRectF(cap).adjusted(inset, inset, -inset, -inset);
-        painter.drawPath(hyprcapture::ui::screenPreviewPath(frame, radii));
+        painter.drawPath(plasmashot::ui::screenPreviewPath(frame, radii));
     };
-    if ((m_mode == hyprcapture::CaptureMode::Region || fusionGesture) && selectionVisible) {
+    if ((m_mode == plasmashot::CaptureMode::Region || fusionGesture) && selectionVisible) {
         paintDesktop(painter, sel);
         painter.setPen(QPen(QColor(255, 255, 255, 230), 2));
         painter.drawRect(sel.adjusted(0, 0, -1, -1));
-        if (pendingConfirmActive() && m_mode == hyprcapture::CaptureMode::Region && regionSelectionValid(sel)) {
+        if (pendingConfirmActive() && m_mode == plasmashot::CaptureMode::Region && regionSelectionValid(sel)) {
             painter.setPen(QPen(QColor(30, 34, 38, 220), 1));
             painter.setBrush(QColor(255, 255, 255, 235));
             const int half = kSelectionHandlePaintSize / 2;
@@ -3557,7 +3546,7 @@ void CaptureOverlay::paintEvent(QPaintEvent*) {
             for (const QPoint& point : points)
                 painter.drawRect(QRect(point - QPoint(half, half), QSize(kSelectionHandlePaintSize, kSelectionHandlePaintSize)));
         }
-    } else if (pendingConfirmActive() && m_mode == hyprcapture::CaptureMode::Fullscreen) {
+    } else if (pendingConfirmActive() && m_mode == plasmashot::CaptureMode::Fullscreen) {
         for (const auto& cap : fullscreenPreview) {
             if (!cap.isValid()) continue;
             paintDesktop(painter, cap);
@@ -3567,7 +3556,7 @@ void CaptureOverlay::paintEvent(QPaintEvent*) {
         const QPoint localCursor = globalToLocalRect(QRect(cursorLogicalPosition(), QSize(1, 1))).topLeft();
         const QRect  cap = localScreenRectAt(localCursor);
         drawFullscreenPreview(cap);
-    } else if (m_mode == hyprcapture::CaptureMode::Window || fusionGesture) {
+    } else if (m_mode == plasmashot::CaptureMode::Window || fusionGesture) {
         const auto* window = hoveredWindow();
         const auto* selected = selectedWindow();
         if (window) {
@@ -3601,27 +3590,12 @@ void CaptureOverlay::paintEvent(QPaintEvent*) {
     if (selectionGuidesVisible()) {
         const QPoint point = *m_guidePoint;
         const QRect  screen = localScreenRectAt(point).intersected(rect());
-        if (screen.contains(point)) {
-            // A dark halo under a light hairline keeps the guides visible on any content.
-            const qreal x = point.x() + 0.5;
-            const qreal y = point.y() + 0.5;
-            const QLineF horizontal(screen.left(), y, screen.right() + 1, y);
-            const QLineF vertical(x, screen.top(), x, screen.bottom() + 1);
-            painter.save();
-            painter.setRenderHint(QPainter::Antialiasing, false);
-            painter.setPen(QPen(QColor(0, 0, 0, 110), 3));
-            painter.drawLine(horizontal);
-            painter.drawLine(vertical);
-            painter.setPen(QPen(QColor(255, 255, 255, 220), 1));
-            painter.drawLine(horizontal);
-            painter.drawLine(vertical);
-            painter.restore();
-        }
+        plasmashot::ui::paintSelectionGuides(painter, screen, point);
     }
 }
 
 void CaptureOverlay::mousePressEvent(QMouseEvent* event) {
-    if (hyprcapture::ui::shotResultEnabled() && event->button() == Qt::RightButton && !m_finishing) {
+    if (plasmashot::ui::shotResultEnabled() && event->button() == Qt::RightButton && !m_finishing) {
         cancelCapture();
         return;
     }
@@ -3637,7 +3611,7 @@ void CaptureOverlay::mousePressEvent(QMouseEvent* event) {
         return;
 
     if (pendingConfirmActive()) {
-        if (m_mode == hyprcapture::CaptureMode::Region) {
+        if (m_mode == plasmashot::CaptureMode::Region) {
             m_confirmDragMode = confirmRegionDragModeAt(event->pos());
             setCursor(cursorForConfirmDragMode(m_confirmDragMode));
             m_confirmDragStart = clampedToRect(event->pos(), regionCaptureBounds());
@@ -3652,7 +3626,7 @@ void CaptureOverlay::mousePressEvent(QMouseEvent* event) {
             return;
         }
 
-        if (m_mode == hyprcapture::CaptureMode::Window) {
+        if (m_mode == plasmashot::CaptureMode::Window) {
             m_confirmDragMode = ConfirmDragMode::NewSelection;
             m_confirmDragStart = clampedToRect(event->pos(), regionCaptureBounds());
             m_confirmDragStartSelection = QRect{};
@@ -3668,10 +3642,10 @@ void CaptureOverlay::mousePressEvent(QMouseEvent* event) {
         return;
     }
 
-    if (m_defaults.fushionMode && m_mode != hyprcapture::CaptureMode::Fullscreen) {
+    if (m_defaults.fushionMode && m_mode != plasmashot::CaptureMode::Fullscreen) {
         if (m_record)
             m_recordError.clear();
-        m_mode = hyprcapture::CaptureMode::Region;
+        m_mode = plasmashot::CaptureMode::Region;
         m_dragging = true;
         m_dragStart = event->pos();
         m_dragEnd = clampedToRect(event->pos(), regionCaptureBounds());
@@ -3680,15 +3654,15 @@ void CaptureOverlay::mousePressEvent(QMouseEvent* event) {
         return;
     }
 
-    if (m_mode == hyprcapture::CaptureMode::Fullscreen) {
+    if (m_mode == plasmashot::CaptureMode::Fullscreen) {
         if (confirmBeforeCaptureEnabled())
-            beginPendingConfirm(hyprcapture::CaptureMode::Fullscreen);
+            beginPendingConfirm(plasmashot::CaptureMode::Fullscreen);
         else
             finishCapture();
         return;
     }
 
-    if (m_mode == hyprcapture::CaptureMode::Window)
+    if (m_mode == plasmashot::CaptureMode::Window)
         return;
 
     m_dragging = true;
@@ -3706,7 +3680,7 @@ void CaptureOverlay::mouseMoveEvent(QMouseEvent* event) {
         return;
     rememberCursorLocalPosition(event->position());
     if (pendingConfirmActive()) {
-        if (m_mode == hyprcapture::CaptureMode::Region) {
+        if (m_mode == plasmashot::CaptureMode::Region) {
             updateConfirmCursor(event->pos());
             if (m_dragging)
                 setSelectionRect(regionSelectionForDrag(event->pos()));
@@ -3714,11 +3688,11 @@ void CaptureOverlay::mouseMoveEvent(QMouseEvent* event) {
             updateSelectionPaint();
             return;
         }
-        if (m_mode == hyprcapture::CaptureMode::Window) {
+        if (m_mode == plasmashot::CaptureMode::Window) {
             if (m_dragging) {
                 m_dragEnd = clampedToRect(event->pos(), regionCaptureBounds());
                 if (regionSelectionValid(normalizedSelection())) {
-                    m_mode = hyprcapture::CaptureMode::Region;
+                    m_mode = plasmashot::CaptureMode::Region;
                     m_selectedWindowIndex = -1;
                     resetWindowCycle();
                     updateToolbarControlsForMode();
@@ -3727,12 +3701,12 @@ void CaptureOverlay::mouseMoveEvent(QMouseEvent* event) {
             }
             updateStatus();
             // Leaving Window mode drops every candidate outline.
-            m_mode == hyprcapture::CaptureMode::Window ? updateSelectionPaint() : update();
+            m_mode == plasmashot::CaptureMode::Window ? updateSelectionPaint() : update();
             return;
         }
     }
 
-    if (m_defaults.fushionMode && m_mode != hyprcapture::CaptureMode::Fullscreen) {
+    if (m_defaults.fushionMode && m_mode != plasmashot::CaptureMode::Fullscreen) {
         if (m_dragging)
             m_dragEnd = clampedToRect(event->pos(), regionCaptureBounds());
         updateStatus();
@@ -3740,7 +3714,7 @@ void CaptureOverlay::mouseMoveEvent(QMouseEvent* event) {
         return;
     }
 
-    if (m_mode == hyprcapture::CaptureMode::Window) {
+    if (m_mode == plasmashot::CaptureMode::Window) {
         updateStatus();
         updateSelectionPaint();
         return;
@@ -3764,7 +3738,7 @@ void CaptureOverlay::mouseReleaseEvent(QMouseEvent* event) {
         return;
 
     if (pendingConfirmActive()) {
-        if (m_mode == hyprcapture::CaptureMode::Region && m_dragging) {
+        if (m_mode == plasmashot::CaptureMode::Region && m_dragging) {
             m_dragging = false;
             setSelectionRect(regionSelectionForDrag(event->pos()));
             m_confirmDragMode = ConfirmDragMode::None;
@@ -3776,12 +3750,12 @@ void CaptureOverlay::mouseReleaseEvent(QMouseEvent* event) {
             return;
         }
 
-        if (m_mode == hyprcapture::CaptureMode::Window) {
+        if (m_mode == plasmashot::CaptureMode::Window) {
             if (m_dragging) {
                 m_dragging = false;
                 m_dragEnd = clampedToRect(event->pos(), regionCaptureBounds());
                 if (regionSelectionValid(normalizedSelection())) {
-                    m_mode = hyprcapture::CaptureMode::Region;
+                    m_mode = plasmashot::CaptureMode::Region;
                     m_confirmDragMode = ConfirmDragMode::None;
                     m_selectedWindowIndex = -1;
                     resetWindowCycle();
@@ -3811,7 +3785,7 @@ void CaptureOverlay::mouseReleaseEvent(QMouseEvent* event) {
         return;
     }
 
-    if (m_defaults.fushionMode && m_mode != hyprcapture::CaptureMode::Fullscreen) {
+    if (m_defaults.fushionMode && m_mode != plasmashot::CaptureMode::Fullscreen) {
         if (!m_dragging)
             return;
 
@@ -3819,10 +3793,10 @@ void CaptureOverlay::mouseReleaseEvent(QMouseEvent* event) {
         m_dragEnd = clampedToRect(event->pos(), regionCaptureBounds());
         const QRect selection = normalizedSelection().intersected(regionCaptureBounds());
         if (selection.width() > 4 && selection.height() > 4) {
-            m_mode = hyprcapture::CaptureMode::Region;
+            m_mode = plasmashot::CaptureMode::Region;
             resetWindowCycle(true);
             if (confirmBeforeCaptureEnabled())
-                beginPendingConfirm(hyprcapture::CaptureMode::Region);
+                beginPendingConfirm(plasmashot::CaptureMode::Region);
             else
                 finishCapture();
             return;
@@ -3830,22 +3804,22 @@ void CaptureOverlay::mouseReleaseEvent(QMouseEvent* event) {
 
         const int windowIndex = hoveredWindowIndex();
         if (windowIndex >= 0) {
-            m_mode = hyprcapture::CaptureMode::Window;
+            m_mode = plasmashot::CaptureMode::Window;
             m_selectedWindowIndex = windowIndex;
             if (m_defaults.captureFullscreenClientsAsMonitor && !m_windowArtifacts[static_cast<std::size_t>(windowIndex)].stagePreview &&
                 m_windowArtifacts[static_cast<std::size_t>(windowIndex)].fullscreen) {
                 m_fullscreenClientSelected = true;
-                m_mode = hyprcapture::CaptureMode::Fullscreen;
+                m_mode = plasmashot::CaptureMode::Fullscreen;
                 if (m_fullscreenScope)
                     m_fullscreenScope->setCurrentText(QStringLiteral("current"));
                 if (confirmBeforeCaptureEnabled())
-                    beginPendingConfirm(hyprcapture::CaptureMode::Fullscreen);
+                    beginPendingConfirm(plasmashot::CaptureMode::Fullscreen);
                 else
                     finishCapture();
                 return;
             }
             if (confirmBeforeCaptureEnabled() && !selectedWindowUsesOverviewSelection())
-                beginPendingConfirm(hyprcapture::CaptureMode::Window);
+                beginPendingConfirm(plasmashot::CaptureMode::Window);
             else
                 finishCapture();
             return;
@@ -3853,17 +3827,17 @@ void CaptureOverlay::mouseReleaseEvent(QMouseEvent* event) {
 
         m_fullscreenClientSelected = false;
         m_selectedWindowIndex = -1;
-        m_mode = hyprcapture::CaptureMode::Fullscreen;
+        m_mode = plasmashot::CaptureMode::Fullscreen;
         if (m_fullscreenScope)
             m_fullscreenScope->setCurrentText(QStringLiteral("current"));
         if (confirmBeforeCaptureEnabled())
-            beginPendingConfirm(hyprcapture::CaptureMode::Fullscreen);
+            beginPendingConfirm(plasmashot::CaptureMode::Fullscreen);
         else
             finishCapture();
         return;
     }
 
-    if (m_mode == hyprcapture::CaptureMode::Window) {
+    if (m_mode == plasmashot::CaptureMode::Window) {
         const int windowIndex = hoveredWindowIndex();
         if (windowIndex >= 0)
             m_selectedWindowIndex = windowIndex;
@@ -3871,18 +3845,18 @@ void CaptureOverlay::mouseReleaseEvent(QMouseEvent* event) {
             !m_windowArtifacts[static_cast<std::size_t>(windowIndex)].stagePreview &&
             m_windowArtifacts[static_cast<std::size_t>(windowIndex)].fullscreen) {
             m_fullscreenClientSelected = true;
-            m_mode = hyprcapture::CaptureMode::Fullscreen;
+            m_mode = plasmashot::CaptureMode::Fullscreen;
             if (m_fullscreenScope)
                 m_fullscreenScope->setCurrentText(QStringLiteral("current"));
             if (confirmBeforeCaptureEnabled())
-                beginPendingConfirm(hyprcapture::CaptureMode::Fullscreen);
+                beginPendingConfirm(plasmashot::CaptureMode::Fullscreen);
             else
                 finishCapture();
             return;
         }
         if (confirmBeforeCaptureEnabled() && !selectedWindowUsesOverviewSelection()) {
             if (m_selectedWindowIndex >= 0)
-                beginPendingConfirm(hyprcapture::CaptureMode::Window);
+                beginPendingConfirm(plasmashot::CaptureMode::Window);
         } else {
             finishCapture();
         }
@@ -3891,7 +3865,7 @@ void CaptureOverlay::mouseReleaseEvent(QMouseEvent* event) {
     m_dragging = false;
     m_dragEnd = clampedToRect(event->pos(), regionCaptureBounds());
     const QRect selection = normalizedSelection().intersected(regionCaptureBounds());
-    if (m_mode != hyprcapture::CaptureMode::Region || (selection.width() > 4 && selection.height() > 4)) {
+    if (m_mode != plasmashot::CaptureMode::Region || (selection.width() > 4 && selection.height() > 4)) {
         if (confirmBeforeCaptureEnabled())
             beginPendingConfirm(m_mode);
         else
@@ -3944,7 +3918,7 @@ void CaptureOverlay::wheelEvent(QWheelEvent* event) {
     if (event->phase() == Qt::ScrollBegin)
         m_windowWheelStepState = {};
 
-    const int steps = hyprcapture::ui::consumeWindowWheelSteps(angleDelta, pixelDelta, event->inverted(), m_windowWheelStepState);
+    const int steps = plasmashot::ui::consumeWindowWheelSteps(angleDelta, pixelDelta, event->inverted(), m_windowWheelStepState);
     event->accept();
     if (steps == 0)
         return;
@@ -3959,11 +3933,11 @@ void CaptureOverlay::wheelEvent(QWheelEvent* event) {
             }
         }
         m_windowCyclePosition =
-            hyprcapture::ui::windowSelectionStartPosition(m_windowCycleCandidates, focusedWindowIndex);
+            plasmashot::ui::windowSelectionStartPosition(m_windowCycleCandidates, focusedWindowIndex);
         m_windowCycleActive = m_windowCyclePosition >= 0;
     }
 
-    m_windowCyclePosition = hyprcapture::ui::stepWindowSelectionPosition(
+    m_windowCyclePosition = plasmashot::ui::stepWindowSelectionPosition(
         m_windowCyclePosition, steps, static_cast<int>(m_windowCycleCandidates.size()));
     const int targetIndex = windowCycleTargetIndex();
     if (targetIndex < 0) {
@@ -4000,31 +3974,31 @@ void CaptureOverlay::keyPressEvent(QKeyEvent* event) {
             return;
         }
 
-        if (m_defaults.fushionMode && m_mode != hyprcapture::CaptureMode::Fullscreen) {
+        if (m_defaults.fushionMode && m_mode != plasmashot::CaptureMode::Fullscreen) {
             const QRect selection = normalizedSelection().intersected(regionCaptureBounds());
             if (selection.width() > 4 && selection.height() > 4) {
-                m_mode = hyprcapture::CaptureMode::Region;
+                m_mode = plasmashot::CaptureMode::Region;
                 if (confirmBeforeCaptureEnabled()) {
-                    beginPendingConfirm(hyprcapture::CaptureMode::Region);
+                    beginPendingConfirm(plasmashot::CaptureMode::Region);
                     return;
                 }
             } else if (const int windowIndex = hoveredWindowIndex(); windowIndex >= 0) {
-                m_mode = hyprcapture::CaptureMode::Window;
+                m_mode = plasmashot::CaptureMode::Window;
                 m_selectedWindowIndex = windowIndex;
                 if (confirmBeforeCaptureEnabled()) {
-                    beginPendingConfirm(hyprcapture::CaptureMode::Window);
+                    beginPendingConfirm(plasmashot::CaptureMode::Window);
                     return;
                 }
             } else {
                 return;
             }
         } else if (confirmBeforeCaptureEnabled()) {
-            if (m_mode == hyprcapture::CaptureMode::Window) {
+            if (m_mode == plasmashot::CaptureMode::Window) {
                 const int windowIndex = hoveredWindowIndex();
                 if (windowIndex < 0)
                     return;
                 m_selectedWindowIndex = windowIndex;
-            } else if (m_mode == hyprcapture::CaptureMode::Region && !regionSelectionValid(normalizedSelection())) {
+            } else if (m_mode == plasmashot::CaptureMode::Region && !regionSelectionValid(normalizedSelection())) {
                 return;
             }
             beginPendingConfirm(m_mode);
@@ -4044,9 +4018,9 @@ QRect CaptureOverlay::normalizedSelection() const {
 }
 
 QRect CaptureOverlay::captureRectForMode() const {
-    if (m_mode == hyprcapture::CaptureMode::Region && normalizedSelection().isValid())
+    if (m_mode == plasmashot::CaptureMode::Region && normalizedSelection().isValid())
         return normalizedSelection().intersected(regionCaptureBounds());
-    if (m_mode == hyprcapture::CaptureMode::Window) {
+    if (m_mode == plasmashot::CaptureMode::Window) {
         const auto* window = selectedWindow() ? selectedWindow() : hoveredWindow();
         if (window)
             return globalToLocalRect(windowFrameGeometry(*window));
@@ -4056,8 +4030,8 @@ QRect CaptureOverlay::captureRectForMode() const {
 }
 
 bool CaptureOverlay::perMonitorScreenshot() const {
-    return !m_record && m_mode == hyprcapture::CaptureMode::Fullscreen &&
-           currentFullscreenScope() == hyprcapture::FullscreenScope::PerMonitor;
+    return !m_record && m_mode == plasmashot::CaptureMode::Fullscreen &&
+           currentFullscreenScope() == plasmashot::FullscreenScope::PerMonitor;
 }
 
 const CaptureOverlay::MonitorArtifact* CaptureOverlay::fullscreenMonitorArtifact(const QRect& geometry) const {
@@ -4082,14 +4056,14 @@ QRect CaptureOverlay::fullscreenCaptureRect() const {
         if (const auto* screen = QGuiApplication::primaryScreen())
             return globalToLocalRect(screen->geometry());
     }
-    if (currentFullscreenScope() == hyprcapture::FullscreenScope::Current)
+    if (currentFullscreenScope() == plasmashot::FullscreenScope::Current)
         return localScreenRectAt(globalToLocalRect(QRect(cursorLogicalPosition(), QSize(1, 1))).topLeft());
     if (m_desktopGeometry.isValid())
         return globalToLocalRect(m_desktopGeometry);
     return rect();
 }
 
-hyprcapture::ui::ScreenCornerRadii CaptureOverlay::fullscreenPreviewCornerRadii(const QRect& localRect) const {
+plasmashot::ui::ScreenCornerRadii CaptureOverlay::fullscreenPreviewCornerRadii(const QRect& localRect) const {
     const QString configured = QString::fromStdString(m_defaults.fullscreenPreviewRounding).trimmed();
     if (configured.compare(QStringLiteral("auto"), Qt::CaseInsensitive) != 0) {
         bool ok = false;
@@ -4104,7 +4078,7 @@ hyprcapture::ui::ScreenCornerRadii CaptureOverlay::fullscreenPreviewCornerRadii(
     const auto artifact = std::ranges::find_if(m_monitorArtifacts, [&globalRect](const MonitorArtifact& candidate) {
         return candidate.logicalGeometry == globalRect;
     });
-    return artifact == m_monitorArtifacts.end() ? hyprcapture::ui::ScreenCornerRadii{} : artifact->previewCornerRadii;
+    return artifact == m_monitorArtifacts.end() ? plasmashot::ui::ScreenCornerRadii{} : artifact->previewCornerRadii;
 }
 
 QRect CaptureOverlay::regionCaptureBounds() const {
@@ -4122,9 +4096,9 @@ QRect CaptureOverlay::selectionPaintBounds() const {
             return;
         const QRect selection = window->selectionGeometry.isValid() ? window->selectionGeometry : windowFrameGeometry(*window);
         bounds |= globalToLocalRect(windowFrameGeometry(*window));
-        bounds |= globalToLocalRect(hyprcapture::ui::selectionOutlineGeometry(selection, window->selectionClipGeometry, m_overlayLogicalGeometry));
+        bounds |= globalToLocalRect(plasmashot::ui::selectionOutlineGeometry(selection, window->selectionClipGeometry, m_overlayLogicalGeometry));
     };
-    if (m_mode == hyprcapture::CaptureMode::Fullscreen)
+    if (m_mode == plasmashot::CaptureMode::Fullscreen)
         bounds |= fullscreenCaptureRect();
     else {
         bounds |= normalizedSelection().intersected(regionCaptureBounds());
@@ -4150,10 +4124,10 @@ bool CaptureOverlay::selectionGuidesVisible() const {
         return false;
     // During confirmation the guides only follow an active region drag or resize.
     if (pendingConfirmActive())
-        return m_dragging && m_mode == hyprcapture::CaptureMode::Region;
+        return m_dragging && m_mode == plasmashot::CaptureMode::Region;
     if (m_defaults.fushionMode)
-        return m_mode != hyprcapture::CaptureMode::Fullscreen;
-    return m_mode == hyprcapture::CaptureMode::Region;
+        return m_mode != plasmashot::CaptureMode::Fullscreen;
+    return m_mode == plasmashot::CaptureMode::Region;
 }
 
 QRegion CaptureOverlay::selectionGuidePaintRegion() const {
@@ -4161,12 +4135,7 @@ QRegion CaptureOverlay::selectionGuidePaintRegion() const {
         return {};
     const QPoint point = *m_guidePoint;
     const QRect  screen = localScreenRectAt(point).intersected(rect());
-    if (!screen.contains(point))
-        return {};
-    constexpr int halo = 2;
-    QRegion region(QRect(screen.left(), point.y() - halo, screen.width(), 2 * halo + 1));
-    region |= QRect(point.x() - halo, screen.top(), 2 * halo + 1, screen.height());
-    return region;
+    return plasmashot::ui::selectionGuideDamage(screen, point);
 }
 
 void CaptureOverlay::rememberGuidePoint(const QPointF& localPosition) {
@@ -4282,7 +4251,7 @@ QRect CaptureOverlay::windowFrameGeometry(const WindowArtifact& window) const {
 
 QRect CaptureOverlay::windowSelectionGeometry(const WindowArtifact& window) const {
     const QRect selection = window.selectionGeometry.isValid() ? window.selectionGeometry : windowFrameGeometry(window);
-    return hyprcapture::ui::clippedSelectionGeometry(selection, window.selectionClipGeometry);
+    return plasmashot::ui::clippedSelectionGeometry(selection, window.selectionClipGeometry);
 }
 
 bool CaptureOverlay::hasOverviewSelectionGeometry(const WindowArtifact& window) const {
@@ -4299,7 +4268,7 @@ void CaptureOverlay::beginHymissionCaptureInputSuppression() {
         return;
 
     m_hymissionCaptureInputToken =
-        QStringLiteral("hyprcapture-%1-%2").arg(QCoreApplication::applicationPid()).arg(QDateTime::currentMSecsSinceEpoch());
+        QStringLiteral("plasmashot-%1-%2").arg(QCoreApplication::applicationPid()).arg(QDateTime::currentMSecsSinceEpoch());
     const auto result = runHymissionCaptureInputCommand(QStringLiteral("begin"), m_hymissionCaptureInputToken);
     if (result.success) {
         m_hymissionCaptureInputSuppressed = true;
@@ -4376,29 +4345,29 @@ CaptureOverlay::WindowArtifact* CaptureOverlay::selectedWindow() {
 
 const CaptureOverlay::WindowArtifact* CaptureOverlay::filenameWindow() const {
     if (const auto* selected = selectedWindow()) {
-        if (m_mode == hyprcapture::CaptureMode::Window || (m_mode == hyprcapture::CaptureMode::Fullscreen && m_fullscreenClientSelected))
+        if (m_mode == plasmashot::CaptureMode::Window || (m_mode == plasmashot::CaptureMode::Fullscreen && m_fullscreenClientSelected))
             return selected;
     }
     const auto focused = std::ranges::find_if(m_windowArtifacts, [](const WindowArtifact& window) { return window.focused; });
     return focused == m_windowArtifacts.end() ? nullptr : &*focused;
 }
 
-hyprcapture::FilenameMetadata CaptureOverlay::resolvedFilenameMetadata() const {
+plasmashot::FilenameMetadata CaptureOverlay::resolvedFilenameMetadata() const {
     const auto metadataForWindow = [](const WindowArtifact* window) {
-        return window ? hyprcapture::FilenameMetadata{.windowClass = window->appClass.toStdString(), .windowTitle = window->title.toStdString()}
-                      : hyprcapture::FilenameMetadata{};
+        return window ? plasmashot::FilenameMetadata{.windowClass = window->appClass.toStdString(), .windowTitle = window->title.toStdString()}
+                      : plasmashot::FilenameMetadata{};
     };
 
     const auto* selected = selectedWindow();
-    if (!selected && m_mode == hyprcapture::CaptureMode::Window)
+    if (!selected && m_mode == plasmashot::CaptureMode::Window)
         selected = hoveredWindow();
 
     std::size_t fullscreenWindowCount = 0;
-    hyprcapture::FilenameMetadata singleFullscreenWindow;
+    plasmashot::FilenameMetadata singleFullscreenWindow;
     bool fullscreenMetadataComplete = true;
     const QRect fullscreenGeometry =
-        m_mode == hyprcapture::CaptureMode::Fullscreen ? localToDesktopLogicalRect(fullscreenCaptureRect()) : QRect{};
-    if (m_mode == hyprcapture::CaptureMode::Fullscreen) {
+        m_mode == plasmashot::CaptureMode::Fullscreen ? localToDesktopLogicalRect(fullscreenCaptureRect()) : QRect{};
+    if (m_mode == plasmashot::CaptureMode::Fullscreen) {
         bool matchedMonitor = false;
         for (const auto& monitor : m_monitorArtifacts) {
             if (!monitor.logicalGeometry.intersects(fullscreenGeometry))
@@ -4424,7 +4393,7 @@ hyprcapture::FilenameMetadata CaptureOverlay::resolvedFilenameMetadata() const {
         singleFullscreenWindow = {};
     }
 
-    return hyprcapture::resolveFilenameMetadata(m_defaults.dynamicWindowMetadata,
+    return plasmashot::resolveFilenameMetadata(m_defaults.dynamicWindowMetadata,
                                                 m_mode,
                                                 metadataForWindow(selected),
                                                 metadataForWindow(filenameWindow()),
@@ -4435,7 +4404,7 @@ hyprcapture::FilenameMetadata CaptureOverlay::resolvedFilenameMetadata() const {
 bool CaptureOverlay::hydrateWindowArtifact(WindowArtifact& window) {
     ScopedUiTiming timing("overlay.render.hydrate");
     const bool keepImage = !window.image.isNull();
-    const bool needsBackground = currentWindowBackground() == hyprcapture::WindowBackground::Real && window.realBackground.isNull();
+    const bool needsBackground = currentWindowBackground() == plasmashot::WindowBackground::Real && window.realBackground.isNull();
     if (keepImage && (!needsBackground || window.realBackgroundAttempted))
         return true;
     if (needsBackground)
@@ -4443,15 +4412,15 @@ bool CaptureOverlay::hydrateWindowArtifact(WindowArtifact& window) {
     if (window.address.isEmpty() || !window.visibleGeometry.isValid())
         return false;
 
-    hyprcapture::RecordingRequest request;
-    request.id = hyprcapture::makeSessionId();
+    plasmashot::RecordingRequest request;
+    request.id = plasmashot::makeSessionId();
     request.defaults = m_defaults;
-    request.defaults.mode = hyprcapture::CaptureMode::Window;
+    request.defaults.mode = plasmashot::CaptureMode::Window;
     request.defaults.fullscreenScope = currentFullscreenScope();
     request.defaults.windowBackground = currentWindowBackground();
     request.defaults.windowBorder = currentWindowBorder();
     request.defaults.windowShadow = currentWindowShadow();
-    request.mode = hyprcapture::CaptureMode::Window;
+    request.mode = plasmashot::CaptureMode::Window;
     request.windowAddress = window.address.toStdString();
 
     const QRect globalRect = windowFrameGeometry(window);
@@ -4462,8 +4431,8 @@ bool CaptureOverlay::hydrateWindowArtifact(WindowArtifact& window) {
                               .width = static_cast<double>(globalRect.width()),
                               .height = static_cast<double>(globalRect.height())};
 
-    const QString requestPath = hyprcapture::ui::runtimeFile(QStringLiteral("window-capture-request"), QStringLiteral(".json"));
-    const std::string json = hyprcapture::encodeRecordingRequestJson(request);
+    const QString requestPath = plasmashot::ui::runtimeFile(QStringLiteral("window-capture-request"), QStringLiteral(".json"));
+    const std::string json = plasmashot::encodeRecordingRequestJson(request);
     if (!writePrivateTextFile(requestPath, QByteArray(json.data(), static_cast<qsizetype>(json.size()))))
         return false;
 
@@ -4474,7 +4443,7 @@ bool CaptureOverlay::hydrateWindowArtifact(WindowArtifact& window) {
     }
 
     QFile response(requestPath);
-    if (!hyprcapture::ui::isPrivateRuntimeFile(requestPath, kMaxSessionJsonBytes) || !response.open(QIODevice::ReadOnly)) {
+    if (!plasmashot::ui::isPrivateRuntimeFile(requestPath, kMaxSessionJsonBytes) || !response.open(QIODevice::ReadOnly)) {
         QFile::remove(requestPath);
         return false;
     }
@@ -4483,7 +4452,7 @@ bool CaptureOverlay::hydrateWindowArtifact(WindowArtifact& window) {
     QFile::remove(requestPath);
 
     const auto decoded =
-        hyprcapture::decodeSessionJson(std::string(responseBytes.constData(), static_cast<std::size_t>(responseBytes.size())));
+        plasmashot::decodeSessionJson(std::string(responseBytes.constData(), static_cast<std::size_t>(responseBytes.size())));
     if (!decoded)
         return false;
 
@@ -4547,13 +4516,13 @@ bool CaptureOverlay::windowWheelSelectionEnabled() const {
     if (!m_defaults.windowWheelScroll)
         return false;
     if (pendingConfirmActive())
-        return m_mode == hyprcapture::CaptureMode::Window;
-    return m_mode == hyprcapture::CaptureMode::Window ||
-        (m_defaults.fushionMode && m_mode != hyprcapture::CaptureMode::Fullscreen);
+        return m_mode == plasmashot::CaptureMode::Window;
+    return m_mode == plasmashot::CaptureMode::Window ||
+        (m_defaults.fushionMode && m_mode != plasmashot::CaptureMode::Fullscreen);
 }
 
 std::vector<int> CaptureOverlay::currentMonitorWindowCandidates() const {
-    std::vector<hyprcapture::ui::WindowSelectionCandidate> windows;
+    std::vector<plasmashot::ui::WindowSelectionCandidate> windows;
     windows.reserve(m_windowArtifacts.size());
     for (std::size_t i = 0; i < m_windowArtifacts.size(); ++i) {
         const auto& window = m_windowArtifacts[i];
@@ -4563,9 +4532,9 @@ std::vector<int> CaptureOverlay::currentMonitorWindowCandidates() const {
             .zIndex = window.zIndex,
         });
     }
-    const std::optional<QPoint> cursor = m_defaults.windowWheelScope == hyprcapture::WindowWheelScope::UnderCursor ?
+    const std::optional<QPoint> cursor = m_defaults.windowWheelScope == plasmashot::WindowWheelScope::UnderCursor ?
         std::optional<QPoint>{cursorLogicalPosition()} : std::nullopt;
-    return hyprcapture::ui::orderedWindowSelectionCandidates(windows, m_overlayLogicalGeometry, cursor);
+    return plasmashot::ui::orderedWindowSelectionCandidates(windows, m_overlayLogicalGeometry, cursor);
 }
 
 int CaptureOverlay::windowCycleTargetIndex() const {
@@ -4620,7 +4589,7 @@ void CaptureOverlay::updateStatus() {
         m_status->setMinimumSize(0, 0);
         m_status->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
         m_status->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-        const auto translated = hyprcapture::ui::uiText(text);
+        const auto translated = plasmashot::ui::uiText(text);
         m_status->setToolTip(translated);
         m_status->setAccessibleName(translated);
         m_status->setText(m_status->fontMetrics().elidedText(translated, Qt::ElideRight, std::max(100, width() / 3)));
@@ -4628,7 +4597,7 @@ void CaptureOverlay::updateStatus() {
     };
     const auto setMissingWindowCaptureStatus = [&] {
         if (!m_sessionDecoded)
-            setStatusText("open via hyprcapture dispatcher");
+            setStatusText("open via plasmashot dispatcher");
         else if (m_sessionMonitorCount == 0 && m_sessionWindowCount == 0)
             setStatusText("plugin reload needed");
         else if (m_sessionWindowCount > 0)
@@ -4656,11 +4625,11 @@ void CaptureOverlay::updateStatus() {
     }
 
     if (pendingConfirmActive()) {
-        if (m_mode == hyprcapture::CaptureMode::Window && !windowCaptureAvailable()) {
+        if (m_mode == plasmashot::CaptureMode::Window && !windowCaptureAvailable()) {
             setMissingWindowCaptureStatus();
-        } else if (m_mode == hyprcapture::CaptureMode::Window && !selectedWindow()) {
+        } else if (m_mode == plasmashot::CaptureMode::Window && !selectedWindow()) {
             setStatusText("choose window");
-        } else if (m_mode == hyprcapture::CaptureMode::Region && !regionSelectionValid(normalizedSelection())) {
+        } else if (m_mode == plasmashot::CaptureMode::Region && !regionSelectionValid(normalizedSelection())) {
             setStatusText("choose area");
         } else if (const QString cycleStatus = windowCycleStatusText(); !cycleStatus.isEmpty()) {
             setStatusText(cycleStatus);
@@ -4680,7 +4649,7 @@ void CaptureOverlay::updateStatus() {
         return;
     }
 
-    if (m_mode != hyprcapture::CaptureMode::Window) {
+    if (m_mode != plasmashot::CaptureMode::Window) {
         setStatusText(QString{});
         relayoutToolbar();
         return;
@@ -4819,7 +4788,7 @@ QImage CaptureOverlay::renderDesktopSnapshot(const QRect& globalRect, bool hdr, 
     for (const auto& part : drawParts) {
         const QRect target = part.target.translated(-outputBounds.topLeft()).intersected(image.rect());
         if (target.isValid())
-            painter.drawImage(target, hdr ? (part.artifact->hdrImage.isNull() ? hyprcapture::ui::sdrToHdr(part.artifact->image) : part.artifact->hdrImage) : part.artifact->image, part.source);
+            painter.drawImage(target, hdr ? (part.artifact->hdrImage.isNull() ? plasmashot::ui::sdrToHdr(part.artifact->image) : part.artifact->hdrImage) : part.artifact->image, part.source);
     }
     if (includeCursor) {
         for (const auto& part : drawParts) {
@@ -4827,7 +4796,7 @@ QImage CaptureOverlay::renderDesktopSnapshot(const QRect& globalRect, bool hdr, 
                 continue;
             const QRect source = logicalRectToImageRect(part.logical, part.artifact->logicalGeometry, part.artifact->cursorImage.size());
             const QRect target = part.target.translated(-outputBounds.topLeft()).intersected(image.rect());
-            hyprcapture::ui::paintImageLayer(painter, target, hdr ? (part.artifact->hdrCursorImage.isNull() ? hyprcapture::ui::sdrToHdr(part.artifact->cursorImage) : part.artifact->hdrCursorImage) : part.artifact->cursorImage, source);
+            plasmashot::ui::paintImageLayer(painter, target, hdr ? (part.artifact->hdrCursorImage.isNull() ? plasmashot::ui::sdrToHdr(part.artifact->cursorImage) : part.artifact->hdrCursorImage) : part.artifact->cursorImage, source);
         }
     }
 
@@ -4843,7 +4812,7 @@ std::function<QImage()> CaptureOverlay::windowResultRenderer(const WindowArtifac
         ScopedUiTiming timing(QStringLiteral("overlay.render_result_snapshot hdr=%1").arg(hdr));
         const auto* windowArtifact = &window;
         QRect artifactSource = windowArtifact->image.rect();
-        const bool cropDecorations = window.fullscreen || border == hyprcapture::DecorationPolicy::Remove || shadow == hyprcapture::DecorationPolicy::Remove;
+        const bool cropDecorations = window.fullscreen || border == plasmashot::DecorationPolicy::Remove || shadow == plasmashot::DecorationPolicy::Remove;
         if (cropDecorations && windowArtifact->visibleGeometry.isValid() && windowArtifact->fullGeometry.contains(windowArtifact->visibleGeometry)) {
             const double scaleX = static_cast<double>(windowArtifact->image.width()) / std::max(1, windowArtifact->fullGeometry.width());
             const double scaleY = static_cast<double>(windowArtifact->image.height()) / std::max(1, windowArtifact->fullGeometry.height());
@@ -4857,11 +4826,11 @@ std::function<QImage()> CaptureOverlay::windowResultRenderer(const WindowArtifac
         if (hdr && windowArtifact->hdrImage.isNull() && !hasHdrScreen) return {};
         QImage repairedArtifact;
         { ScopedUiTiming timing(QStringLiteral("overlay.render.foreground_prepare hdr=%1").arg(hdr));
-          repairedArtifact = hdr ? (windowArtifact->hdrImage.isNull() ? hyprcapture::ui::sdrToHdr(windowArtifact->image) : windowArtifact->hdrImage) : windowArtifact->image; }
+          repairedArtifact = hdr ? (windowArtifact->hdrImage.isNull() ? plasmashot::ui::sdrToHdr(windowArtifact->image) : windowArtifact->hdrImage) : windowArtifact->image; }
         // Fully transparent rows of a transparent client look like a missing
         // tail. An independent real background already fills them; patching
         // from the monitor snapshot would cover it (issue #34).
-        const bool independentBackground = bg == hyprcapture::WindowBackground::Real && !windowArtifact->realBackground.isNull();
+        const bool independentBackground = bg == plasmashot::WindowBackground::Real && !windowArtifact->realBackground.isNull();
         if (!hdr && !independentBackground)
             repairMissingWindowTail(repairedArtifact, windowArtifact->fullGeometry, windowArtifact->visibleGeometry, desktopImage, desktopGeometry);
 
@@ -4879,7 +4848,7 @@ std::function<QImage()> CaptureOverlay::windowResultRenderer(const WindowArtifac
         background.fill(Qt::transparent);
         const QRect logicalSource = artifactRectToLogicalRect(artifactSource, repairedArtifact.size(), windowArtifact->fullGeometry);
         bool         paintedBackground = false;
-        if (bg == hyprcapture::WindowBackground::Real && !windowArtifact->realBackground.isNull() && logicalSource.isValid()) {
+        if (bg == plasmashot::WindowBackground::Real && !windowArtifact->realBackground.isNull() && logicalSource.isValid()) {
             const QRect backgroundSource = projectedImageRect(logicalSource, windowArtifact->fullGeometry, windowArtifact->realBackground.size());
             if (backgroundSource.isValid()) {
                 QPainter backgroundPainter(&background);
@@ -4890,7 +4859,7 @@ std::function<QImage()> CaptureOverlay::windowResultRenderer(const WindowArtifac
         if (!paintedBackground && paintWindowBackground(background, bg, systemColor)) {
             paintedBackground = true;
         }
-        if (hdr && bg == hyprcapture::WindowBackground::Real && windowArtifact->hdrRealBackground.isNull() && !hasHdrScreen) return {};
+        if (hdr && bg == plasmashot::WindowBackground::Real && windowArtifact->hdrRealBackground.isNull() && !hasHdrScreen) return {};
         if (paintedBackground) {
             { ScopedUiTiming timing(QStringLiteral("overlay.render.background_clip hdr=%1").arg(hdr));
             clipWindowBackgroundToFrame(background,
@@ -4900,12 +4869,12 @@ std::function<QImage()> CaptureOverlay::windowResultRenderer(const WindowArtifac
                                         windowArtifact->roundingPower); }
             if (hdr) {
                 QImage linearBackground;
-                const bool nativeBackground = bg == hyprcapture::WindowBackground::Real && !windowArtifact->hdrRealBackground.isNull();
+                const bool nativeBackground = bg == plasmashot::WindowBackground::Real && !windowArtifact->hdrRealBackground.isNull();
                 { ScopedUiTiming timing("overlay.render.background_sdr_to_hdr");
                   // Native HDR pixels replace every RGB channel below; converting
                   // the SDR background first only to erase it wastes a full pass.
                   linearBackground = nativeBackground ? boundedImage(background.size(), QImage::Format_RGBA16FPx4)
-                                                      : hyprcapture::ui::sdrToHdr(background); }
+                                                      : plasmashot::ui::sdrToHdr(background); }
                 if (linearBackground.isNull()) return {};
                 linearBackground.setColorSpace(QColorSpace::SRgbLinear);
                 if (nativeBackground) {
@@ -4931,7 +4900,7 @@ std::function<QImage()> CaptureOverlay::windowResultRenderer(const WindowArtifac
 }
 
 std::function<QImage()> CaptureOverlay::hdrResultRenderer() const {
-    if (m_mode == hyprcapture::CaptureMode::Window) {
+    if (m_mode == plasmashot::CaptureMode::Window) {
         const auto* window = selectedWindow() ? selectedWindow() : hoveredWindow();
         if (window && !window->image.isNull()) return windowResultRenderer(*window, true);
         if (!window || hasOverviewSelectionGeometry(*window)) return [] { return QImage{}; };
@@ -4968,7 +4937,7 @@ QImage CaptureOverlay::renderFallbackMonitor(const QScreen* screen) const {
 QImage CaptureOverlay::renderResultImage(bool hdr) {
     ScopedUiTiming timing(QStringLiteral("overlay.render_result hdr=%1").arg(hdr));
     const auto bg = currentWindowBackground();
-    if (m_mode == hyprcapture::CaptureMode::Window) {
+    if (m_mode == plasmashot::CaptureMode::Window) {
         auto* windowArtifact = selectedWindow() ? selectedWindow() : hoveredWindow();
         if (!windowArtifact)
             return {};
@@ -5008,16 +4977,16 @@ QImage CaptureOverlay::renderResultImage(bool hdr) {
 
     QPainter painter(&image);
 
-    if (m_mode != hyprcapture::CaptureMode::Window && !m_desktopImage.isNull() && desktopSource.isValid()) {
+    if (m_mode != plasmashot::CaptureMode::Window && !m_desktopImage.isNull() && desktopSource.isValid()) {
         painter.drawImage(image.rect(), m_desktopImage, desktopSource);
-    } else if (m_mode == hyprcapture::CaptureMode::Window && bg == hyprcapture::WindowBackground::Real && !m_desktopImage.isNull()) {
+    } else if (m_mode == plasmashot::CaptureMode::Window && bg == plasmashot::WindowBackground::Real && !m_desktopImage.isNull()) {
         painter.drawImage(image.rect(), m_desktopImage, desktopSource);
-    } else if (m_mode == hyprcapture::CaptureMode::Window && bg != hyprcapture::WindowBackground::Transparent) {
-        if (bg == hyprcapture::WindowBackground::White)
+    } else if (m_mode == plasmashot::CaptureMode::Window && bg != plasmashot::WindowBackground::Transparent) {
+        if (bg == plasmashot::WindowBackground::White)
             painter.fillRect(image.rect(), Qt::white);
-        else if (bg == hyprcapture::WindowBackground::Black)
+        else if (bg == plasmashot::WindowBackground::Black)
             painter.fillRect(image.rect(), Qt::black);
-        else if (bg == hyprcapture::WindowBackground::FollowSystem)
+        else if (bg == plasmashot::WindowBackground::FollowSystem)
             painter.fillRect(image.rect(), followSystemColor());
         else
             painter.fillRect(image.rect(), QColor(30, 34, 38));
@@ -5036,13 +5005,13 @@ QString CaptureOverlay::prepareRecordingRequest() {
         return {};
     }
 
-    hyprcapture::RecordingRequest request;
-    request.id = hyprcapture::makeSessionId();
+    plasmashot::RecordingRequest request;
+    request.id = plasmashot::makeSessionId();
     request.defaults = m_defaults;
     request.defaults.mode = m_mode;
     request.defaults.fullscreenScope = currentFullscreenScope();
     request.defaults.windowBackground = currentRecordBackground();
-    if (m_mode != hyprcapture::CaptureMode::Window)
+    if (m_mode != plasmashot::CaptureMode::Window)
         request.defaults.recordSolidAlpha = false;
     request.defaults.windowBorder = currentWindowBorder();
     request.defaults.windowShadow = currentWindowShadow();
@@ -5051,13 +5020,13 @@ QString CaptureOverlay::prepareRecordingRequest() {
     const bool imageAnimation = isImageAnimationRecordFormat(recordFormat);
     request.defaults.recordFormat = recordFormat.toStdString();
     request.defaults.recordFilenameTemplate = recordTemplateWithFormat(m_defaults.recordFilenameTemplate, recordFormat).toStdString();
-    request.defaults.recordAudio = imageAnimation ? hyprcapture::RecordAudio::Off : m_defaults.recordAudio;
+    request.defaults.recordAudio = imageAnimation ? plasmashot::RecordAudio::Off : m_defaults.recordAudio;
     request.defaults.recordAudioOutput = m_defaults.recordAudioOutput;
     request.defaults.recordAudioInput = m_defaults.recordAudioInput;
     request.defaults.recordCodec = imageAnimation ? recordFormat.toStdString() : codecConfigFromChoice(currentRecordCodec()).toStdString();
     request.defaults.recordFps = currentRecordFps();
     request.defaults.recordMaxSeconds = currentRecordMaxSeconds();
-    request.defaults.recordWindowBackend = imageAnimation ? hyprcapture::RecordWindowBackend::Compositor : currentRecordBackend();
+    request.defaults.recordWindowBackend = imageAnimation ? plasmashot::RecordWindowBackend::Compositor : currentRecordBackend();
     request.mode = m_mode;
 
     const QString conflict = recordOptionsConflict();
@@ -5066,7 +5035,7 @@ QString CaptureOverlay::prepareRecordingRequest() {
         return {};
     }
 
-    if (m_mode == hyprcapture::CaptureMode::Window) {
+    if (m_mode == plasmashot::CaptureMode::Window) {
         const auto* window = selectedWindow() ? selectedWindow() : hoveredWindow();
         if (!window || window->address.isEmpty()) {
             m_recordError = QStringLiteral("invalid record window");
@@ -5086,8 +5055,8 @@ QString CaptureOverlay::prepareRecordingRequest() {
                               .width = static_cast<double>(globalRect.width()),
                               .height = static_cast<double>(globalRect.height())};
 
-    const QString requestPath = hyprcapture::ui::runtimeFile(QStringLiteral("record-request"), QStringLiteral(".json"));
-    const std::string json = hyprcapture::encodeRecordingRequestJson(request);
+    const QString requestPath = plasmashot::ui::runtimeFile(QStringLiteral("record-request"), QStringLiteral(".json"));
+    const std::string json = plasmashot::encodeRecordingRequestJson(request);
     if (!writePrivateTextFile(requestPath, QByteArray(json.data(), static_cast<qsizetype>(json.size())))) {
         m_recordError = QStringLiteral("record request write failed");
         return {};
@@ -5164,14 +5133,14 @@ bool CaptureOverlay::stopRecording() {
 QImage CaptureOverlay::scrollWindowBackground(const QImage& frame, const QRect& geometry) {
     auto* window = selectedWindow();
     const auto backgroundMode = currentWindowBackground();
-    if (!window || backgroundMode == hyprcapture::WindowBackground::Transparent)
+    if (!window || backgroundMode == plasmashot::WindowBackground::Transparent)
         return QImage{};
-    if (backgroundMode == hyprcapture::WindowBackground::Real)
+    if (backgroundMode == plasmashot::WindowBackground::Real)
         hydrateWindowArtifact(*window);
     QImage background(frame.size(), QImage::Format_RGBA8888);
     background.fill(Qt::transparent);
     bool painted = false;
-    if (backgroundMode == hyprcapture::WindowBackground::Real && !window->realBackground.isNull()) {
+    if (backgroundMode == plasmashot::WindowBackground::Real && !window->realBackground.isNull()) {
         const QRect source = projectedImageRect(geometry, window->fullGeometry, window->realBackground.size());
         if (source.isValid()) {
             QPainter painter(&background);
@@ -5196,7 +5165,7 @@ QImage CaptureOverlay::renderScrollResultImage(bool hdr) {
     auto background = scrollWindowBackground(m_scrollFirstFrame, m_scrollGeometry);
     if (background.isNull()) return original;
     if (hdr) {
-        background = hyprcapture::ui::sdrToHdr(background, m_scrollReferenceNits);
+        background = plasmashot::ui::sdrToHdr(background, m_scrollReferenceNits);
     }
     QImage image(original.size(), hdr ? QImage::Format_RGBA16FPx4_Premultiplied : QImage::Format_ARGB32);
     image.fill(Qt::transparent);
@@ -5223,12 +5192,12 @@ void CaptureOverlay::beginScrollCapture() {
     auto beforeCapture=std::make_shared<QRect>(m_editImageRect);
     QRect capture=m_editImageRect;
     QString address;
-    if(m_mode==hyprcapture::CaptureMode::Window) {
+    if(m_mode==plasmashot::CaptureMode::Window) {
         const auto* window=selectedWindow(); if(!window) return;
         capture=globalToLocalRect(window->fullGeometry); address=window->address;
     }
     if(capture.isEmpty()) return;
-    auto* controller=new hyprcapture::ui::ScrollCaptureController(this);
+    auto* controller=new plasmashot::ui::ScrollCaptureController(this);
     QString error;
     if(!controller->prepare(localToDesktopLogicalRect(capture),error,address)) { delete controller; m_recordError=error; return; }
     m_scrollController=controller; controller->setEditor(m_editor);
@@ -5243,7 +5212,7 @@ void CaptureOverlay::beginScrollCapture() {
             return scrollWindowBackground(frame, geometry);
         });
     }
-    connect(controller,&hyprcapture::ui::ScrollCaptureController::began,this,[this,controller,beforeCapture] {
+    connect(controller,&plasmashot::ui::ScrollCaptureController::began,this,[this,controller,beforeCapture] {
         *beforeCapture=m_editImageRect;
         const QRect capture=QRect(mapFromGlobal(controller->captureGeometry().topLeft()),controller->captureGeometry().size());
         traceTiming("overlay.scroll_began");
@@ -5252,7 +5221,7 @@ void CaptureOverlay::beginScrollCapture() {
         m_editor->setRegionResizeBounds({}); m_editImageRect=capture;
         endHymissionCaptureInputSuppression(); emit scrollingChanged(true); update(); controller->raise();
     });
-    connect(controller,&hyprcapture::ui::ScrollCaptureController::completed,this,[this,controller](const QImage& image) {
+    connect(controller,&plasmashot::ui::ScrollCaptureController::completed,this,[this,controller](const QImage& image) {
         const QRect start=QRect(mapFromGlobal(controller->previewGeometry().topLeft()),controller->previewGeometry().size());
         m_scrolling=false; m_scrollResult=true; m_scrollController=nullptr;
         m_scrollHdrOriginal = controller->hdrResult();
@@ -5270,7 +5239,7 @@ void CaptureOverlay::beginScrollCapture() {
         applyHdrWatermark(m_editHdrBase, m_defaults);
         m_hdrEditCacheKey = 0;
         m_editor->setScrollEnabled(false);
-        auto result=image; hyprcapture::ui::applyWatermark(result,m_defaults);
+        auto result=image; plasmashot::ui::applyWatermark(result,m_defaults);
         m_editor->setScrollImage(result,controller->resultLayout(),false);
         m_editor->setAnnotationPresentation(true); m_editor->setImageDisplayRect({});
         const QRect destination=m_editor->canvasGeometry();
@@ -5281,14 +5250,14 @@ void CaptureOverlay::beginScrollCapture() {
         connect(animation,&QVariantAnimation::finished,this,[this,animation] { m_editor->setImageDisplayRect({}); m_editor->setEnabled(true); m_editor->toolbarWidget()->show(); m_toolbar->setVisible(!m_scrollOriginal.isNull()); m_editor->setFocus(); animation->deleteLater(); });
         animation->start(); controller->deleteLater(); update();
     });
-    connect(controller,&hyprcapture::ui::ScrollCaptureController::cancelled,this,[this,controller,beforeCapture] {
+    connect(controller,&plasmashot::ui::ScrollCaptureController::cancelled,this,[this,controller,beforeCapture] {
         m_scrolling=false; m_scrollController=nullptr; m_editImageRect=*beforeCapture; m_editor->setScrollEnabled(false);
         m_editor->setImageDisplayRect(m_editImageRect); m_editor->setAnnotationPresentation(true);
-        m_editor->setRegionResizeBounds(m_mode==hyprcapture::CaptureMode::Region?regionCaptureBounds():QRect{});
+        m_editor->setRegionResizeBounds(m_mode==plasmashot::CaptureMode::Region?regionCaptureBounds():QRect{});
         emit scrollingChanged(false); m_toolbar->show(); m_editor->toolbarWidget()->show(); updateToolbarControlsForMode(); updateStatus(); update();
         controller->deleteLater();
     });
-    connect(controller,&hyprcapture::ui::ScrollCaptureController::failed,this,[this](const QString& reason) { m_recordError=reason; updateStatus(); });
+    connect(controller,&plasmashot::ui::ScrollCaptureController::failed,this,[this](const QString& reason) { m_recordError=reason; updateStatus(); });
     controller->start(); m_editor->setScrollEnabled(true);
     controller->exclude({QRect(m_editor->toolbarWidget()->mapToGlobal(QPoint{}),m_editor->toolbarWidget()->size()),QRect(m_toolbar->mapToGlobal(QPoint{}),m_toolbar->size())});
 }
@@ -5366,7 +5335,7 @@ void CaptureOverlay::beginInPlaceEdit(const QImage& capturedImage) {
     if (perMonitorScreenshot())
         m_perMonitorGeometry = localToDesktopLogicalRect(fullscreenCaptureRect());
     // Once a window is chosen, toolbar pointer movement must not retarget it.
-    if (m_mode == hyprcapture::CaptureMode::Window && !selectedWindow())
+    if (m_mode == plasmashot::CaptureMode::Window && !selectedWindow())
         m_selectedWindowIndex = hoveredWindowIndex();
     auto image = capturedImage.isNull() ? renderResultImage() : capturedImage;
     if (image.isNull()) {
@@ -5377,13 +5346,13 @@ void CaptureOverlay::beginInPlaceEdit(const QImage& capturedImage) {
     }
     invalidateHdrEditBase();
     m_editedHdrOutput = {};
-    hyprcapture::ui::applyWatermark(image, m_defaults);
+    plasmashot::ui::applyWatermark(image, m_defaults);
     hideOptionPopups();
     m_editImageRect = captureRectForMode();
-    if (m_mode == hyprcapture::CaptureMode::Window) {
+    if (m_mode == plasmashot::CaptureMode::Window) {
         if (const auto* window = selectedWindow()) {
-            const bool crop = window->fullscreen || currentWindowBorder() == hyprcapture::DecorationPolicy::Remove ||
-                currentWindowShadow() == hyprcapture::DecorationPolicy::Remove;
+            const bool crop = window->fullscreen || currentWindowBorder() == plasmashot::DecorationPolicy::Remove ||
+                currentWindowShadow() == plasmashot::DecorationPolicy::Remove;
             m_editImageRect = globalToLocalRect(crop && window->fullGeometry.contains(window->visibleGeometry)
                                                    ? window->visibleGeometry : window->fullGeometry);
         }
@@ -5391,13 +5360,13 @@ void CaptureOverlay::beginInPlaceEdit(const QImage& capturedImage) {
     // Stage previews open centered at a usable scale; their source geometry
     // belongs to another workspace, not the sidebar thumbnail. Desktop windows
     // retain their original position, including those crossing output edges.
-    const bool stageWindow = m_mode == hyprcapture::CaptureMode::Window && selectedWindow() && selectedWindow()->stagePreview;
-    if (stageWindow || m_scrollResult || (m_mode != hyprcapture::CaptureMode::Window && !rect().contains(m_editImageRect)))
+    const bool stageWindow = m_mode == plasmashot::CaptureMode::Window && selectedWindow() && selectedWindow()->stagePreview;
+    if (stageWindow || m_scrollResult || (m_mode != plasmashot::CaptureMode::Window && !rect().contains(m_editImageRect)))
         m_editImageRect = {};
     if (!m_editor) {
         m_editor = new AnnotationEditor(this);
         m_editor->setObjectName("inPlaceEditor");
-        m_editor->setOcrConfig(m_defaults.ocr, m_defaults.notificationBackend, !hyprcapture::ui::shotResultEnabled());
+        m_editor->setOcrConfig(m_defaults.ocr, m_defaults.notificationBackend, !plasmashot::ui::shotResultEnabled());
         if (auto* canvas = m_editor->findChild<QWidget*>("annotationCanvas")) canvas->installEventFilter(this);
         connect(m_editor, &AnnotationEditor::previewChanged, this, [this] {
             m_hdrEditPreviewDirty = true;
@@ -5409,7 +5378,7 @@ void CaptureOverlay::beginInPlaceEdit(const QImage& capturedImage) {
             update(); // Repaint the mask when the editor moves/resizes its HDR surface.
         });
         connect(m_editor, &AnnotationEditor::captureRectChangeRequested, this, [this](const QRect& requested) {
-            if (!m_editing || m_finishing || m_hdrExportPending || m_scrollResult || m_mode != hyprcapture::CaptureMode::Region) return;
+            if (!m_editing || m_finishing || m_hdrExportPending || m_scrollResult || m_mode != plasmashot::CaptureMode::Region) return;
             const QRect target = requested.intersected(regionCaptureBounds());
             if (!regionSelectionValid(target)) return;
             const QPoint previousStart = m_dragStart, previousEnd = m_dragEnd;
@@ -5418,7 +5387,7 @@ void CaptureOverlay::beginInPlaceEdit(const QImage& capturedImage) {
             auto image = renderResultImage();
             if (image.isNull()) { m_dragStart = previousStart; m_dragEnd = previousEnd; return; }
             queueHdrEditBase();
-            hyprcapture::ui::applyWatermark(image, m_defaults);
+            plasmashot::ui::applyWatermark(image, m_defaults);
             m_editImageRect = target;
             m_editor->replaceCaptureImage(image, target);
             if(m_scrollController) m_scrollController->updateTarget(localToDesktopLogicalRect(target));
@@ -5458,7 +5427,7 @@ void CaptureOverlay::beginInPlaceEdit(const QImage& capturedImage) {
     m_dragging = false;
     m_recordError.clear();
     m_editor->setGeometry(rect());
-    m_editor->setRegionResizeBounds(!m_scrollResult && m_mode == hyprcapture::CaptureMode::Region ? regionCaptureBounds() : QRect());
+    m_editor->setRegionResizeBounds(!m_scrollResult && m_mode == plasmashot::CaptureMode::Region ? regionCaptureBounds() : QRect());
     m_editor->setHdrEnabled(m_defaults.screenshotFormat == "heic");
     m_editor->setSaveActionVisible(!m_defaults.save);
     m_editor->setImage(image, false);
@@ -5490,7 +5459,7 @@ void CaptureOverlay::refreshInPlaceImage() {
         m_editHdrBase = renderScrollResultImage(true);
         applyHdrWatermark(m_editHdrBase, m_defaults);
     } else queueHdrEditBase();
-    hyprcapture::ui::applyWatermark(image, m_defaults);
+    plasmashot::ui::applyWatermark(image, m_defaults);
     if (m_scrollResult)
         m_editor->setScrollImage(image, m_scrollLayout, false);
     else
@@ -5555,13 +5524,13 @@ void CaptureOverlay::pinInPlaceImage() {
     if (!m_editing || m_finishing || !m_editor)
         return;
     const auto image = m_editor->resultImage();
-    const auto path = hyprcapture::ui::runtimeFile("pin", ".png");
-    if (image.isNull() || !hyprcapture::ui::savePrivatePng(image, path)) {
+    const auto path = plasmashot::ui::runtimeFile("pin", ".png");
+    if (image.isNull() || !plasmashot::ui::savePrivatePng(image, path)) {
         m_recordError = tr("Could not prepare the pinned image");
         updateStatus();
         return;
     }
-    const auto socketPath = hyprcapture::ui::runtimeFile("pin-ready", ".socket");
+    const auto socketPath = plasmashot::ui::runtimeFile("pin-ready", ".socket");
     auto* server = new QLocalServer(this);
     server->setSocketOptions(QLocalServer::UserAccessOption);
     if (socketPath.isEmpty() || !server->listen(socketPath)) {
@@ -5696,7 +5665,7 @@ void CaptureOverlay::finishCapture() {
     }
 
     emit finishingStarted();
-    if (m_mode == hyprcapture::CaptureMode::Window) {
+    if (m_mode == plasmashot::CaptureMode::Window) {
         traceTiming(QStringLiteral("fade_start"));
         fadeOutThen([this] { renderAndSaveCapture(); });
         return;
@@ -5714,8 +5683,8 @@ void CaptureOverlay::renderAndSaveCapture() {
     auto image = edited ? m_editedOutput : renderResultImage();
     traceTiming(QStringLiteral("render_result"), renderTimer.elapsed());
     if (image.isNull()) {
-        if (hyprcapture::ui::shotResultEnabled()) {
-            hyprcapture::ui::finishShotResult(2, {}, QStringLiteral("could not render screenshot"));
+        if (plasmashot::ui::shotResultEnabled()) {
+            plasmashot::ui::finishShotResult(2, {}, QStringLiteral("could not render screenshot"));
             endHymissionCaptureInputSuppression();
             qApp->quit();
             return;
@@ -5732,7 +5701,7 @@ void CaptureOverlay::renderAndSaveCapture() {
     QImage hdrImage;
     if (m_defaults.screenshotFormat == "heic" && (m_defaults.save || m_defaults.clipboard || m_defaults.showThumbnail)) {
         hdrImage = edited ? m_editedHdrOutput : renderResultImage(true);
-        if (hdrImage.isNull() || !hyprcapture::ui::hdrHeicAvailable()) {
+        if (hdrImage.isNull() || !plasmashot::ui::hdrHeicAvailable()) {
             m_finishing = false;
             m_recordError = tr("HDR capture data or an encoder is unavailable. Choose SDR output.");
             if (m_editor) m_editor->setEnabled(true);
@@ -5743,20 +5712,20 @@ void CaptureOverlay::renderAndSaveCapture() {
         if (!edited && !m_defaults.watermark.empty()) {
             QImage layer(image.size(), QImage::Format_ARGB32_Premultiplied);
             layer.fill(Qt::transparent);
-            hyprcapture::ui::applyWatermark(layer, m_defaults);
+            plasmashot::ui::applyWatermark(layer, m_defaults);
             QPainter p(&hdrImage);
-            p.drawImage(QPoint(0, 0), hyprcapture::ui::sdrToHdr(layer));
+            p.drawImage(QPoint(0, 0), plasmashot::ui::sdrToHdr(layer));
         }
     }
 
     QElapsedTimer watermarkTimer;
     watermarkTimer.start();
     if (!edited)
-        hyprcapture::ui::applyWatermark(image, m_defaults);
+        plasmashot::ui::applyWatermark(image, m_defaults);
     traceTiming(QStringLiteral("apply_watermark"), watermarkTimer.elapsed());
 
-    if (hyprcapture::ui::shotResultEnabled()) {
-        hyprcapture::ui::finishShotResult(0, image);
+    if (plasmashot::ui::shotResultEnabled()) {
+        plasmashot::ui::finishShotResult(0, image);
         endHymissionCaptureInputSuppression();
         qApp->quit();
         return;
@@ -5768,7 +5737,7 @@ void CaptureOverlay::renderAndSaveCapture() {
                                                                QString::fromStdString(filenameMetadata.windowTitle));
     const QString targetPath = thumbnailTargetPath(m_defaults, plannedOutputPath);
     const QString restoreClipboardPath =
-        (m_defaults.clipboard && m_defaults.showThumbnail) ? hyprcapture::ui::runtimeFile("clipboard", ".json") : QString{};
+        (m_defaults.clipboard && m_defaults.showThumbnail) ? plasmashot::ui::runtimeFile("clipboard", ".json") : QString{};
     bool thumbnailStarted = false;
     if (m_defaults.showThumbnail && m_defaults.save && !edited) {
         const QString previewPath = saveThumbnailPreview(image, m_defaults);
@@ -5783,11 +5752,11 @@ void CaptureOverlay::renderAndSaveCapture() {
         fadeOutThen({});
     }
 
-    hyprcapture::ui::ClipboardSnapshotData clipboardSnapshot;
+    plasmashot::ui::ClipboardSnapshotData clipboardSnapshot;
     if (m_defaults.clipboard && m_defaults.showThumbnail && !restoreClipboardPath.isEmpty()) {
         QElapsedTimer snapshotTimer;
         snapshotTimer.start();
-        clipboardSnapshot = hyprcapture::ui::captureClipboardSnapshotData();
+        clipboardSnapshot = plasmashot::ui::captureClipboardSnapshotData();
         traceTiming(QStringLiteral("clipboard_snapshot_collect"), snapshotTimer.elapsed());
     }
 
@@ -5803,19 +5772,19 @@ void CaptureOverlay::renderAndSaveCapture() {
 
 void CaptureOverlay::saveImage(const QImage& image,
                                const QImage& hdrImage,
-                               hyprcapture::ui::ClipboardSnapshotData clipboardSnapshot,
+                               plasmashot::ui::ClipboardSnapshotData clipboardSnapshot,
                                const QString& outputPath,
                                const QString& restoreClipboardPath,
                                bool thumbnailStarted,
-                               hyprcapture::CaptureMode mode,
-                               hyprcapture::FilenameMetadata filenameMetadata) {
+                               plasmashot::CaptureMode mode,
+                               plasmashot::FilenameMetadata filenameMetadata) {
     const auto defaults = m_defaults;
     const bool edited = !m_editedOutput.isNull();
     std::vector<std::pair<QImage, QImage>> otherScreens;
     if (defaults.save && perMonitorScreenshot()) {
         const QRect mainScreen = localToDesktopLogicalRect(fullscreenCaptureRect());
         const auto append = [&](QImage sdr, QImage hdr) {
-            hyprcapture::ui::applyWatermark(sdr, defaults);
+            plasmashot::ui::applyWatermark(sdr, defaults);
             if (!hdr.isNull()) applyHdrWatermark(hdr, defaults);
             otherScreens.emplace_back(std::move(sdr), std::move(hdr));
         };
@@ -5847,7 +5816,7 @@ void CaptureOverlay::saveImage(const QImage& image,
             writeCaptureOutput(image, hdrImage, defaults, clipboardSnapshot, outputPath, restoreClipboardPath)),
             [](CaptureOutputResult* result) {
                 if (result->temporaryClipboardFile) QFile::remove(result->clipboardPath);
-                hyprcapture::ui::discardClipboardSnapshot(result->restoreClipboardPath);
+                plasmashot::ui::discardClipboardSnapshot(result->restoreClipboardPath);
                 delete result;
             });
         QStringList savedScreens;
@@ -5872,13 +5841,13 @@ void CaptureOverlay::saveImage(const QImage& image,
             traceTiming(QStringLiteral("output_ready"));
             const bool heic = defaults.screenshotFormat == "heic" && defaults.hdrClipboardFormat == "heic";
             if (result->saveError.isEmpty() && result->clipboardRequested) {
-                const bool copied = hyprcapture::ui::copyImageFileToClipboardDetached(
+                const bool copied = plasmashot::ui::copyImageFileToClipboardDetached(
                     result->clipboardPath, heic ? QStringLiteral("image/heic") : QStringLiteral("image/png"),
                     result->temporaryClipboardFile, result->restoreClipboardPath);
                 if (!copied && heic)
                     result->saveError = QStringLiteral("Could not copy HDR HEIC to the clipboard. Check that wl-copy is installed.");
                 else if (!copied)
-                    hyprcapture::ui::copyImageToClipboard(image);
+                    plasmashot::ui::copyImageToClipboard(image);
             }
             if ((defaults.save && result->savedPath != outputPath) || !result->saveError.isEmpty()) {
                 overlay->m_finishing = false;
@@ -5895,11 +5864,11 @@ void CaptureOverlay::saveImage(const QImage& image,
                                    filenameMetadata, savedScreens, extraScreenFailed] {
                 self->endHymissionCaptureInputSuppression();
                 if (defaults.save)
-                    hyprcapture::ui::showScreenshotNotification(defaults, mode, filenameMetadata, result->savedPath);
+                    plasmashot::ui::showScreenshotNotification(defaults, mode, filenameMetadata, result->savedPath);
                 for (const auto& path : savedScreens)
-                    hyprcapture::ui::showScreenshotNotification(defaults, mode, filenameMetadata, path);
+                    plasmashot::ui::showScreenshotNotification(defaults, mode, filenameMetadata, path);
                 if (extraScreenFailed)
-                    hyprcapture::ui::showNotification(defaults.notificationBackend, tr("HyprCapture"), tr("Could not save one or more monitor images."));
+                    plasmashot::ui::showNotification(defaults.notificationBackend, tr("PlasmaShot"), tr("Could not save one or more monitor images."));
                 if (result->showThumbnail && !thumbnailStarted)
                     self->showThumbnail(defaults.screenshotFormat == "heic" ? saveThumbnailPreview(image, self->m_defaults) : result->savedPath,
                                         result->savedPath, result->restoreClipboardPath, hdrImage, image);
@@ -5922,13 +5891,13 @@ void CaptureOverlay::showThumbnail(const QString& previewPath, const QString& ta
         return;
 
     QStringList args{"--thumbnail-window", previewPath, "--thumbnail-timeout-ms", QString::number(m_defaults.thumbnailTimeoutMs)};
-    const QString hdrPath = hyprcapture::ui::saveHdrThumbnail(hdrPreview);
+    const QString hdrPath = plasmashot::ui::saveHdrThumbnail(hdrPreview);
     if (!hdrPath.isEmpty()) args << "--thumbnail-hdr-preview" << hdrPath;
     args << "--thumbnail-monitor" << qString(m_defaults.thumbnailMonitor);
-    for (const auto &argument : hyprcapture::thumbnailStyleArguments(m_defaults))
+    for (const auto &argument : plasmashot::thumbnailStyleArguments(m_defaults))
         args << qString(argument);
     args << "--language" << qString(m_defaults.language);
-    hyprcapture::CaptureSession saveSession;
+    plasmashot::CaptureSession saveSession;
     saveSession.id = "thumbnail-save";
     saveSession.defaults = m_defaults;
     saveSession.defaults.mode = m_mode;
@@ -5936,18 +5905,18 @@ void CaptureOverlay::showThumbnail(const QString& previewPath, const QString& ta
     saveSession.filenameMetadata = metadata;
     // Expand metadata and time once, at capture time. Escape percent signs so
     // strftime does not interpret a title containing percent on manual save.
-    QString filename = QString::fromStdString(hyprcapture::makeTimestampedFilename(
+    QString filename = QString::fromStdString(plasmashot::makeTimestampedFilename(
         m_defaults.filenameTemplate, metadata.windowClass, metadata.windowTitle));
     filename.replace("%", "%%");
     saveSession.defaults.filenameTemplate = filename.toStdString();
-    const auto requestPath = hyprcapture::ui::runtimeFile("thumbnail-save", ".json");
+    const auto requestPath = plasmashot::ui::runtimeFile("thumbnail-save", ".json");
     QString fullSdrPath, fullHdrPath;
     if (!m_defaults.save && m_defaults.screenshotFormat == "heic") {
-        fullSdrPath = hyprcapture::ui::runtimeFile("thumbnail-save-sdr", ".png");
-        if (!hyprcapture::ui::savePrivatePng(fullImage, fullSdrPath)) fullSdrPath.clear();
-        fullHdrPath = hyprcapture::ui::saveHdrThumbnail(hdrPreview, true);
+        fullSdrPath = plasmashot::ui::runtimeFile("thumbnail-save-sdr", ".png");
+        if (!plasmashot::ui::savePrivatePng(fullImage, fullSdrPath)) fullSdrPath.clear();
+        fullHdrPath = plasmashot::ui::saveHdrThumbnail(hdrPreview, true);
     }
-    if (writePrivateTextFile(requestPath, QByteArray::fromStdString(hyprcapture::encodeSessionJson(saveSession)))) {
+    if (writePrivateTextFile(requestPath, QByteArray::fromStdString(plasmashot::encodeSessionJson(saveSession)))) {
         args << "--thumbnail-save-session" << requestPath;
         if (!fullSdrPath.isEmpty()) args << "--thumbnail-save-sdr" << fullSdrPath;
         if (!fullHdrPath.isEmpty()) args << "--thumbnail-save-hdr" << fullHdrPath;
@@ -5973,7 +5942,7 @@ void CaptureOverlay::showThumbnail(const QString& previewPath, const QString& ta
 }
 
 void CaptureOverlay::cancelCapture() {
-    if (hyprcapture::ui::shotResultEnabled()) hyprcapture::ui::finishShotResult(1);
+    if (plasmashot::ui::shotResultEnabled()) plasmashot::ui::finishShotResult(1);
     invalidateHdrEditBase();
     m_finishing = true;
     if (m_editing && m_editor) {

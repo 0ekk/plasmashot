@@ -6,7 +6,7 @@
 #include <memory>
 #include <utility>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 
 // Only completed private compositor artifacts may be mapped: their producer
 // must never modify/truncate them after publishing the session. Unlinking is
@@ -51,4 +51,4 @@ inline std::pair<QImage, QImage> mapScrollSdrHdr(QFile& file, int width, int hei
     return {sdr, hdr};
 }
 
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

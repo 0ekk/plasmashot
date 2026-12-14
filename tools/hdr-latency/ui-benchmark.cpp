@@ -17,7 +17,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include <vector>
-using namespace hyprcapture;
+using namespace plasmashot;
 using Clock = std::chrono::steady_clock;
 static void publish(const unsigned char *data, size_t bytes) {
   int fd =

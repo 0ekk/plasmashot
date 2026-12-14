@@ -6,7 +6,7 @@ extern "C" {
 }
 #include <cassert>
 #include <nlohmann/json.hpp>
-using namespace hyprcapture;
+using namespace plasmashot;
 int main() {
     auto* L = luaL_newstate();
     assert(L);

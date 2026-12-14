@@ -6,7 +6,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-namespace hyprcapture {
+namespace plasmashot {
 AudioSession::~AudioSession() {
     abandon();
     m_worker.request_stop();
@@ -31,7 +31,7 @@ SupervisedProcess AudioSession::spawn(const std::vector<std::string>& args, int 
 }
 bool AudioSession::start(const CaptureDefaults& defaults, const std::filesystem::path& video,
                          std::string helper, std::string shell, std::vector<std::string> environment, std::string& error) {
-    auto pattern = (video.parent_path() / ".hyprcapture-sound-XXXXXX").string();
+    auto pattern = (video.parent_path() / ".plasmashot-sound-XXXXXX").string();
     if (!mkdtemp(pattern.data())) { error = "Cannot create audio recovery directory: " + std::string(strerror(errno)); return false; }
     m_directory = pattern; m_helper = std::move(helper); m_shell = std::move(shell); m_environment = std::move(environment);
     int control[2], events[2];

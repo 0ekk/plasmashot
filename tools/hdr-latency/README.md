@@ -3,13 +3,13 @@
 Standalone experiments; these targets are not part of the product build.
 
 ```sh
-cmake -S tools/hdr-latency -B /tmp/hyprcapture-hdr-tools -DCMAKE_BUILD_TYPE=Release
-cmake --build /tmp/hyprcapture-hdr-tools -j2
-/tmp/hyprcapture-hdr-tools/fp16-probe                     # capabilities only
-/tmp/hyprcapture-hdr-tools/fp16-probe --show              # temporary 3-second xdg window
-/tmp/hyprcapture-hdr-tools/fp16-probe --show --parametric # sRGB + ext_linear + 80-nit normalization
+cmake -S tools/hdr-latency -B /tmp/plasmashot-hdr-tools -DCMAKE_BUILD_TYPE=Release
+cmake --build /tmp/plasmashot-hdr-tools -j2
+/tmp/plasmashot-hdr-tools/fp16-probe                     # capabilities only
+/tmp/plasmashot-hdr-tools/fp16-probe --show              # temporary 3-second xdg window
+/tmp/plasmashot-hdr-tools/fp16-probe --show --parametric # sRGB + ext_linear + 80-nit normalization
 # Default render node: /dev/dri/renderD128; override with --render-node PATH.
-tools/hdr-latency/run-benchmarks.sh /tmp/hyprcapture-hdr-tools /tmp/hdr-latency-results
+tools/hdr-latency/run-benchmarks.sh /tmp/plasmashot-hdr-tools /tmp/hdr-latency-results
 ```
 
 Dependencies: CMake, C++23, wayland-scanner/protocols, wayland-client, GBM,
@@ -41,9 +41,9 @@ coverage. `PQ_readback` already produces CPU RGB30 channel order.
 Build the product plugin and helper with diagnostics, then prepare scripts:
 
 ```sh
-cmake -S . -B /tmp/hyprcapture-hdr-phase1 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
-cmake --build /tmp/hyprcapture-hdr-phase1 --target hyprcapture hyprcapture-ui -j2
-tools/hdr-latency/measure-live.py --prepare /tmp/hyprcapture-hdr-phase1 --out "$HOME/.cache/hyprcapture-hdr-phase1-new"
+cmake -S . -B /tmp/plasmashot-hdr-phase1 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build /tmp/plasmashot-hdr-phase1 --target plasmashot plasmashot-ui -j2
+tools/hdr-latency/measure-live.py --prepare /tmp/plasmashot-hdr-phase1 --out "$HOME/.cache/plasmashot-hdr-phase1-new"
 ```
 
 `--prepare` only reads compositor state and writes reviewable scripts/binary
@@ -65,7 +65,7 @@ option values. Before activation verify the saved state still matches the
 current session; do not reuse it after another plugin/config upgrade.
 
 ```sh
-tools/hdr-latency/measure-live.py --out "$HOME/.cache/hyprcapture-hdr-phase1-new" --record hdr-window --seconds 30
+tools/hdr-latency/measure-live.py --out "$HOME/.cache/plasmashot-hdr-phase1-new" --record hdr-window --seconds 30
 # Now manually open a screenshot, select the same target, scroll once, then cancel.
 # Repeat hdr-region, hdr-window-png, sdr-window, sdr-region; 5 trials each.
 # Change output HDR/SDR yourself. Keep target, native dimensions, content,
@@ -97,7 +97,7 @@ prepares `activate-before.sh`, `activate-cpu.sh`, `activate-after.sh`, `restore.
 They change only the helper option; **no plugin swapping and no plugin timing
 option changes**. The phase-1 directory is reserved and must never be overwritten.
 `before` is the original executable; `cpu` is the new executable with
-`HYPRCAPTURE_HDR_DMABUF=0`, giving PQ fallback plus presentation instrumentation;
+`PLASMASHOT_HDR_DMABUF=0`, giving PQ fallback plus presentation instrumentation;
 `after` enables FP16. Scripts and binary checksums are reviewable before execution.
 
 No desktop startup acceptance was inferred from the offscreen tests. Measure
@@ -140,7 +140,7 @@ the captured frame fresh. Its synchronous readback/real-background passes remain
 a distinct source of latency, measurable via hydrate_dispatch and plugin logs.
 
 Explicit offscreen diagnostic:
-`QT_QPA_PLATFORM=offscreen HYPRCAPTURE_EDITOR_BENCHMARK=1 BUILD/test-ui/hyprcapture-in-place-editor-test hdrEditorCompositionBenchmark`
+`QT_QPA_PLATFORM=offscreen PLASMASHOT_EDITOR_BENCHMARK=1 BUILD/test-ui/plasmashot-in-place-editor-test hdrEditorCompositionBenchmark`
 uses a prehydrated 2386×1656 HDR real-background fixture. It checks async output
 against synchronous native HDR composition; it excludes live compositor/IPC.
 `editor-background-benchmark` isolates the erased SDR→HDR background conversion.

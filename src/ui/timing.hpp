@@ -10,10 +10,10 @@
 #include <cstdio>
 #include <utility>
 
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 
 inline bool timingEnabled() {
-    return qEnvironmentVariableIsSet("HYPRCAPTURE_TIMING") || qEnvironmentVariableIsSet("HYPRCAPTURE_TIMING_FILE");
+    return qEnvironmentVariableIsSet("PLASMASHOT_TIMING") || qEnvironmentVariableIsSet("PLASMASHOT_TIMING_FILE");
 }
 
 inline void traceTiming(const QString& event, qint64 elapsedMs = -1, qint64 elapsedUs = -1) {
@@ -30,7 +30,7 @@ inline void traceTiming(const QString& event, qint64 elapsedMs = -1, qint64 elap
     if (elapsedUs >= 0)
         line += QStringLiteral(" elapsed_us=%1").arg(elapsedUs);
     line += QLatin1Char('\n');
-    const QString path = qEnvironmentVariable("HYPRCAPTURE_TIMING_FILE");
+    const QString path = qEnvironmentVariable("PLASMASHOT_TIMING_FILE");
     if (!path.isEmpty()) {
         QFile file(path);
         if (isPrivateRuntimePath(path) && file.open(QIODevice::WriteOnly | QIODevice::Append))
@@ -58,4 +58,4 @@ class ScopedUiTiming {
     std::chrono::steady_clock::time_point m_started;
 };
 
-} // namespace hyprcapture::ui
+} // namespace plasmashot::ui

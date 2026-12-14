@@ -7,7 +7,7 @@ void require(bool value, const char* reason) {
     if (!value) { std::cerr << reason << '\n'; std::exit(1); }
 }
 int main() {
-    using namespace hyprcapture::shot;
+    using namespace plasmashot::shot;
     const auto root = runtimeRoot();
     require(!root.empty(), "private runtime root");
     auto directory = root + "/shot-path-test-XXXXXX";

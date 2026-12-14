@@ -7,7 +7,7 @@
 #include <iostream>
 #include <unistd.h>
 
-using namespace hyprcapture;
+using namespace plasmashot;
 
 namespace {
 

@@ -1,5 +1,5 @@
 #pragma once
-namespace hyprcapture::color {
+namespace plasmashot::color {
 inline constexpr const char* sdrResolveVertex = R"(#version 300 es
 void main() {
     vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));

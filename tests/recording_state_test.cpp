@@ -59,9 +59,9 @@ nlohmann::json queryJson(const std::filesystem::path& path) {
 } // namespace
 
 int main() {
-    using namespace hyprcapture;
+    using namespace plasmashot;
 
-    char directoryTemplate[] = "/tmp/hyprcapture-state-test-XXXXXX";
+    char directoryTemplate[] = "/tmp/plasmashot-state-test-XXXXXX";
     const auto* directory = mkdtemp(directoryTemplate);
     require(directory != nullptr, "private test directory created");
     require(chmod(directory, 0700) == 0, "private test directory permissions set");
@@ -138,6 +138,6 @@ int main() {
 
     std::filesystem::remove(directory);
 
-    std::cout << "hyprcapture recording state tests passed\n";
+    std::cout << "plasmashot recording state tests passed\n";
     return 0;
 }

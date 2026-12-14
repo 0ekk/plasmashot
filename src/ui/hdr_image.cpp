@@ -6,10 +6,10 @@
 #include <QtCore/qfloat16.h>
 #include <memory>
 #include <thread>
-#ifdef HYPRCAPTURE_HAVE_ULTRAHDR
+#ifdef PLASMASHOT_HAVE_ULTRAHDR
 #include <ultrahdr_api.h>
 #endif
-namespace hyprcapture::ui {
+namespace plasmashot::ui {
 bool isHdrImage(const QImage& image) {
     return image.format() == QImage::Format_RGBA16FPx4 || image.format() == QImage::Format_RGBA16FPx4_Premultiplied ||
            image.format() == QImage::Format_RGBA32FPx4 || image.format() == QImage::Format_RGBA32FPx4_Premultiplied;
@@ -90,7 +90,7 @@ QImage sdrToHdr(const QImage& image, float referenceNits) {
     return output;
 }
 bool hdrHeicAvailable() {
-#ifdef HYPRCAPTURE_HAVE_ULTRAHDR
+#ifdef PLASMASHOT_HAVE_ULTRAHDR
     // Probe the actual backend once; a libuhdr built without HEIF must not
     // advertise a format that it cannot encode.
     static const bool available = [] {
@@ -113,19 +113,22 @@ bool hdrHeicAvailable() {
     return false;
 #endif
 }
-bool saveHdrHeic(const QImage& image, const QString& path, QString* error, const QImage& sdrBase) {
+bool encodeHdrHeic(const QImage& image, const QImage& sdrBase, QString* error,
+                   const std::function<bool(QByteArrayView)>& consume) {
     const auto fail = [&](const QString& message) { if (error) *error = message; return false; };
-#ifdef HYPRCAPTURE_HAVE_ULTRAHDR
+#ifdef PLASMASHOT_HAVE_ULTRAHDR
     if (!hdrHeicAvailable()) return fail(QStringLiteral("No gain-map HEIC encoder is available"));
     if (!isHdrImage(image)) return fail(QStringLiteral("HDR capture data is unavailable"));
-    if (QFile::exists(path)) return fail(QStringLiteral("Output already exists"));
     auto linear = image.convertToFormat(QImage::Format_RGBA16FPx4);
     auto sdr = sdrBase.isNull() ? hdrToSdr(image) : sdrBase.convertToFormat(QImage::Format_RGBA8888);
     if (sdr.size() != image.size()) return fail(QStringLiteral("SDR and HDR dimensions differ"));
     if (linear.isNull() || sdr.isNull()) return fail(QStringLiteral("Could not prepare HDR pixels"));
     // libuhdr's linear units are 203 nits, while our scRGB transport is 80.
     // Use BT.2020 for gain computation so negative scRGB (P3 colors) survives.
-    float peakNits = 203;
+    // libuhdr requires max display capacity > min (1.0). Even an HDR frame
+    // containing only diffuse tones needs a nondegenerate metadata interval.
+    // This floor is for the target display only; it does not boost any pixel.
+    float peakNits = 204;
     for (int y = 0; y < linear.height(); ++y) {
         auto* row = reinterpret_cast<qfloat16*>(linear.scanLine(y));
         for (int x = 0; x < linear.width(); ++x, row += 4) {
@@ -165,21 +168,31 @@ bool saveHdrHeic(const QImage& image, const QString& path, QString* error, const
         !check(uhdr_encode(encoder.get()))) return false;
     const auto* stream = uhdr_get_encoded_stream(encoder.get());
     if (!stream || !stream->data || !stream->data_sz) return fail(QStringLiteral("HEIC encoder returned no data"));
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly, QFileDevice::ReadOwner | QFileDevice::WriteOwner)) return fail(file.errorString());
-    if (!file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)) { file.remove(); return fail(file.errorString()); }
-    const auto* bytes = static_cast<const char*>(stream->data);
-    size_t remaining = stream->data_sz;
-    while (remaining) {
-        const auto written = file.write(bytes, qint64(remaining));
-        if (written <= 0) { const auto message = file.errorString(); file.remove(); return fail(message); }
-        bytes += written; remaining -= size_t(written);
-    }
-    if (!file.flush()) { const auto message = file.errorString(); file.remove(); return fail(message); }
-    return true;
+    return consume(QByteArrayView(static_cast<const char*>(stream->data), qsizetype(stream->data_sz)));
 #else
-    Q_UNUSED(image); Q_UNUSED(path); Q_UNUSED(sdrBase);
+    Q_UNUSED(image); Q_UNUSED(consume); Q_UNUSED(sdrBase);
     return fail(QStringLiteral("HEIC support was not built"));
 #endif
 }
-} // namespace hyprcapture::ui
+bool saveHdrHeic(const QImage& image, const QString& path, QString* error, const QImage& sdrBase) {
+    const auto fail = [&](const QString& message) { if (error) *error = message; return false; };
+    if (QFile::exists(path)) return fail(QStringLiteral("Output already exists"));
+    return encodeHdrHeic(image, sdrBase, error, [&](QByteArrayView bytes) {
+        QFile file(path);
+        const auto permissions = QFileDevice::ReadOwner | QFileDevice::WriteOwner;
+        if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly, permissions)) return fail(file.errorString());
+        const auto removeIncomplete = [&] {
+            const auto message = file.errorString();
+            file.remove();
+            return fail(message);
+        };
+        if (!file.setPermissions(permissions)) return removeIncomplete();
+        while (!bytes.empty()) {
+            const auto written = file.write(bytes.data(), bytes.size());
+            if (written <= 0) return removeIncomplete();
+            bytes = bytes.sliced(written);
+        }
+        return file.flush() || removeIncomplete();
+    });
+}
+} // namespace plasmashot::ui

@@ -4,7 +4,7 @@
 #include <cassert>
 #include <limits>
 
-using namespace hyprcapture;
+using namespace plasmashot;
 using Pixel = std::array<unsigned char, 4>;
 
 static RecordingCursorImage image(RecordingCursorBox box, std::vector<unsigned char> pixels) {

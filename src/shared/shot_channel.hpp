@@ -11,11 +11,11 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-namespace hyprcapture::shot {
+namespace plasmashot::shot {
 // Reuse the export_pipe namespace, with a private subdirectory per invocation.
 inline std::string runtimeRoot() {
     for (const auto* base : {"/dev/shm", "/tmp"}) {
-        auto path = std::string(base) + "/hyprcapture-" + std::to_string(geteuid());
+        auto path = std::string(base) + "/plasmashot-" + std::to_string(geteuid());
         if (mkdir(path.c_str(), 0700) < 0 && errno != EEXIST) continue;
         struct stat st{};
         if (lstat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode) && st.st_uid == geteuid() && (st.st_mode & 0777) == 0700)
@@ -65,4 +65,4 @@ inline uint64_t payloadSize(std::string_view header) {
     for (int i = 1; i < 9; ++i) size = (size << 8) | static_cast<unsigned char>(header[i]);
     return size;
 }
-} // namespace hyprcapture::shot
+} // namespace plasmashot::shot

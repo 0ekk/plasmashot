@@ -6,7 +6,7 @@ static void require(bool result, const char* message) {
     if (!result) { std::fprintf(stderr, "%s\n", message); std::exit(1); }
 }
 int main() {
-    using hyprcapture::usableRealBackground;
+    using plasmashot::usableRealBackground;
     require(!usableRealBackground(false, false, false), "absent prepass cannot succeed");
     require(usableRealBackground(true, false, false), "unblurred targets retain their ordinary prepass");
     // With shader blending the only later draw contains the target window.

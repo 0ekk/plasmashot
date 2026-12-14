@@ -7,7 +7,7 @@
 #include <sys/types.h>
 #include <vector>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 // Hyprland uses SA_NOCLDWAIT, so its plugins cannot retrieve child exit
 // statuses with waitpid. A shell supervisor owns the child and reports its
@@ -26,4 +26,4 @@ SupervisedProcess spawnSupervisedProcess(const std::string& shell, const std::ve
 // group. The predicate is checked at least every 50 ms while the child lives.
 std::optional<int> waitSupervisedProcess(SupervisedProcess& process, const std::function<bool()>& terminate = {});
 
-} // namespace hyprcapture
+} // namespace plasmashot

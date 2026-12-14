@@ -6,7 +6,7 @@
 #include <filesystem>
 #include <stop_token>
 
-namespace hyprcapture {
+namespace plasmashot {
 
 struct OcrCommand {
     std::vector<std::string> argv;
@@ -19,8 +19,13 @@ struct OcrCommand {
 // ~/ in each parsed argument expands HOME. Substitute {image} after splitting.
 OcrCommand splitOcrCommand(std::string_view command, std::string_view image);
 
+// Preview recognition is limited to positioned local engines. Paddle and custom
+// adapters must run inside an isolated network namespace for automatic jobs.
+bool ocrSupportsPreviewSelection(const OcrConfig& config);
+OcrResponse runPreviewOcrEngine(const std::filesystem::path& png, const OcrConfig& config, std::stop_token stop = {});
+
 // Blocking worker API. Caller owns the SDR PNG and must remove it afterwards.
 // mode=off is an error. Never call from the compositor/UI event thread.
 OcrResponse runOcrEngine(const std::filesystem::path& png, const OcrConfig& config, std::stop_token stop = {}, bool ignoreApiCache = false);
 
-} // namespace hyprcapture
+} // namespace plasmashot

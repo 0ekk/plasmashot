@@ -12,7 +12,7 @@
 #include <sched.h>
 #include <thread>
 
-namespace hyprcapture::audio::aec {
+namespace plasmashot::audio::aec {
 const ModelFile modelFiles[4] = {
     {"dtln_aec_256_1.tflite", "4a3a588b69fd79d837bc068b579a26faa92cac39dddbb00001d2dc1c3d869d60"},
     {"dtln_aec_256_2.tflite", "fa2590243aad1bf893c5be45b20709e8c50feec65e3604d1d52bae6eeddc23d3"},
@@ -32,29 +32,29 @@ QString firstExisting(const QStringList& paths) {
     return paths.value(0);
 }
 }
-QString dataDirectory() { return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/hyprcapture/aec"; }
+QString dataDirectory() { return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/plasmashot/aec"; }
 QString modelDirectory() {
-    if (qEnvironmentVariableIsSet("HYPRCAPTURE_AEC_MODEL_DIR")) return qEnvironmentVariable("HYPRCAPTURE_AEC_MODEL_DIR");
-#ifdef HYPRCAPTURE_AEC_MODEL_DIR
-    if (QDir(HYPRCAPTURE_AEC_MODEL_DIR).exists()) return HYPRCAPTURE_AEC_MODEL_DIR;
+    if (qEnvironmentVariableIsSet("PLASMASHOT_AEC_MODEL_DIR")) return qEnvironmentVariable("PLASMASHOT_AEC_MODEL_DIR");
+#ifdef PLASMASHOT_AEC_MODEL_DIR
+    if (QDir(PLASMASHOT_AEC_MODEL_DIR).exists()) return PLASMASHOT_AEC_MODEL_DIR;
 #endif
-    const auto packaged = QCoreApplication::applicationDirPath() + "/../share/hyprcapture/aec/models";
+    const auto packaged = QCoreApplication::applicationDirPath() + "/../share/plasmashot/aec/models";
     if (QDir(packaged).exists()) return QDir(packaged).absolutePath();
     return dataDirectory() + "/models";
 }
 QString nativeComponent(const QString& name) {
     const auto app = QCoreApplication::applicationDirPath();
-    return firstExisting({app + "/" + name, app + "/../lib/hyprcapture/" + name,
-                          app + "/../lib64/hyprcapture/" + name, dataDirectory() + "/runtime/" + name});
+    return firstExisting({app + "/" + name, app + "/../lib/plasmashot/" + name,
+                          app + "/../lib64/plasmashot/" + name, dataDirectory() + "/runtime/" + name});
 }
 QString runtimeLibrary() {
-    if (qEnvironmentVariableIsSet("HYPRCAPTURE_TFLITE_LIBRARY")) return qEnvironmentVariable("HYPRCAPTURE_TFLITE_LIBRARY");
-#ifdef HYPRCAPTURE_TFLITE_LIBRARY
-    if (QFileInfo::exists(HYPRCAPTURE_TFLITE_LIBRARY)) return HYPRCAPTURE_TFLITE_LIBRARY;
+    if (qEnvironmentVariableIsSet("PLASMASHOT_TFLITE_LIBRARY")) return qEnvironmentVariable("PLASMASHOT_TFLITE_LIBRARY");
+#ifdef PLASMASHOT_TFLITE_LIBRARY
+    if (QFileInfo::exists(PLASMASHOT_TFLITE_LIBRARY)) return PLASMASHOT_TFLITE_LIBRARY;
 #endif
     return nativeComponent("libtensorflowlite_c.so");
 }
-QString workerPath() { return QCoreApplication::applicationDirPath() + "/hyprcapture-aec"; }
+QString workerPath() { return QCoreApplication::applicationDirPath() + "/plasmashot-aec"; }
 QString effectiveCpuQuota(const QStringList& limits) {
     double quota = -1;
     for (const auto& limit : limits) {
@@ -101,7 +101,7 @@ QString fingerprint(const QString& backend) {
         for (const auto& library : QDir(directory).entryList({"libswresample.so.*", "libavutil.so.*", "libfftw3.so.*"}, QDir::Files | QDir::NoSymLinks))
             stable += fileHash(directory + "/" + library);
     if (backend == "npu") {
-        stable += fileHash(nativeComponent("libhyprcapture-aec-openvino.so"));
+        stable += fileHash(nativeComponent("libplasmashot-aec-openvino.so"));
         stable += read("/sys/module/intel_vpu/version", 256);
         for (const auto& d : QDir("/sys/class/accel").entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
             stable += read("/sys/class/accel/" + d + "/device/vendor", 256) + read("/sys/class/accel/" + d + "/device/device", 256);
@@ -115,7 +115,7 @@ QString fingerprint(const QString& backend) {
     return QString::fromLatin1(QCryptographicHash::hash(stable, QCryptographicHash::Sha256).toHex());
 }
 QString cachePath(const QString& backend) {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/hyprcapture/aec/" + (backend == "npu" ? "npu" : "cpu") + ".json";
+    return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/plasmashot/aec/" + (backend == "npu" ? "npu" : "cpu") + ".json";
 }
 bool modelsValid(int size, QString* error) {
     if (size != 256 && size != 512) return false;
