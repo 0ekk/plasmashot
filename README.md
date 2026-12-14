@@ -14,7 +14,7 @@ PlasmaShot is a screenshot and screen recording tool for Wayland, in two edition
 
 All Hyprland configuration examples in this document use the Lua config API available in Hyprland 0.56 and later.
 
-See the [changelog](https://0ekk.github.io/plasmashot/) for release history and unreleased changes.
+See [GitHub Releases](https://github.com/0ekk/plasmashot/releases) for release notes. Releases up to 0.7.0 were published by the upstream [HyprCapture](https://github.com/gfhdhytghd/HyprCapture/releases) project.
 
 > [!IMPORTANT]
 > `hyprpm` builds the compositor plugin and installs the helper to `~/.local/bin/plasmashot-ui`. Set `plugin.plasmashot.helper` with `hl.config` only when you want to override that default helper path.
