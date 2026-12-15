@@ -51,6 +51,8 @@ public:
     [[nodiscard]] QString copyResult(ResultReceipt &result, QByteArray image, bool heic = false);
     [[nodiscard]] QString undoResult(ResultReceipt &result);
     [[nodiscard]] QString publishText(quint64 generation, QByteArray utf8);
+    // Pins outlive their capture generation: text is accepted only while the session is unlocked.
+    [[nodiscard]] QString publishPinText(QByteArray utf8);
 
 Q_SIGNALS:
     void revoked();

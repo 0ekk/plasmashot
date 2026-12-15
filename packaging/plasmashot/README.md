@@ -50,6 +50,8 @@ The effect then uses private KWin interfaces that nobody has checked for that ve
 
 For a packaging-only fix, raise `pkgrel` and skip the tag.
 
+Release `0.8.2-1` lets you select and copy text in desktop pins; see [Plasma OCR](../../docs/ocr.md#plasma-wayland). The editor and the effect change: finish any open capture, close pins and result cards, upgrade the package, and reload the effect using the commands below on the same KWin version.
+
 Release `0.8.1-1` lets you [build against an unreviewed KWin](#build-for-an-unreviewed-kwin) at your own risk. The editor and effect code is unchanged from `0.8.0-1`; the upgrade reloads the effect as usual.
 
 Release `0.8.0-1` is the first release built from a GitHub tag. Its code is the same as `0.7.0-47`; only the version changes. The KWin effect's code is unchanged from `0.7.0-42`: finish or cancel any open capture and install the package.

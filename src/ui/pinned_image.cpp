@@ -1,6 +1,9 @@
 #include "ui/pinned_image.hpp"
 
+#include "shared/ocr_engine.hpp"
 #include "ui/clipboard_utils.hpp"
+#include "ui/i18n.hpp"
+#include "ui/live_text_layer.hpp"
 
 #include <LayerShellQt/Window>
 
@@ -9,14 +12,18 @@
 #include <QCoreApplication>
 #include <QCursor>
 #include <QFile>
+#include <QFontMetricsF>
 #include <QImageReader>
 #include <QKeyEvent>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPaintEvent>
 #include <QPointer>
 #include <QRegion>
 #include <QScreen>
+#include <QTimer>
+#include <QTransform>
 #include <QWheelEvent>
 #include <QWidget>
 #include <QWindow>
@@ -24,6 +31,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <thread>
 #include <vector>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -41,13 +49,21 @@ QString pinText(const char* text) {
 
 class PinSurface;
 
-struct PinState {
+struct PinState : std::enable_shared_from_this<PinState> {
     QImage image;
     QPointF origin;
     qreal zoom = 1.0;
     QSizeF logicalImageSize;
     std::vector<QPointer<PinSurface>> surfaces;
     bool closing = false;
+    // Recognized text in image pixels. anchor and caret are offsets into text.text.
+    plasmashot::ui::LiveTextLayout text;
+    plasmashot::ui::TextPublisher publish;
+    int anchor = -1, caret = -1;
+    bool copying = false;
+    QString notice;
+    QTimer noticeTimer;
+    std::jthread recognition; // Declared last: it stops and joins before the members above are destroyed.
 
     QRectF imageRect() const {
         return QRectF(origin, logicalImageSize * zoom);
@@ -56,6 +72,18 @@ struct PinState {
         const auto image = imageRect();
         return QRectF(image.right() - kCloseButtonSize - 4, image.top() + 4, kCloseButtonSize, kCloseButtonSize);
     }
+    QTransform imageTransform() const {
+        const QRectF target = imageRect();
+        return QTransform::fromTranslate(target.x(), target.y()).scale(target.width() / image.width(), target.height() / image.height());
+    }
+    QPointF imagePoint(const QPointF& desktop) const { return imageTransform().inverted().map(desktop); }
+    // Spaces between words and lines stay free for moving the pin.
+    bool textAt(const QPointF& desktop) const { return text.contains(imagePoint(desktop), false); }
+    QString selectedText() const { return anchor < 0 || caret < 0 ? QString{} : text.copiedText(anchor, caret); }
+    void select(int begin, int end);
+    void copy(bool all);
+    void showNotice(const QString& message);
+    void repaint();
     void refresh();
     void close();
 };
@@ -97,6 +125,10 @@ class PinSurface final : public QWidget {
         if (!damage.isEmpty()) update(damage);
     }
 
+    void repaintImage() {
+        if (!m_paintedBounds.isEmpty()) update(m_paintedBounds);
+    }
+
     QScreen* targetScreen() const { return m_screen.data(); }
 
     void setTargetScreen(QScreen* screen) {
@@ -121,44 +153,89 @@ class PinSurface final : public QWidget {
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
         painter.translate(-m_screen->geometry().topLeft());
         painter.drawImage(m_state->imageRect(), m_state->image);
+        painter.setRenderHint(QPainter::Antialiasing);
+        if (m_state->anchor >= 0 && m_state->anchor != m_state->caret) {
+            QColor selected = palette().color(QPalette::Highlight);
+            selected.setAlphaF(.45);
+            painter.fillPath(m_state->imageTransform().map(m_state->text.selection(m_state->anchor, m_state->caret)), selected);
+        }
 
         const QRectF close = m_state->closeRect();
-        painter.setRenderHint(QPainter::Antialiasing);
         painter.setPen(Qt::NoPen);
         painter.setBrush(m_hoverClose ? QColor(210, 45, 55, 235) : QColor(30, 32, 36, 205));
         painter.drawRoundedRect(close, 7, 7);
         painter.setPen(QPen(Qt::white, 1.8, Qt::SolidLine, Qt::RoundCap));
         painter.drawLine(close.topLeft() + QPointF(9, 9), close.bottomRight() - QPointF(9, 9));
         painter.drawLine(close.topRight() + QPointF(-9, 9), close.bottomLeft() + QPointF(9, -9));
+
+        if (!m_state->notice.isEmpty()) {
+            const QRectF image = m_state->imageRect();
+            const QFontMetricsF metrics(font());
+            const qreal width = std::min(image.width() - 8, metrics.horizontalAdvance(m_state->notice) + 24);
+            const QRectF pill(image.center().x() - width / 2, image.bottom() - 40, width, 32);
+            painter.setClipRect(image, Qt::IntersectClip);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(30, 32, 36, 220));
+            painter.drawRoundedRect(pill, 16, 16);
+            painter.setPen(Qt::white);
+            painter.drawText(pill, Qt::AlignCenter, metrics.elidedText(m_state->notice, Qt::ElideRight, width - 16));
+        }
     }
 
     void mousePressEvent(QMouseEvent* event) override {
+        const QPointF position = desktopPosition(event->position());
+        // Qt sends no context menu event for an accepted press, so the right press opens the menu itself.
+        if (event->button() == Qt::RightButton && (m_state->textAt(position) || !m_state->selectedText().isEmpty())) {
+            activateKeyboard();
+            showTextMenu(event->globalPosition().toPoint());
+            event->accept();
+            return;
+        }
         if (event->button() != Qt::LeftButton) {
             QWidget::mousePressEvent(event);
             return;
         }
-        // Hover must not steal focus from the desktop behind the pin.
-        // Explicit clicks opt in so Esc remains available after interaction.
-        if (auto* layer = LayerShellQt::Window::get(windowHandle()))
-            layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
-        windowHandle()->requestActivate();
-        setFocus(Qt::MouseFocusReason);
-        m_pressClose = m_state->closeRect().contains(desktopPosition(event->position()));
+        activateKeyboard();
+        m_pressClose = m_state->closeRect().contains(position);
+        m_selecting = !m_pressClose && m_state->textAt(position);
+        if (m_selecting) {
+            const int offset = m_state->text.hit(m_state->imagePoint(position));
+            m_state->select(offset, offset);
+            event->accept();
+            return;
+        }
+        m_state->select(-1, -1);
         m_dragging = !m_pressClose;
-        m_dragOffset = desktopPosition(event->position()) - m_state->origin;
+        m_dragOffset = position - m_state->origin;
         if (m_dragging)
             setCursor(Qt::ClosedHandCursor);
         event->accept();
     }
 
+    void mouseDoubleClickEvent(QMouseEvent* event) override {
+        const QPointF position = desktopPosition(event->position());
+        if (event->button() == Qt::LeftButton && m_state->textAt(position)) {
+            const auto [begin, end] = m_state->text.wordAt(m_state->imagePoint(position));
+            if (begin >= 0) {
+                m_selecting = false;
+                m_state->select(begin, end);
+                event->accept();
+                return;
+            }
+        }
+        mousePressEvent(event);
+    }
+
     void mouseMoveEvent(QMouseEvent* event) override {
         const QPointF position = desktopPosition(event->position());
-        if (m_dragging && (event->buttons() & Qt::LeftButton)) {
+        if (m_selecting && (event->buttons() & Qt::LeftButton)) {
+            m_state->select(m_state->anchor, m_state->text.hit(m_state->imagePoint(position), 0, true));
+        } else if (m_dragging && (event->buttons() & Qt::LeftButton)) {
             m_state->origin = position - m_dragOffset;
             m_state->refresh();
         } else {
             const bool hoverClose = m_state->closeRect().contains(position);
-            setCursor(hoverClose ? Qt::ArrowCursor : Qt::OpenHandCursor);
+            setCursor(hoverClose ? Qt::ArrowCursor : m_state->textAt(position) ? Qt::IBeamCursor : Qt::OpenHandCursor);
             if (hoverClose != m_hoverClose) {
                 m_hoverClose = hoverClose;
                 update(closeDamage());
@@ -169,7 +246,7 @@ class PinSurface final : public QWidget {
 
     void leaveEvent(QEvent* event) override {
         if (m_hoverClose) { m_hoverClose = false; update(closeDamage()); }
-        if (!m_dragging) {
+        if (!m_dragging && !m_selecting && !menuOpen()) {
             if (auto* layer = LayerShellQt::Window::get(windowHandle()))
                 layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
         }
@@ -184,6 +261,7 @@ class PinSurface final : public QWidget {
         const bool closeRequested = m_pressClose && m_state->closeRect().contains(desktopPosition(event->position()));
         m_pressClose = false;
         m_dragging = false;
+        m_selecting = false;
         unsetCursor();
         if (closeRequested)
             m_state->close();
@@ -214,6 +292,16 @@ class PinSurface final : public QWidget {
             event->accept();
             return;
         }
+        if (event->matches(QKeySequence::Copy)) {
+            m_state->copy(false);
+            event->accept();
+            return;
+        }
+        if (event->matches(QKeySequence::SelectAll) && !m_state->text.text.isEmpty()) {
+            m_state->select(0, m_state->text.text.size());
+            event->accept();
+            return;
+        }
         QWidget::keyPressEvent(event);
     }
 
@@ -223,6 +311,32 @@ class PinSurface final : public QWidget {
     }
 
   private:
+    // Hover must not steal focus from the desktop behind the pin.
+    // Explicit clicks opt in so Esc and Ctrl+C remain available after interaction.
+    void activateKeyboard() {
+        if (auto* layer = LayerShellQt::Window::get(windowHandle()))
+            layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+        windowHandle()->requestActivate();
+        setFocus(Qt::MouseFocusReason);
+    }
+    bool menuOpen() const {
+        const auto menus = findChildren<QMenu*>(QStringLiteral("pinTextMenu"), Qt::FindDirectChildrenOnly);
+        return std::ranges::any_of(menus, &QWidget::isVisible);
+    }
+    void showTextMenu(QPoint globalPos) {
+        if (menuOpen())
+            return;
+        auto* menu = new QMenu(this);
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        menu->setObjectName(QStringLiteral("pinTextMenu"));
+        const auto state = m_state;
+        const bool recognized = !state->text.text.isEmpty();
+        using plasmashot::ui::uiText;
+        menu->addAction(uiText("Copy"), this, [state] { state->copy(false); })->setEnabled(!state->copying && !state->selectedText().isEmpty());
+        menu->addAction(uiText("Copy text"), this, [state] { state->copy(true); })->setEnabled(!state->copying && recognized);
+        menu->addAction(uiText("Select all"), this, [state] { state->select(0, state->text.text.size()); })->setEnabled(recognized);
+        menu->popup(globalPos);
+    }
     QRect closeDamage() const {
         if (!m_screen) return {};
         return m_state->closeRect().translated(-m_screen->geometry().topLeft()).toAlignedRect().adjusted(-2, -2, 2, 2).intersected(rect());
@@ -258,9 +372,45 @@ class PinSurface final : public QWidget {
     QPointF m_dragOffset;
     QRect m_paintedBounds;
     bool m_dragging = false;
+    bool m_selecting = false;
     bool m_pressClose = false;
     bool m_hoverClose = false;
 };
+
+void PinState::repaint() {
+    for (const auto& surface : surfaces) {
+        if (surface)
+            surface->repaintImage();
+    }
+}
+
+void PinState::select(int begin, int end) {
+    if (anchor == begin && caret == end)
+        return;
+    anchor = begin;
+    caret = end;
+    repaint();
+}
+
+void PinState::copy(bool all) {
+    const QString value = all ? text.copiedText(0, text.text.size()) : selectedText();
+    if (value.isEmpty() || copying || !publish)
+        return;
+    copying = true;
+    publish(value, [weak = weak_from_this()](const QString& error) {
+        const auto state = weak.lock();
+        if (!state || state->closing)
+            return;
+        state->copying = false;
+        state->showNotice(error.isEmpty() ? plasmashot::ui::uiText("Copied") : error);
+    });
+}
+
+void PinState::showNotice(const QString& message) {
+    notice = message;
+    repaint();
+    noticeTimer.start();
+}
 
 void PinState::refresh() {
     for (const auto& surface : surfaces) {
@@ -328,7 +478,7 @@ QWidget* createPinnedImage(const QString& path, bool consumePrivateRuntimeSource
     return pin;
 }
 
-QWidget* createPinnedImage(QImage image, QString* error, QScreen* targetScreen, const QRect& initialGeometry) {
+QWidget* createPinnedImage(QImage image, QString* error, QScreen* targetScreen, const QRect& initialGeometry, PinnedText text) {
     if (error) error->clear();
     if (image.isNull()) {
         if (error) *error = pinText("Invalid pinned image");
@@ -359,6 +509,28 @@ QWidget* createPinnedImage(QImage image, QString* error, QScreen* targetScreen, 
         state->zoom = std::min({qreal{1}, available.width() * 0.65 / state->logicalImageSize.width(),
                                available.height() * 0.65 / state->logicalImageSize.height()});
         state->origin = QPointF(available.center()) - QPointF(state->logicalImageSize.width(), state->logicalImageSize.height()) * (state->zoom / 2);
+    }
+
+    state->noticeTimer.setSingleShot(true);
+    state->noticeTimer.setInterval(1500);
+    QObject::connect(&state->noticeTimer, &QTimer::timeout, [raw = state.get()] {
+        raw->notice.clear();
+        raw->repaint();
+    });
+    if (text.publish && plasmashot::ocrSupportsPreviewSelection(text.ocr)) {
+        state->publish = std::move(text.publish);
+        state->recognition = std::jthread([weak = std::weak_ptr(state), image = state->image, config = std::move(text.ocr)](std::stop_token stop) {
+            auto result = plasmashot::ui::recognizeLiveText(image, config, true, stop);
+            if (stop.stop_requested())
+                return;
+            QMetaObject::invokeMethod(qApp, [weak, result = std::move(result)]() mutable {
+                const auto state = weak.lock();
+                // Without positioned text every drag keeps moving the pin.
+                if (!state || state->closing || !result.response || !plasmashot::ocrSupportsTextLayer(result.response.results))
+                    return;
+                state->text = std::move(result.layout);
+            }, Qt::QueuedConnection);
+        });
     }
 
     auto* root = new PinSurface(state, targetScreen);

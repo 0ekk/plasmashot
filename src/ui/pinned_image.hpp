@@ -1,5 +1,8 @@
 #pragma once
 
+#include "shared/config.hpp"
+#include "ui/clipboard_utils.hpp"
+
 #include <QString>
 #include <QRect>
 
@@ -25,4 +28,12 @@ QWidget* createPinnedImage(const QString& path,
                            QScreen* targetScreen = nullptr,
                            const QRect& initialGeometry = {});
 QImage readPinPng(QIODevice& source, QString* error = nullptr);
-QWidget* createPinnedImage(QImage image, QString* error = nullptr, QScreen* targetScreen = nullptr, const QRect& initialGeometry = {});
+// Selectable text on a pin. Recognition starts in the background only with a publisher and a configuration
+// that may run without an explicit request (ocrSupportsPreviewSelection). A drag that starts on recognized
+// text selects it; a drag anywhere else moves the pin. Only the context menu or Ctrl+C publish text.
+struct PinnedText {
+    plasmashot::OcrConfig ocr;
+    plasmashot::ui::TextPublisher publish;
+};
+QWidget* createPinnedImage(QImage image, QString* error = nullptr, QScreen* targetScreen = nullptr, const QRect& initialGeometry = {},
+                           PinnedText text = {});

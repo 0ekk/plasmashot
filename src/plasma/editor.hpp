@@ -45,6 +45,10 @@ struct EditorRecordRequest {
     bool alpha = false;
 };
 
+// The [OCR] group of plasmashot.ini. Plasma defaults to local, on-demand Tesseract with a selectable text layer.
+// Invalid settings disable OCR and report the reason in error.
+OcrConfig readPlasmaOcrConfig(QString *error = nullptr);
+
 enum class EditorAction { Copy, Save, SaveAs, Pin, Preview };
 struct DisplayExport {
     QString name;

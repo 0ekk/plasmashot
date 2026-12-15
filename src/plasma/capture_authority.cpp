@@ -335,13 +335,27 @@ QString CaptureAuthority::publishImage(quint64 generation, QByteArray image, Res
     return publishClipboard(generation, imageMime(std::move(image), heic), true, result);
 }
 
-QString CaptureAuthority::publishText(quint64 generation, QByteArray utf8) {
-    if (utf8.isEmpty() || utf8.size() > qsizetype(OcrMaxBytes) || !utf8.isValidUtf8())
-        return effectText("Invalid clipboard text");
+namespace {
+std::unique_ptr<QMimeData> textMime(QByteArray utf8) {
+    if (utf8.isEmpty() || utf8.size() > qsizetype(OcrMaxBytes) || !utf8.isValidUtf8()) return {};
     auto mime = std::make_unique<QMimeData>();
     mime->setData(QStringLiteral("text/plain;charset=utf-8"), utf8);
     mime->setData(QStringLiteral("text/plain"), std::move(utf8));
+    return mime;
+}
+} // namespace
+
+QString CaptureAuthority::publishText(quint64 generation, QByteArray utf8) {
+    auto mime = textMime(std::move(utf8));
+    if (!mime) return effectText("Invalid clipboard text");
     return publishClipboard(generation, std::move(mime), false);
+}
+
+QString CaptureAuthority::publishPinText(QByteArray utf8) {
+    auto mime = textMime(std::move(utf8));
+    if (!mime) return effectText("Invalid clipboard text");
+    if (!unlocked()) return effectText("Result is no longer available.");
+    return ResultReceipt::setClipboard(std::move(mime), nullptr);
 }
 
 QString CaptureAuthority::publishClipboard(quint64 generation, std::unique_ptr<QMimeData> data, bool finalExport, ResultReceipt *result) {

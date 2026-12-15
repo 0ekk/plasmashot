@@ -1306,7 +1306,6 @@ struct EditorSession::Impl {
         QPointer<QDialog> panelDialog; // Save As or Shortcuts
     };
     explicit Impl(EditorSession &owner) : owner(owner) {
-        ocr.mode = "text_layer";
         const QDir config(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
         QSettings settings(config.filePath(QStringLiteral("plasmashot.ini")), QSettings::IniFormat);
         settings.beginGroup(QStringLiteral("Capture"));
@@ -1321,16 +1320,7 @@ struct EditorSession::Impl {
         settings.endGroup();
         ui::restoreSettings(defaults);  // remember_settings: saved dropdown choices override the configured ones.
         remembered = defaults;
-        settings.beginGroup(QStringLiteral("OCR"));
-        for (const auto &key : settings.childKeys()) {
-            std::string error;
-            if (!setOcrConfigValue(ocr, key.toStdString(), settings.value(key).toString().toStdString(), error)) {
-                ocrError = tr("Invalid OCR configuration in plasmashot.ini: %1").arg(QString::fromStdString(error));
-                break;
-            }
-        }
-        if (settings.status() != QSettings::NoError) ocrError = tr("Could not read plasmashot.ini.");
-        if (!ocrError.isEmpty()) ocr.mode = "off";
+        ocr = readPlasmaOcrConfig(&ocrError);
     }
     EditorSession &owner;
     bool selectionGuides = true;
@@ -1378,6 +1368,26 @@ struct EditorSession::Impl {
     bool pending = false;
     bool closed = false;
 };
+
+OcrConfig readPlasmaOcrConfig(QString *error) {
+    OcrConfig ocr;
+    ocr.mode = "text_layer";
+    QString reason;
+    const QDir config(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
+    QSettings settings(config.filePath(QStringLiteral("plasmashot.ini")), QSettings::IniFormat);
+    settings.beginGroup(QStringLiteral("OCR"));
+    for (const auto &key : settings.childKeys()) {
+        std::string invalid;
+        if (!setOcrConfigValue(ocr, key.toStdString(), settings.value(key).toString().toStdString(), invalid)) {
+            reason = EditorSession::tr("Invalid OCR configuration in plasmashot.ini: %1").arg(QString::fromStdString(invalid));
+            break;
+        }
+    }
+    if (settings.status() != QSettings::NoError) reason = EditorSession::tr("Could not read plasmashot.ini.");
+    if (!reason.isEmpty()) ocr.mode = "off";
+    if (error) *error = reason;
+    return ocr;
+}
 
 EditorSession::EditorSession(QObject *parent) : QObject(parent), d(std::make_unique<Impl>(*this)) {
     connect(qApp, &QGuiApplication::screenAdded, this, &EditorSession::cancel);
