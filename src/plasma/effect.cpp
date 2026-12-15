@@ -385,17 +385,42 @@ private:
             return effectText("Invalid or cancelled pin request.");
         const auto executable = security::trustedExecutablePath(PLASMASHOT_EDITOR_PATH);
         if (!executable) return effectText("The installed screenshot helper is unavailable.");
+        int sockets[2];
+        if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK, 0, sockets))
+            return effectText("Could not create the pin's private guard.");
+        KWin::FileDescriptor control(sockets[0]), peer(sockets[1]);
         auto *child = trackHelper(png);
         if (!child) return effectText("Could not create the pin's private guard.");
+        auto &helper = m_pins.at(child);
+        helper.control = std::move(control);
+        helper.childControl = std::move(peer);
+        helper.commands = std::make_unique<QSocketNotifier>(helper.control.get(), QSocketNotifier::Read);
+        connect(helper.commands.get(), &QSocketNotifier::activated, this, [this, child] { pinCommand(child); });
         m_pendingPin = child;
         QTimer::singleShot(10000, this, [this, child = QPointer<QProcess>(child)] {
             if (child && m_pendingPin == child) pinFailed(child, effectText("The pin helper timed out during startup."));
         });
-        const int fd = png.fileDescriptor(), guard = m_pins.at(child).peer.get();
+        const int fd = png.fileDescriptor(), guard = helper.peer.get(), commands = helper.childControl.get();
         startHelper(child, *executable, {QStringLiteral("--pin"), QString::number(fd), QString::number(guard),
                     QString::number(geometry.x()), QString::number(geometry.y()), QString::number(geometry.width()),
-                    QString::number(geometry.height())}, fd, guard);
+                    QString::number(geometry.height()), QString::number(commands)}, fd, guard, commands);
         return {};
+    }
+
+    // A pin outlives its capture generation. Its text reaches the clipboard only while KWin still excludes
+    // the pin from capture and the session is unlocked; a lock revokes every pin.
+    void pinCommand(QProcess *child) {
+        const auto found = m_pins.find(child);
+        if (found == m_pins.end()) return;
+        auto &helper = found->second;
+        const auto packet = ipc::receive(helper.control.get());
+        if (!packet || helper.result || !helper.excludedWindow || !m_authority->unlocked() || !idlePeer(helper.guard.get()) ||
+            packet->message.value("kind") != QStringLiteral("copy-text") || !packet->fd.isValid()) {
+            discardPin(child);
+            return;
+        }
+        const auto error = m_authority->publishPinText(ipc::readSealed(packet->fd.fileDescriptor(), OcrMaxBytes));
+        if (!ipc::send(helper.control.get(), {{"kind", "result"}, {"error", error}})) discardPin(child);
     }
 
     bool feedbackRequested(const QJsonObject &message, int fd, bool copy) const {

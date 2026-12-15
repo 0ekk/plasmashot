@@ -132,11 +132,18 @@ public:
             if (!fixture() || waylandServer()->isScreenLocked()) return;
             const QString pattern = qEnvironmentVariable("PS_WINDOW_PATTERN");
             if (!pattern.isEmpty()) placePatternWindows(pattern);
-            Window *target = nullptr, *result = nullptr;
+            Window *target = nullptr, *result = nullptr, *pin = nullptr;
             for (auto *w : workspace()->windows()) {
                 if (w->isDeleted() || !w->readyForPainting() || QByteArrayView(w->metaObject()->className()) != "KWin::LayerShellV1Window") continue;
                 const auto mode = fixtureAppMode(w->pid());
                 if (mode == "--editor") target = w;
+                if (mode == "--pin") {
+                    pin = w;
+                    if (!w->property("hcPinSeen").toBool()) {
+                        w->setProperty("hcPinSeen", true);
+                        qInfo("PS_APP_PIN=%d", w->pid());
+                    }
+                }
                 if (mode == "--result" && qEnvironmentVariableIsSet("PS_RESULT_TEST")) {
                     result = w;
                     if (!w->property("hcResultSeen").toBool()) {
@@ -145,7 +152,9 @@ public:
                     }
                 }
             }
-            if (!target) target = result;
+            if (!target) target = result ? result : pin;
+            // A result helper or desktop pin receives only explicit commands, never the picker drag or panel checks.
+            const bool direct = target && (target == result || target == pin);
             const auto now = [] { return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()); };
             if (!target) {
                 if (!sentShortcut && QFileInfo::exists(qEnvironmentVariable("XDG_RUNTIME_DIR") + "/ps-test-shortcut")) {
@@ -163,7 +172,7 @@ public:
             if (target->output() != output || !surface || !surface->isMapped() || !surface->buffer() ||
                 surface->size() != frame.size()) return;
             const bool hdr = QCoreApplication::instance()->property("hcIsolatedHdrFixture").toBool();
-            if (target != result && surface != picker) {
+            if (!direct && surface != picker) {
                 if (frame != bounds) return;
                 if (hdr && qEnvironmentVariableIsSet("PS_NATIVE_PREVIEW_TEST") && !reportNativePreview(target, true)) return;
                 picker = surface;
@@ -179,7 +188,7 @@ public:
                 Q_EMIT mouse.pointerButtonChanged(BTN_LEFT,PointerButtonState::Released,now(),&mouse); Q_EMIT mouse.pointerFrame(&mouse);
                 return;
             }
-            if (target != result && !panelReported && pattern.isEmpty()) {
+            if (!direct && !panelReported && pattern.isEmpty()) {
                 const auto offset = frame.center() - bounds.center();
                 const QSize expected = hdr ? QSize(336, 112) : QSize(560, 160);
                 if (!bounds.contains(frame) || qAbs(offset.x()) > 1 || qAbs(offset.y()) > 1 || frame.size() != expected) return;

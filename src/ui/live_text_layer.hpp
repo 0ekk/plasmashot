@@ -12,6 +12,15 @@
 
 namespace plasmashot::ui {
 
+struct LiveTextRecognition {
+    OcrResponse response;
+    LiveTextLayout layout;
+};
+// Worker-thread recognition of unannotated pixels: a private PNG, the engine, word-box refinement and the
+// selectable layout. preview runs only configurations that may start without an explicit request. The PNG is
+// removed before returning; a stopped job returns an incomplete result that callers must discard.
+LiveTextRecognition recognizeLiveText(const QImage& base, const OcrConfig& config, bool preview, std::stop_token stop);
+
 // A display/input layer only. The annotation canvas and its history stay owned
 // by AnnotationEditor; recognition never sees its composited annotation output.
 class LiveTextLayer final : public QWidget {

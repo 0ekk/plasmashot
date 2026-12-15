@@ -736,38 +736,45 @@ def session(
 
                 menu_size = []
 
-                def copy_first_word():
-                    # Before the local worker finishes the same drag moves the panel and no menu opens.
-                    (left, top, _, _), _ = pointer.send("sample")
-                    x, y = left + crop_x, top + crop_y + 31
-                    pointer.send("press", x + 43, y)
-                    pointer.send("move", x + 94, y)
-                    pointer.send("release", x + 94, y)
-                    check_sentinel()  # Selecting alone never copies.
-                    pointer.send("context", x + 70, y)
+                def choose(target, x, y, row, expected):
+                    """Right-click recognized text at x, y and choose a row of Copy, Copy text and Select all."""
+                    target.send("context", x, y)
 
                     def menu():
                         # AT-SPI does not list Qt popups, so KWin reports the menu's geometry.
-                        _, geometry = pointer.send("popup")
+                        _, geometry = target.send("popup")
                         return None if geometry == "-" else tuple(map(int, geometry.split(",")))
 
                     try:
                         mx, my, mw, mh = until(menu, "Live text context menu", 2)
                     except RuntimeError:
                         return False  # Not over recognized text yet.
-                    if mw > 400 or mh > 300 or abs(mx - (x + 70)) > 40 or abs(my - y) > 40:
+                    if mw > 400 or mh > 300 or abs(mx - x) > 40 or abs(my - y) > 40:
                         raise RuntimeError(f"Live text menu at {mx},{my} {mw}x{mh}, expected a small menu at the pointer")
                     menu_size[:] = [mw, mh]
-                    # Copy is the first of three items; while it is disabled the click does nothing.
-                    pointer.send("press", mx + mw // 2, my + mh // 6)
-                    pointer.send("release", mx + mw // 2, my + mh // 6)
+                    # A disabled row ignores the click.
+                    target.send("press", mx + mw // 2, my + mh * (2 * row + 1) // 6)
+                    target.send("release", mx + mw // 2, my + mh * (2 * row + 1) // 6)
                     try:
-                        return until(lambda: clipboard(mime) == b"OCR", "OCR copied from the context menu", 2)
+                        return until(lambda: clipboard(mime) == expected, f"{expected!r} copied from the context menu", 2)
                     except RuntimeError:
-                        pointer.send("escape")
+                        target.send("escape")
                         return False
 
-                until(copy_first_word, "select just OCR in Select, then right-click and choose Copy", timeout=30)
+                def copy_first_word(target, x, y, previous):
+                    # Before the local worker finishes the same drag moves the panel and no menu opens.
+                    target.send("press", x + 43, y)
+                    target.send("move", x + 94, y)
+                    target.send("release", x + 94, y)
+                    if clipboard("text/plain") != previous:
+                        raise RuntimeError("Selecting text changed the clipboard")
+                    return choose(target, x + 70, y, 0, b"OCR")
+
+                def preview_word():
+                    (left, top, _, _), _ = pointer.send("sample")
+                    return copy_first_word(pointer, left + crop_x, top + crop_y + 31, sentinel)
+
+                until(preview_word, "select just OCR in Select, then right-click and choose Copy", timeout=30)
                 if not checked(False):
                     raise RuntimeError("Preview drag entered explicit OCR mode")
                 activate_ocr(pointer)
@@ -803,6 +810,30 @@ def session(
                 if screenshot(clipboard()).get_pixels() != exported.get_pixels():
                     raise RuntimeError("Live text changed the pixels of the saved crop")
                 print(f"PASS: preview selection copied OCR only from the {menu_size[0]}x{menu_size[1]} context menu, Live text copied OCR 123, Save retained text after editor exit, saved pixels match fresh PNG Copy")
+
+                # Pin the crop: the desktop pin keeps its recognized text selectable and copies through KWin.
+                set_sentinel()
+                pointer = open_preview()
+                (left, top, _, _), _ = pointer.send("sample")
+                x, y = left + crop_x, top + crop_y + 31
+                click("Pin", panel=True)
+                until(lambda: not alive(), "editor exit after Pin")
+                pin_pid = int(until(lambda: re.search(r"^PS_APP_PIN=(\d+)$", filelog.read_text(), re.MULTILINE),
+                                    "mapped desktop pin")[1])
+                pin = PanelInput(filelog, pin_pid)
+
+                def copy_pin_text():
+                    # Right presses before recognition finishes open no menu and leave the pin in place.
+                    check_sentinel()
+                    return choose(pin, x + 70, y, 1, expected_text)
+
+                until(copy_pin_text, "right-click text on the pin and choose Copy text", timeout=30)
+                until(lambda: copy_first_word(pin, x, y, expected_text), "select just OCR on the pin, then choose Copy", timeout=10)
+                # The close control stays at the top-right corner of the unmoved 304-pixel crop.
+                for op in ("press", "release"):
+                    pin.send(op, left + crop_x + 304 - 18, top + crop_y + 18)
+                until(lambda: not Path(f"/proc/{pin_pid}").exists(), "pin exit from its close control")
+                print("PASS: the desktop pin copied OCR 123 from Copy text and a dragged OCR selection from Copy")
 
                 cancel = runpy.run_path(str(Path(__file__).with_name("plasma_ocr_cancel.py")))
                 cancel["run_cancel"](config / "plasmashot.ini", open_preview, activate_ocr,

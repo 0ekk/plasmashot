@@ -175,35 +175,39 @@ void LiveTextLayer::stop() {
     m_toastAnimation.stop(); m_shakeAnimation.stop(); m_toast.clear();
     hide(); emit iconShake(0);
 }
+LiveTextRecognition recognizeLiveText(const QImage& base, const OcrConfig& config, bool preview, std::stop_token stop) {
+    LiveTextRecognition result;
+    auto& response = result.response;
+    const QString path = runtimeFile("ocr", ".png");
+    const auto cleanup = qScopeGuard([&] { if (!path.isEmpty()) QFile::remove(path); });
+    if (stop.stop_requested()) return result;
+    const QImage sdr = isHdrImage(base) ? hdrToSdr(base) : base;
+    if (path.isEmpty() || !savePrivatePng(sdr, path)) response.error = "Could not write OCR image";
+    else {
+        const auto png = QFile::encodeName(path).toStdString();
+        response = preview ? runPreviewOcrEngine(png, config, stop) : runOcrEngine(png, config, stop);
+        if (!stop.stop_requested() && response) {
+            const QImage pixels = sdr.convertToFormat(QImage::Format_RGBA8888);
+            refineOcrWordBoxes({pixels.constBits(), pixels.width(), pixels.height(),
+                               std::size_t(pixels.bytesPerLine()), OcrPixelFormat::Rgba8}, response);
+        }
+    }
+    // Delete before publishing, including on cancellation and parser failure.
+    if (!path.isEmpty()) QFile::remove(path);
+    if (!stop.stop_requested() && response) result.layout.setResults(response.results);
+    return result;
+}
+
 void LiveTextLayer::startJob() {
     cancelJob(); m_busy = true;
     const auto generation = m_generation;
     const auto base = m_base; const auto config = m_config;
     m_previewAttempted = true;
     m_worker = std::jthread([this, base, config, generation, passive = !m_on](std::stop_token stop) {
-        OcrResponse response;
-        LiveTextLayout layout;
-        const QString path = runtimeFile("ocr", ".png");
-        const auto cleanup = qScopeGuard([&] { if (!path.isEmpty()) QFile::remove(path); });
+        auto result = recognizeLiveText(base, config, passive, stop);
         if (stop.stop_requested()) return;
-        const QImage sdr = isHdrImage(base) ? hdrToSdr(base) : base;
-        if (path.isEmpty() || !savePrivatePng(sdr, path)) response.error = "Could not write OCR image";
-        else {
-            const auto png = QFile::encodeName(path).toStdString();
-            response = passive ? runPreviewOcrEngine(png, config, stop) : runOcrEngine(png, config, stop);
-            if (!stop.stop_requested() && response) {
-                const QImage pixels = sdr.convertToFormat(QImage::Format_RGBA8888);
-                refineOcrWordBoxes({pixels.constBits(), pixels.width(), pixels.height(),
-                                   std::size_t(pixels.bytesPerLine()), OcrPixelFormat::Rgba8}, response);
-            }
-        }
-        // Delete before publishing, including on cancellation and parser failure.
-        if (!path.isEmpty()) QFile::remove(path);
-        if (stop.stop_requested()) return;
-        if (response) layout.setResults(response.results);
-        if (stop.stop_requested()) return;
-        QMetaObject::invokeMethod(this, [this, generation, response = std::move(response), layout = std::move(layout)]() mutable {
-            receive(generation, std::move(response), std::move(layout));
+        QMetaObject::invokeMethod(this, [this, generation, result = std::move(result)]() mutable {
+            receive(generation, std::move(result.response), std::move(result.layout));
         }, Qt::QueuedConnection);
     });
 }

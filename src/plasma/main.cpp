@@ -49,14 +49,60 @@ QRect pinBounds(char **args) {
     return ipc::readGeometry(geometry);
 }
 
-std::unique_ptr<QWidget> openPin(int fd, const QRect &bounds, ui::SessionLockGuard &guard) {
+// A pin copies recognized text only through KWin, which publishes it while the session stays unlocked.
+class PinTextChannel final : public QObject {
+public:
+    explicit PinTextChannel(int fd) : m_events(fd, QSocketNotifier::Read) {
+        m_channel.giveFileDescriptor(fd);
+        connect(&m_events, &QSocketNotifier::activated, this, &PinTextChannel::receive);
+    }
+    void publish(const QString &text, ui::TextCopyResult done) {
+        const auto bytes = text.toUtf8();
+        if (bytes.isEmpty() || bytes.size() > qsizetype(OcrMaxBytes)) {
+            done(tr("The clipboard text is empty or exceeds the OCR size limit."));
+            return;
+        }
+        const auto payload = ipc::seal(bytes);
+        if (m_done || !payload.isValid() || !ipc::send(m_channel.fileDescriptor(), {{"kind", "copy-text"}}, payload.fileDescriptor())) {
+            done(tr("Could not prepare the clipboard text."));
+            return;
+        }
+        m_done = std::move(done);
+    }
+
+private:
+    void receive() {
+        const auto packet = ipc::receive(m_channel.fileDescriptor());
+        // KWin answers each copy exactly once. Anything else ends the helper.
+        if (!packet || packet->fd.isValid() || !m_done || packet->message.value("kind") != QStringLiteral("result") ||
+            !packet->message.value("error").isString()) {
+            QCoreApplication::exit(1);
+            return;
+        }
+        std::exchange(m_done, {})(packet->message.value("error").toString());
+    }
+    QDBusUnixFileDescriptor m_channel;
+    QSocketNotifier m_events;
+    ui::TextCopyResult m_done;
+};
+
+// control is -1 when an older effect started the pin; such a pin cannot copy text.
+std::unique_ptr<QWidget> openPin(int fd, int control, const QRect &bounds, ui::SessionLockGuard &guard) {
+    std::unique_ptr<PinTextChannel> channel(control >= 0 ? new PinTextChannel(control) : nullptr);
     auto png = ipc::readSealed(fd, ipc::maxPngBytes);
     close(fd);
     QBuffer buffer(&png);
     if (png.isEmpty() || guard.cancelled() || !buffer.open(QIODevice::ReadOnly)) return {};
     auto image = readPinPng(buffer);
     if (image.isNull() || guard.cancelled()) return {};
-    return std::unique_ptr<QWidget>(createPinnedImage(std::move(image), nullptr, QGuiApplication::screenAt(bounds.center()), bounds));
+    PinnedText text;
+    if (channel) {
+        text.ocr = readPlasmaOcrConfig();
+        text.publish = [publisher = channel.get()](const QString &value, ui::TextCopyResult done) { publisher->publish(value, std::move(done)); };
+    }
+    std::unique_ptr<QWidget> pin(createPinnedImage(std::move(image), nullptr, QGuiApplication::screenAt(bounds.center()), bounds, std::move(text)));
+    if (pin && channel) channel.release()->setParent(pin.get());
+    return pin;
 }
 
 QDBusUnixFileDescriptor sealPng(const QImage &image) {
@@ -542,7 +588,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     const bool editor = argc == 4 && qstrcmp(argv[1], "--editor") == 0;
-    const bool pin = argc == 8 && qstrcmp(argv[1], "--pin") == 0;
+    const bool pin = (argc == 8 || argc == 9) && qstrcmp(argv[1], "--pin") == 0;
     const bool result = argc == 5 && qstrcmp(argv[1], "--result") == 0;
     const bool shortcuts = argc == 2 && qstrcmp(argv[1], "--shortcuts") == 0;
     const QRect bounds = pin ? plasma::pinBounds(argv + 4) : QRect{};
@@ -558,8 +604,8 @@ int main(int argc, char **argv) {
         peer = descriptor(argv[result ? 4 : 3]);
         if ((channel < 0 && !(result && qstrcmp(argv[2], "-1") == 0)) || channel == peer ||
             !plasma::ipc::isPrivateSocket(peer) || (editor && !plasma::ipc::isPrivateSocket(channel))) return 2;
-        if (result) {
-            control = descriptor(argv[3]);
+        if (result || (pin && argc == 9)) {
+            control = descriptor(argv[result ? 3 : 8]);
             if (control == peer || control == channel || !plasma::ipc::isPrivateSocket(control)) return 2;
         }
         // The picker uses KWin's per-output logical coordinates for layer surfaces and input.
@@ -591,7 +637,7 @@ int main(int argc, char **argv) {
     if (guard.cancelled()) return 1;
     if (result) return plasma::runResultHelper(channel, control, guard);
     if (pin) {
-        auto window = plasma::openPin(channel, bounds, guard);
+        auto window = plasma::openPin(channel, control, bounds, guard);
         if (!window || guard.cancelled()) return 1;
         return app.exec();
     }
